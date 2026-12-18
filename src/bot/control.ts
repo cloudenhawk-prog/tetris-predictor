@@ -81,6 +81,7 @@ export class Control {
   private wake: (() => void) | null = null;
   private broadcastTimer: NodeJS.Timeout | null = null;
   url: string | null = null;
+  private server: ReturnType<typeof createServer> | null = null;
 
   constructor(settings: Settings, info: { instance: string; device: string }) {
     this.state = {
@@ -284,6 +285,7 @@ export class Control {
   listen(port: number): Promise<string> {
     return new Promise((resolve, reject) => {
       const server = createServer((req, res) => void this.handle(req, res));
+      this.server = server;
       let tries = 0;
       server.on("error", (error: NodeJS.ErrnoException) => {
         if (error.code === "EADDRINUSE" && tries++ < 10) server.listen(port + tries, "127.0.0.1");
@@ -302,5 +304,6 @@ export class Control {
   close(): void {
     for (const client of this.clients) client.end();
     this.clients.clear();
+    this.server?.close();
   }
 }

@@ -722,4 +722,5 @@ async function main(): Promise<number> {
   }
 }
 
-process.exitCode = await main();
+// Exit explicitly: an open panel tab keeps a connection (and so the process) alive otherwise.
+process.exit(await main());
