@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { PANEL_HTML } from "@/bot/panel-page";
 import type { PreviewFrame } from "@/bot/preview";
 import { type Range, type Strength, formatRange } from "@/bot/strength";
+import { DEFAULT_THRESHOLDS, type SafetyThresholds } from "@/bot/safety";
 
 /** What the bot does when only a split survives. */
 /**
@@ -78,6 +79,9 @@ export interface PanelState {
   thinkMsUsed: number | null;
   /** The settings picked for the current move from the ranges, by danger. */
   strength: Strength | null;
+  /** The model in use and its safety thresholds (for the panel's levels). */
+  model: string;
+  thresholds: SafetyThresholds;
   /** The engine's frames of the chosen move, animated in the panel (null when there's none). */
   preview: PreviewFrame[] | null;
   /** Changes with every new preview, so the page starts each animation once. */
@@ -127,6 +131,8 @@ export class Control {
       ranking: [],
       thinkMsUsed: null,
       strength: null,
+      model: "",
+      thresholds: DEFAULT_THRESHOLDS,
       preview: null,
       previewId: 0,
       history: [],

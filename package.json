@@ -14,6 +14,7 @@
     "train": "tsx src/training/train.ts",
     "evaluate": "tsx src/training/evaluate.ts",
     "compare-rows": "tsx src/training/compare-rows.ts",
+    "calibrate-safety": "tsx src/training/calibrate-safety.ts",
     "calibrate-rows": "tsx src/training/calibrate-rows.ts",
     "bot": "tsx src/bot/main.ts",
     "bot:pause": "tsx src/bot/pause.ts"

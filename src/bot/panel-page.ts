@@ -218,15 +218,18 @@ function rowsToGo(value) {
 }
 const fmtRows = (r) => (r >= 150 ? "150+" : "~" + Math.max(0, Math.round(r)));
 
-/** A move's safety level, from its value and the share of its simulated futures that lost. */
+/**
+ * A move's safety level, from its value (against the model's calibrated thresholds) and
+ * the share of its simulated futures that lost.
+ */
+let TH = { verySafe: 49.5, watch: 43.4, danger: 27.7 };
 function safetyOf(m) {
   if (!m) return null;
   if (m.lost) return { cls: "high", label: "Loses" };
-  const rows = rowsToGo(m.value);
   const lost = m.samples ? m.losses / m.samples : 0;
-  if (rows === Infinity && lost === 0) return { cls: "very", label: "Very safe" };
-  if (rows >= 100 && lost < 0.05) return { cls: "", label: "Safe" };
-  if (rows >= 40 && lost < 0.3) return { cls: "watch", label: "Watch" };
+  if (m.value >= TH.verySafe && lost === 0) return { cls: "very", label: "Very safe" };
+  if (m.value >= TH.watch && lost < 0.05) return { cls: "", label: "Safe" };
+  if (m.value >= TH.danger && lost < 0.3) return { cls: "watch", label: "Watch" };
   return { cls: "high", label: "Danger" };
 }
 
@@ -409,8 +412,9 @@ const fmtMs = (v) => (v / 1000).toFixed(1) + " s";
 
 function render(s) {
   state = s;
+  if (s.thresholds) TH = s.thresholds;
   $("offline").style.display = "none";
-  $("meta").textContent = s.instance + " · " + s.device + (s.trialMode === true ? " · Trial Mode" : s.trialMode === false ? " · normal game" : "") + (s.recording ? " · recording" : "");
+  $("meta").textContent = s.instance + " · " + s.device + (s.trialMode === true ? " · Trial Mode" : s.trialMode === false ? " · normal game" : "") + (s.recording ? " · recording" : "") + (s.model ? " · model " + s.model : "");
   const pill = $("status");
   pill.className = "pill " + s.status;
   $("statusText").textContent = s.statusText;

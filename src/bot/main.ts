@@ -26,7 +26,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { type Block, type RowCell, resolvePlayerMove, settle } from "@/domain/puzzle/engine";
 import { DEFAULT_PLANNER_OPTIONS, planMoves, refillRowSource } from "@/application/puzzle/planning/move-planner";
@@ -40,6 +40,7 @@ import { isDog } from "@/bot/bombs";
 import { decide, decideAmong } from "@/bot/decide";
 import { BotRecording } from "@/bot/recording";
 import { type EarlySplit, confirmSplit, rowsToGo } from "@/bot/decide";
+import { modelId, thresholdsFor } from "@/bot/safety";
 import { dangerLevel, formatRange, parseRange, strengthFor } from "@/bot/strength";
 import { Control, type PanelBlock, type PanelMove, type SplitAnswer } from "@/bot/control";
 import type { SearchedMove } from "@/application/puzzle/planning/move-search";
@@ -307,6 +308,11 @@ process.on("SIGINT", () => {
   console.log("\nPausing after the current move (Ctrl+C again to quit now)...");
 });
 const model = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync(args.weights, "utf8")) as ValueNetworkFile);
+/** The model's own safety thresholds: each model has its own value scale (`npm run calibrate-safety`). */
+const { thresholds, calibrated } = thresholdsFor(args.weights);
+const MODEL_FILE = basename(args.weights);
+const MODEL_ID = modelId(args.weights);
+control.update({ model: MODEL_FILE, thresholds });
 const isBomb = isDog;
 const scores = new ScoreReader();
 const RECORDINGS_DIR = "recordings";
@@ -559,6 +565,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     if (!recording) stop(`--resume: no unfinished recording from ${SERIAL} in ${RECORDINGS_DIR} to continue.`);
     turn = recording.nextTurn;
     log(`Continuing ${recording.path} at turn ${turn}`);
+    recording.noteModel(turn, MODEL_FILE, MODEL_ID);
     control.update({ recording: recording.path });
     // Bells used so far this game, and the history chart where the recording is (risk only
     // for turns that saved their search).
@@ -576,6 +583,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
   let score = await readScore(reading.frame, pad(turn));
   if (!recording && !args["dry-run"] && !args["no-record"]) {
     recording = new BotRecording(RECORDINGS_DIR, trialMode, turn, score, undefined, SERIAL);
+    recording.noteModel(turn, MODEL_FILE, MODEL_ID);
     control.update({ recording: recording.path, trialMode });
     log(`Recording to ${recording.path}${trialMode === null ? " (joined a running game)" : trialMode ? " (Trial Mode)" : ""}`);
   }
@@ -612,7 +620,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     // the last move's futures went place this board on the settings' ranges.
     const quick = planMoves(blocks, next, turn, model, seed).filter((m) => !m.result.lost);
     const quickValue = quick.length ? Math.max(...quick.map((m) => m.value)) : null;
-    const strength = strengthFor(settings, dangerLevel(quickValue, lastLoss));
+    const strength = strengthFor(settings, dangerLevel(quickValue, lastLoss, thresholds));
     // Shown before the search starts: it blocks the bot (and the panel's updates) while it thinks.
     await control.show({
       turn,
@@ -633,7 +641,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const started = Date.now();
     // Early splits: only when the setting may split, and within the bells-per-turn limit.
     const earlySplits = (settings.onSplit === "ask" || settings.onSplit === "split") && splitsThisTurn < MAX_SPLITS_PER_TURN;
-    const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits };
+    const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, lowValue: thresholds.watch };
     let decision =
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
     // Splits are rare and costly: before asking or splitting, confirm the choice with a
@@ -644,6 +652,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
         depth: settings.depth[1],
         candidates: settings.candidates[1],
         seed: seed++,
+        lowValue: thresholds.watch,
       };
       await control.show({
         status: "thinking",
@@ -799,6 +808,10 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
 async function main(): Promise<number> {
   const { thinkMs, depth, candidates, onSplit } = control.settings;
   log(`Session ${sessionDir}; device ${SERIAL}${args.instance ? ` (${args.instance})` : ""}; think ${formatRange(thinkMs)} ms, lookahead ${formatRange(depth)}, candidates ${formatRange(candidates)} (calm-danger), splits: ${onSplit}`);
+  log(
+    `Model ${MODEL_FILE} (${MODEL_ID}): Very safe from value ${thresholds.verySafe}, Watch below ${thresholds.watch}, Danger below ${thresholds.danger}` +
+      (calibrated ? "" : " (not calibrated for this model: the first model's defaults; run npm run calibrate-safety)"),
+  );
   control.update({ device: SERIAL });
   if (!args["no-panel"] && !args["dry-run"]) {
     try {

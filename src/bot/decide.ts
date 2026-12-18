@@ -57,6 +57,8 @@ export interface DecideOptions {
    * its own `thinkMs`.
    */
   earlySplits?: boolean;
+  /** The model's value below which a move is Watch or worse (its calibrated threshold). */
+  lowValue?: number;
 }
 
 /**
@@ -70,9 +72,9 @@ export const LOW_VALUE = 43.4;
  * by its value (likely to lose before long) or by its futures (they often lose or need a
  * last-resort split). The split search then decides whether splitting clearly pays.
  */
-export function worthCheckingSplits(blocks: Block[], best: SearchedMove): boolean {
+export function worthCheckingSplits(blocks: Block[], best: SearchedMove, lowValue = LOW_VALUE): boolean {
   if (freeRows(blocks) >= DEFAULT_SPLIT_POLICY.maxFreeRows) return false;
-  if (best.value < LOW_VALUE) return true;
+  if (best.value < lowValue) return true;
   return best.samples > 0 && (best.losses + best.rescues) / best.samples >= DEFAULT_SPLIT_POLICY.minTroubleRisk;
 }
 
@@ -87,7 +89,7 @@ export function decide(
   incoming: RowCell[],
   turn: number,
   model: BoardValueModel,
-  { thinkMs, seed, depth = 3, candidates = 6, earlySplits = false }: DecideOptions,
+  { thinkMs, seed, depth = 3, candidates = 6, earlySplits = false, lowValue = LOW_VALUE }: DecideOptions,
 ): Decision {
   const deadline = Date.now() + thinkMs;
   let ranking: SearchedMove[] = [];
@@ -100,14 +102,14 @@ export function decide(
   if (best && !best.result.lost) {
     const block = blocks.find((b) => b.id === best.move.blockId);
     if (!block) throw new Error(`Planned move for unknown block ${best.move.blockId}`);
-    if (earlySplits && worthCheckingSplits(blocks, best)) {
+    if (earlySplits && worthCheckingSplits(blocks, best, lowValue)) {
       const splitDeadline = Date.now() + thinkMs;
       let analysis: SplitAnalysis | null = null;
       for (const latest of searchSplits(blocks, incoming, turn, model, seed, { candidates, depth, splits: 4 })) {
         analysis = latest;
         if (Date.now() >= splitDeadline) break;
       }
-      const policy = { ...DEFAULT_SPLIT_POLICY, lowValue: LOW_VALUE };
+      const policy = { ...DEFAULT_SPLIT_POLICY, lowValue };
       const advice = analysis && adviseSplit(analysis, policy);
       if (analysis && advice?.kind === "preempt" && advice.option.block) {
         return {
@@ -174,6 +176,7 @@ export interface ConfirmOptions {
   depth: number;
   candidates: number;
   seed: number;
+  lowValue?: number;
 }
 
 /**
@@ -188,7 +191,7 @@ export function confirmSplit(
   turn: number,
   model: BoardValueModel,
   decision: Extract<Decision, { kind: "split" }>,
-  { thinkMs, depth, candidates, seed }: ConfirmOptions,
+  { thinkMs, depth, candidates, seed, lowValue = LOW_VALUE }: ConfirmOptions,
 ): Extract<Decision, { kind: "split" }> | null {
   const deadline = Date.now() + thinkMs;
   const splits = blocks.filter((b) => b.w > 1).length;
@@ -198,7 +201,7 @@ export function confirmSplit(
     if (Date.now() >= deadline) break;
   }
   if (!analysis) return decision;
-  const policy = { ...DEFAULT_SPLIT_POLICY, lowValue: LOW_VALUE };
+  const policy = { ...DEFAULT_SPLIT_POLICY, lowValue };
   const advice = adviseSplit(analysis, policy);
   if (!decision.early) {
     return advice.kind === "rescue" && advice.option.block ? { ...decision, block: advice.option.block } : decision;

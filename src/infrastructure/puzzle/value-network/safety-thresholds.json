@@ -1,0 +1,16 @@
+{
+  "e514276da304": {
+    "file": "weights.json",
+    "boards": 1151,
+    "verySafe": 49.5,
+    "watch": 43.4,
+    "danger": 27.7
+  },
+  "1faa98d5d056": {
+    "file": "weights-after-real-rows.json",
+    "boards": 1151,
+    "verySafe": 26.9,
+    "watch": 21.5,
+    "danger": 14.2
+  }
+}

@@ -1,4 +1,4 @@
-import { LOW_VALUE } from "@/bot/decide";
+import { DEFAULT_THRESHOLDS, type SafetyThresholds } from "@/bot/safety";
 
 /** A search setting as a range: [calm, danger]. Equal ends make it fixed. */
 export type Range = [min: number, max: number];
@@ -17,22 +17,24 @@ export interface Strength {
   candidates: number;
 }
 
-/** Value 50 is "survives forever" (the panel's Very safe). */
-export const SAFE_VALUE = 50;
 /** Share of lost futures from where a move is no longer Safe (the panel's Watch). */
 export const WATCH_LOSS = 0.05;
 
 /**
- * How much danger the bot is in, from 0 to 1, matching the panel's safety levels:
- * Very safe (value 50+) is 0; Watch or worse (value under 43.4, about 100 rows to go,
- * or 5% of the last move's futures lost) is 1; Safe lies in between, by value.
+ * How much danger the bot is in, from 0 to 1, matching the panel's safety levels (the
+ * model's calibrated thresholds): Very safe is 0; Watch or worse (or 5% of the last
+ * move's futures lost) is 1; Safe lies in between, by value.
  * `value` is the network's quick value of the best move here (null when every move
  * loses), `lastLoss` the share of futures the previous move lost (null if unknown).
  */
-export function dangerLevel(value: number | null, lastLoss: number | null): number {
+export function dangerLevel(
+  value: number | null,
+  lastLoss: number | null,
+  { verySafe, watch }: SafetyThresholds = DEFAULT_THRESHOLDS,
+): number {
   if (value === null) return 1;
   if (lastLoss !== null && lastLoss >= WATCH_LOSS) return 1;
-  return Math.min(1, Math.max(0, (SAFE_VALUE - value) / (SAFE_VALUE - LOW_VALUE)));
+  return Math.min(1, Math.max(0, (verySafe - value) / (verySafe - watch)));
 }
 
 const lerp = ([min, max]: Range, t: number) => min + (max - min) * t;

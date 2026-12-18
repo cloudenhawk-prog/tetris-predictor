@@ -197,6 +197,14 @@ export class BotRecording {
    * The bot split `block` with the Little Bell before the move of turn `turn`; `boardAfter`
    * is the board read once it settled (the clears are the engine's).
    */
+  /** Notes the model the bot plays with from `turn` on, when it differs from the last one noted. */
+  noteModel(turn: number, file: string, id: string): void {
+    const last = [...this.session.events].reverse().find((e) => e.type === "model");
+    if (last?.type === "model" && last.id === id) return;
+    this.session.events.push({ type: "model", at: new Date().toISOString(), turn, file, id });
+    this.save();
+  }
+
   addSplit(turn: number, board: Block[], block: Block, boardAfter: Block[]): void {
     const settled = settleWithPhases(splitBlock(board, block.id));
     const clears = summarizeClears(settled.phases);

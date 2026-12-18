@@ -209,6 +209,15 @@ plays; they apply from the next move. A split question appears there, with a chi
 opens a Windows box; without the panel the box is used). An open tab reloads itself when a
 restarted bot serves a newer page. Start values: `--think`, `--depth`, `--candidates`, `--on-split`.
 
+**Safety levels per model.** Each value network has its own value scale (one trained on harder
+rows expects fewer rows to go on the same board), so the levels Very safe / Safe / Watch / Danger,
+the search strength and the early-split check use thresholds calibrated for the model in use, saved
+by a hash of its weights in `src/infrastructure/puzzle/value-network/safety-thresholds.json`. After
+training a new model, run `npm run calibrate-safety -- --weights <file>`: on the real boards in
+`recordings/` it sets each threshold so it flags the same share of boards as the first model's does
+(value 49.5 / 43.4 / 27.7). Without a calibration the bot says so and uses those. Recordings note
+which model played from which turn (a `model` event).
+
 **Search strength by danger.** Think time, lookahead and candidates are ranges, "calm-danger"
 (defaults `--think 1500-5000`, `--depth 3-4`, `--candidates 6-8`; a single number is fixed). Before
 each move the bot places the board on the panel's safety scale, from the network's quick value of
