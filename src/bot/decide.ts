@@ -168,3 +168,50 @@ export function decideAmong(
   const move: SearchedMove = { ...best.planned, value: best.total / rows.length, baseValue: best.total / rows.length, samples: 0, losses: 0, rescues: 0 };
   return { kind: "move", block, move, ranking: [move] };
 }
+
+export interface ConfirmOptions {
+  thinkMs: number;
+  depth: number;
+  candidates: number;
+  seed: number;
+}
+
+/**
+ * A second, stronger look before a split (they're rare and costly): every splittable
+ * block gets simulated futures, with the given (high) settings. Returns the split to
+ * make, or null when the stronger search no longer advises one (an early split only;
+ * a needed split is kept even if the search can't find a surviving one).
+ */
+export function confirmSplit(
+  blocks: Block[],
+  incoming: RowCell[],
+  turn: number,
+  model: BoardValueModel,
+  decision: Extract<Decision, { kind: "split" }>,
+  { thinkMs, depth, candidates, seed }: ConfirmOptions,
+): Extract<Decision, { kind: "split" }> | null {
+  const deadline = Date.now() + thinkMs;
+  const splits = blocks.filter((b) => b.w > 1).length;
+  let analysis: SplitAnalysis | null = null;
+  for (const latest of searchSplits(blocks, incoming, turn, model, seed, { candidates, depth, splits })) {
+    analysis = latest;
+    if (Date.now() >= deadline) break;
+  }
+  if (!analysis) return decision;
+  const policy = { ...DEFAULT_SPLIT_POLICY, lowValue: LOW_VALUE };
+  const advice = adviseSplit(analysis, policy);
+  if (!decision.early) {
+    return advice.kind === "rescue" && advice.option.block ? { ...decision, block: advice.option.block } : decision;
+  }
+  if (advice.kind !== "preempt" || !advice.option.block) return null;
+  return {
+    ...decision,
+    block: advice.option.block,
+    early: {
+      trouble: troubleRisk(analysis.baseline),
+      waitValue: netValue(analysis.baseline, policy),
+      splitValue: netValue(advice.option, policy),
+      advantage: advice.advantage,
+    },
+  };
+}

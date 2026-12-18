@@ -39,7 +39,7 @@ import { BLUESTACKS_CONF, Device, parseBlueStacksConf, serialForInstance } from 
 import { isDog } from "@/bot/bombs";
 import { decide, decideAmong } from "@/bot/decide";
 import { BotRecording } from "@/bot/recording";
-import { type EarlySplit, rowsToGo } from "@/bot/decide";
+import { type EarlySplit, confirmSplit, rowsToGo } from "@/bot/decide";
 import { dangerLevel, formatRange, parseRange, strengthFor } from "@/bot/strength";
 import { Control, type PanelBlock, type PanelMove, type SplitAnswer } from "@/bot/control";
 import type { SearchedMove } from "@/application/puzzle/planning/move-search";
@@ -589,8 +589,34 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     // Early splits: not when the setting never splits, and at most one split a turn.
     const earlySplits = settings.onSplit === "ask" || settings.onSplit === "split" ? splitsThisTurn === 0 : false;
     const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits };
-    const decision =
+    let decision =
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
+    // Splits are rare and costly: before asking or splitting, confirm the choice with a
+    // longer, stronger search over every splittable block.
+    if (decision.kind === "split" && (settings.onSplit === "ask" || settings.onSplit === "split")) {
+      const confirm = {
+        thinkMs: Math.min(15_000, Math.max(8_000, 2 * settings.thinkMs[1])),
+        depth: settings.depth[1],
+        candidates: settings.candidates[1],
+        seed: seed++,
+      };
+      await control.show({
+        status: "thinking",
+        statusText: `Checking the split thoroughly (${confirm.thinkMs / 1000} s, lookahead ${confirm.depth}, ${confirm.candidates} candidates)`,
+      });
+      const first = decision;
+      const confirmed = confirmSplit(blocks, options[0] ?? next, turn, model, first, confirm);
+      if (!confirmed) {
+        log(`Early split of ${describeBlock(first.block)} not advised after a closer look (${confirm.thinkMs / 1000} s): playing on`);
+        decision = first.fallback ? { kind: "move", block: first.fallback.block, move: first.fallback.move, ranking: first.ranking ?? [first.fallback.move] } : first;
+      } else if (confirmed.block.id !== first.block.id) {
+        log(`A closer look (${confirm.thinkMs / 1000} s) prefers splitting ${describeBlock(confirmed.block)} instead of ${describeBlock(first.block)}`);
+        decision = confirmed;
+      } else {
+        log(`A closer look (${confirm.thinkMs / 1000} s) confirms splitting ${describeBlock(first.block)}`);
+        decision = confirmed;
+      }
+    }
     let playOn = false; // an early split declined: play the plain move instead
     if (decision.kind === "split" && decision.early) {
       const mode = control.settings.onSplit;

@@ -222,6 +222,11 @@ splitting each block now with waiting (`searchSplits`, given another think time)
 split only if that beats waiting by 3 value after the bell's cost (5 value per split). "Ask me"
 shows both outlooks in rows to go; "Always split" splits; "Never split" (and `stop`) skip it.
 
+Before any split is asked about or made, the bot checks it again with a longer, stronger search
+(at least 8 s or twice the think-time maximum, up to 15 s; the high ends of lookahead and
+candidates; every splittable block compared). That can change the block, or for an early split
+conclude it isn't worth it after all, and then it plays on.
+
 **Pausing:** `npm run bot:pause` (or Ctrl+C in the terminal running the bot) lets the bot finish
 and record its current move, then exit. The game waits (rows only come after a move). Continue
 with `npm run bot -- --resume` (plus the same `--instance`): it picks up the newest unfinished
