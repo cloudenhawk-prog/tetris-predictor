@@ -548,8 +548,18 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     }
     const { frame, blocks, next, options } = reading;
     const settings = control.settings;
-    control.update({ turn, score, board: blocks.map(toPanelBlock), next: next.map((c) => [c.col, c.w]), nextOptions: options.length, move: null, ranking: [] });
-    control.setStatus("thinking", `Thinking (${(settings.thinkMs / 1000).toFixed(1)} s, lookahead ${settings.depth})`);
+    // Shown before the search starts: it blocks the bot (and the panel's updates) while it thinks.
+    await control.show({
+      turn,
+      score,
+      board: blocks.map(toPanelBlock),
+      next: next.map((c) => [c.col, c.w]),
+      nextOptions: options.length,
+      move: null,
+      ranking: [],
+      status: "thinking",
+      statusText: `Thinking (${(settings.thinkMs / 1000).toFixed(1)} s, lookahead ${settings.depth})`,
+    });
     if (args["save-frames"]) saveFrame(frame, `turn-${pad(turn)}`);
     log(`Turn ${turn}, score ${score ?? "?"}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
 
@@ -583,12 +593,13 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
 
     const { block, move } = decision.kind === "move" ? decision : decision.fallback!;
     const ranking = decision.kind === "move" ? decision.ranking : [move];
-    control.update({
+    await control.show({
       move: toPanelMove(blocks, move),
       ranking: ranking.slice(0, 6).flatMap((m) => toPanelMove(blocks, m) ?? []),
       thinkMsUsed: Date.now() - started,
+      status: "moving",
+      statusText: "Moving the block, waiting for the fallout",
     });
-    control.setStatus("moving", "Moving the block, waiting for the fallout");
     log(
       `Move: ${describeBlock(block)} -> ${move.move.delta > 0 ? "right" : "left"} ${Math.abs(move.move.delta)} ` +
         `(value ${move.value.toFixed(1)}, ${move.samples} futures, ${move.losses} lost, ${Date.now() - started} ms)`,
@@ -631,7 +642,19 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       throw error;
     }
     turn += expected.steps.length;
+    // The settled board right away; the score follows (reading it can take a moment while it counts up).
+    await control.show({
+      turn,
+      board: after.blocks.map(toPanelBlock),
+      next: after.next.map((c) => [c.col, c.w]),
+      nextOptions: after.options.length,
+      move: null,
+      ranking: [],
+      status: "reading",
+      statusText: "Reading the score",
+    });
     score = await readScore(after.frame, pad(turn));
+    control.update({ score });
     recording?.addTurn({ ...played, boardAfter: after.blocks, scoreAfter: score });
     control.addHistory({
       turn,

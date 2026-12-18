@@ -114,6 +114,25 @@ export class Control {
     this.broadcast();
   }
 
+  /**
+   * Applies `partial` and sends it to the page right away, then yields once so the data
+   * leaves before the bot blocks (the move search runs synchronously for its think time).
+   */
+  async show(partial: Partial<PanelState>): Promise<void> {
+    Object.assign(this.state, partial);
+    if (this.broadcastTimer) {
+      clearTimeout(this.broadcastTimer);
+      this.broadcastTimer = null;
+    }
+    this.send();
+    if (this.clients.size) await new Promise((r) => setImmediate(r));
+  }
+
+  private send(): void {
+    const data = `data: ${JSON.stringify(this.state)}\n\n`;
+    for (const client of this.clients) client.write(data);
+  }
+
   setStatus(status: PanelState["status"], statusText: string): void {
     this.update({ status, statusText });
   }
@@ -180,8 +199,7 @@ export class Control {
     // At most ~10 updates a second.
     this.broadcastTimer = setTimeout(() => {
       this.broadcastTimer = null;
-      const data = `data: ${JSON.stringify(this.state)}\n\n`;
-      for (const client of this.clients) client.write(data);
+      this.send();
     }, 100);
   }
 
