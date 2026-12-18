@@ -228,7 +228,9 @@ skip it.
 Before any split is asked about or made, the bot checks it again with a longer, stronger search
 (at least 8 s or twice the think-time maximum, up to 15 s; the high ends of lookahead and
 candidates; every splittable block compared). That can change the block, or for an early split
-conclude it isn't worth it after all, and then it plays on.
+conclude it isn't worth it after all, and then it plays on. After a split the board is decided afresh, which may be another split
+(at most 3 a turn). The panel's settings are saved per instance (`bot-logs/settings-<instance>.json`)
+and restored at the next start; a flag on the command line wins over the saved value.
 
 **Pausing:** `npm run bot:pause` (or Ctrl+C in the terminal running the bot) lets the bot finish
 and record its current move, then exit. The game waits (rows only come after a move). Continue

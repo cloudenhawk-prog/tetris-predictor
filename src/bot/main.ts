@@ -101,6 +101,30 @@ const control = new Control(
   { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT },
   { instance: args.instance ?? "Wuwa", device: "" },
 );
+// The panel's settings survive restarts (per instance): saved on every change, restored at start.
+// A flag given on the command line wins over the saved value.
+const SETTINGS_FILE = join("bot-logs", `settings-${(args.instance ?? "Wuwa").replace(/[^\w-]/g, "_")}.json`);
+{
+  const given = (flag: string) => process.argv.some((a) => a === `--${flag}` || a.startsWith(`--${flag}=`));
+  try {
+    const saved = JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) as Record<string, unknown>;
+    if (given("think")) delete saved.thinkMs;
+    if (given("depth")) delete saved.depth;
+    if (given("candidates")) delete saved.candidates;
+    if (given("on-split") || given("no-split")) delete saved.onSplit;
+    control.restoreSettings(saved);
+  } catch {
+    // No saved settings yet (or unreadable): the command line's.
+  }
+  control.onSettingsChange = (settings) => {
+    try {
+      mkdirSync("bot-logs", { recursive: true });
+      writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+    } catch {
+      // Not saving them is no reason to stop playing.
+    }
+  };
+}
 const DRAG_MS = Number(args["drag-ms"]);
 const MAX_MOVES = args.moves === undefined ? Infinity : Number(args.moves);
 /** Consecutive screenshots that aren't the mini game before giving up (popups during effects are brief). */
@@ -553,6 +577,10 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     log(`Recording to ${recording.path}${trialMode === null ? " (joined a running game)" : trialMode ? " (Trial Mode)" : ""}`);
   }
   let stuck = 0;
+  // After a split the board is decided afresh, and that may be another split (needed or
+  // early); declining an early split plays the move, so it isn't asked again that turn.
+  // At most MAX_SPLITS_PER_TURN bells a turn, in case something keeps advising them.
+  const MAX_SPLITS_PER_TURN = 3;
   let splitsThisTurn = 0;
   /** Share of lost futures of the last move played (null before the first or without a search). */
   let lastLoss: number | null = null;
@@ -600,8 +628,8 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     log(`Turn ${turn}, score ${score ?? "?"}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
 
     const started = Date.now();
-    // Early splits: not when the setting never splits, and at most one split a turn.
-    const earlySplits = settings.onSplit === "ask" || settings.onSplit === "split" ? splitsThisTurn === 0 : false;
+    // Early splits: only when the setting may split, and within the bells-per-turn limit.
+    const earlySplits = (settings.onSplit === "ask" || settings.onSplit === "split") && splitsThisTurn < MAX_SPLITS_PER_TURN;
     const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits };
     let decision =
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
@@ -650,7 +678,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     } else if (decision.kind === "split") {
       const mode = control.settings.onSplit;
       control.setStatus("asking", mode === "ask" ? "Split needed: waiting for your answer" : "Split needed");
-      const choice = splitsThisTurn >= 2 ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn) : mode === "rescue" ? "split" : mode;
+      const choice = splitsThisTurn >= MAX_SPLITS_PER_TURN ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn) : mode === "rescue" ? "split" : mode;
       log(`No move survives without splitting ${describeBlock(decision.block)}: ${choice === "split" ? "splitting it" : choice === "play" ? "playing the best move without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
       if (choice === "split") {
         splitsThisTurn++;

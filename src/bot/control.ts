@@ -204,7 +204,15 @@ export class Control {
     });
   }
 
-  private applySettings(input: Record<string, unknown>): void {
+  /** Called with the new settings whenever they change (the bot saves them for its next start). */
+  onSettingsChange: ((settings: Settings) => void) | null = null;
+
+  /** Applies saved settings at start (the same checks as the panel's, without the log line). */
+  restoreSettings(input: Record<string, unknown>): void {
+    this.applySettings(input, true);
+  }
+
+  private applySettings(input: Record<string, unknown>, quiet = false): void {
     const s = { ...this.state.settings };
     // A number sets both ends; [min, max] a range.
     const clamp = (key: keyof typeof SETTING_LIMITS, v: unknown) => {
@@ -223,7 +231,8 @@ export class Control {
     const show = (v: Settings[keyof Settings]) => (Array.isArray(v) ? formatRange(v) : v);
     const changed = (Object.keys(s) as Array<keyof Settings>).filter((k) => String(s[k]) !== String(this.state.settings[k]));
     this.state.settings = s;
-    if (changed.length) this.log(`[${new Date().toLocaleTimeString()}] [panel] Settings: ${changed.map((k) => `${k} ${show(s[k])}`).join(", ")} (from the next move)`);
+    if (changed.length) this.onSettingsChange?.(s);
+    if (changed.length && !quiet) this.log(`[${new Date().toLocaleTimeString()}] [panel] Settings: ${changed.map((k) => `${k} ${show(s[k])}`).join(", ")} (from the next move)`);
     this.broadcast();
   }
 
