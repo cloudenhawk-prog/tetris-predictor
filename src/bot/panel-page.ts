@@ -75,7 +75,9 @@ export const PANEL_HTML = String.raw`<!doctype html>
   .dual { position: relative; height: 22px; }
   .dual .track { position: absolute; left: 8px; right: 8px; top: 9px; height: 4px; border-radius: 2px; background: var(--line); }
   .dual .fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--warn)); }
-  .dual .now { position: absolute; top: -5px; width: 3px; height: 14px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); transition: left .3s; }
+  /* The current move's value: its own layer above the handles, taller than them, so it shows even on top of one. */
+  .dual .ticks { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; pointer-events: none; z-index: 5; }
+  .dual .now { position: absolute; top: -2px; width: 3px; height: 26px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--card); transition: left .3s; }
   .dual input { position: absolute; inset: 0; width: 100%; height: 22px; margin: 0; background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none; }
   .dual input::-webkit-slider-runnable-track { background: transparent; height: 22px; }
   .dual input::-moz-range-track { background: transparent; }
@@ -164,9 +166,9 @@ export const PANEL_HTML = String.raw`<!doctype html>
     </div>
     <div class="card">
       <h2>Prediction settings</h2>
-      <div class="setting"><label>Think time</label><div class="dual" id="thinkMs" data-min="200" data-max="15000"><div class="track"><div class="fill"></div><div class="now"></div></div><input type="range" class="lo" min="200" max="15000" step="100" aria-label="Think time when calm"><input type="range" class="hi" min="200" max="15000" step="100" aria-label="Think time in danger"></div><output id="thinkMsOut"></output></div>
-      <div class="setting"><label>Lookahead</label><div class="dual" id="depth" data-min="1" data-max="6"><div class="track"><div class="fill"></div><div class="now"></div></div><input type="range" class="lo" min="1" max="6" step="1" aria-label="Lookahead when calm"><input type="range" class="hi" min="1" max="6" step="1" aria-label="Lookahead in danger"></div><output id="depthOut"></output></div>
-      <div class="setting"><label>Candidates</label><div class="dual" id="candidates" data-min="2" data-max="12"><div class="track"><div class="fill"></div><div class="now"></div></div><input type="range" class="lo" min="2" max="12" step="1" aria-label="Candidates when calm"><input type="range" class="hi" min="2" max="12" step="1" aria-label="Candidates in danger"></div><output id="candidatesOut"></output></div>
+      <div class="setting"><label>Think time</label><div class="dual" id="thinkMs" data-min="200" data-max="15000"><div class="track"><div class="fill"></div></div><input type="range" class="lo" min="200" max="15000" step="100" aria-label="Think time when calm"><input type="range" class="hi" min="200" max="15000" step="100" aria-label="Think time in danger"><div class="ticks"><div class="now"></div></div></div><output id="thinkMsOut"></output></div>
+      <div class="setting"><label>Lookahead</label><div class="dual" id="depth" data-min="1" data-max="6"><div class="track"><div class="fill"></div></div><input type="range" class="lo" min="1" max="6" step="1" aria-label="Lookahead when calm"><input type="range" class="hi" min="1" max="6" step="1" aria-label="Lookahead in danger"><div class="ticks"><div class="now"></div></div></div><output id="depthOut"></output></div>
+      <div class="setting"><label>Candidates</label><div class="dual" id="candidates" data-min="2" data-max="12"><div class="track"><div class="fill"></div></div><input type="range" class="lo" min="2" max="12" step="1" aria-label="Candidates when calm"><input type="range" class="hi" min="2" max="12" step="1" aria-label="Candidates in danger"><div class="ticks"><div class="now"></div></div></div><output id="candidatesOut"></output></div>
       <div class="hint"><b style="color:var(--accent)">Left handle</b>: used when Very safe. <b style="color:var(--warn)">Right handle</b>: from Watch on. In between while Safe. Handles together: a fixed value. The tick is what the current move uses. Applies from the next move.</div>
       <div class="setting" style="grid-template-columns: 110px 1fr;"><label>When a split is needed</label>
         <div class="seg-ctl" id="onSplit">
