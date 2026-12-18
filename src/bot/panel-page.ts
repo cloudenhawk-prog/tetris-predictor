@@ -184,7 +184,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
     <div class="card">
       <h2>History</h2>
       <svg id="chart" width="100%" height="130" viewBox="0 0 600 130" preserveAspectRatio="none"></svg>
-      <div class="legend"><span style="--c: var(--accent)">Stack height (rows)</span><span style="--c: var(--danger)">Lost futures</span></div>
+      <div class="legend"><span style="--c: var(--accent)">Stack height (rows)</span><span style="--c: var(--danger)">Lost futures</span><span style="--c: var(--warn)">Little Bell used (<b id="bellCount">0</b> this game)</span></div>
     </div>
     <div class="card">
       <h2>Log</h2>
@@ -350,9 +350,10 @@ function renderBoard(s) {
     : "";
 }
 
-function renderChart(history) {
+function renderChart(history, bells) {
   const svg = $("chart");
   const pts = history.slice(-150);
+  $("bellCount").textContent = bells.length;
   if (pts.length < 2) { svg.innerHTML = '<text x="8" y="20">Builds up as the bot plays.</text>'; return; }
   const W = 600, H = 120, top = 6;
   const x = (i) => (i / (pts.length - 1)) * (W - 30) + 24;
@@ -363,7 +364,18 @@ function renderChart(history) {
   });
   const line = pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + yh(p.height).toFixed(1)).join(" ");
   const grid = [0, 5, 10].map((h) => '<line x1="24" x2="' + W + '" y1="' + yh(h) + '" y2="' + yh(h) + '" stroke="var(--line)"/><text x="4" y="' + (yh(h) + 3) + '">' + h + '</text>').join("");
-  svg.innerHTML = grid + bars + '<path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="2"/>' +
+  // Bells: a line at the turn each was used (a split comes before that turn's move).
+  let marks = "";
+  const counts = {};
+  for (const t of bells) counts[t] = (counts[t] || 0) + 1;
+  for (const [t, n] of Object.entries(counts)) {
+    const i = pts.findIndex((p) => p.turn >= +t);
+    if (i < 0 || +t < pts[0].turn) continue;
+    marks += '<line x1="' + x(i) + '" x2="' + x(i) + '" y1="' + top + '" y2="' + H + '" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="3 3"/>' +
+      '<circle cx="' + x(i) + '" cy="' + (top + 2) + '" r="4" fill="var(--warn)"/>' +
+      (n > 1 ? '<text x="' + (x(i) + 6) + '" y="' + (top + 6) + '" fill="var(--warn)">×' + n + '</text>' : "");
+  }
+  svg.innerHTML = grid + bars + marks + '<path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="2"/>' +
     '<text x="24" y="' + (H + 10) + '">turn ' + pts[0].turn + '</text>' +
     '<text x="' + (W - 4) + '" y="' + (H + 10) + '" text-anchor="end">turn ' + pts[pts.length - 1].turn + '</text>';
 }
@@ -456,7 +468,7 @@ function render(s) {
       '</td><td><span class="chip ' + sf.cls + '">' + sf.label + '</span></td><td class="num">' + (m.lost ? "-" : fmtRows(rowsToGo(m.value))) +
       '</td><td class="num">' + (m.lost ? "-" : m.samples ? Math.round((m.losses / m.samples) * 100) + "%" : "-") + "</td></tr>";
   }).join("") + '<tr><td colspan="4"></td></tr>'.repeat(6 - rows.length);
-  renderChart(s.history);
+  renderChart(s.history, s.bells || []);
   const log = $("log");
   const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
   log.innerHTML = s.log.map((l) => '<div class="' + (l.includes("[panel]") ? "panel" : l.includes("STOP") || l.includes("ERROR") ? "stop" : "") + '">' + l.replace(/[&<]/g, (c) => (c === "&" ? "&amp;" : "&lt;")) + "</div>").join("");

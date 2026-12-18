@@ -265,6 +265,7 @@ async function splitWithBell(block: Block, before: Reading, turn: number): Promi
     stop(`The Little Bell didn't split ${describeBlock(block)} (screenshots bell-${pad(turn)}.png and stop.png). Split it by hand, then: npm run bot -- --resume`, after.frame, "split");
   }
   recording?.addSplit(turn, before.blocks, block, after.blocks);
+  control.addBell(turn);
   log(`Split done\n${renderBoard(after.blocks, after.next)}`);
   return after;
 }
@@ -559,7 +560,9 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     turn = recording.nextTurn;
     log(`Continuing ${recording.path} at turn ${turn}`);
     control.update({ recording: recording.path });
-    // The history chart picks up where the recording is (risk only for turns that saved their search).
+    // Bells used so far this game, and the history chart where the recording is (risk only
+    // for turns that saved their search).
+    for (const e of recording.session.events) if (e.type === "block-split") control.addBell(e.turn);
     for (const t of recording.session.turns.slice(-400)) {
       if (t.kind !== "player") continue;
       control.addHistory({

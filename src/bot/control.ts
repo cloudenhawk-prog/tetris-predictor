@@ -83,6 +83,8 @@ export interface PanelState {
   /** Changes with every new preview, so the page starts each animation once. */
   previewId: number;
   history: HistoryPoint[];
+  /** Turns at which a Little Bell was used this game (one entry per bell). */
+  bells: number[];
   /**
    * A split question. `early`: not lost yet, so playing on without splitting is an answer
    * too; otherwise not splitting means game over, so only split or stop are offered.
@@ -128,6 +130,7 @@ export class Control {
       preview: null,
       previewId: 0,
       history: [],
+      bells: [],
       question: null,
       log: [],
       settings,
@@ -169,6 +172,11 @@ export class Control {
   log(line: string): void {
     this.state.log.push(line);
     if (this.state.log.length > 120) this.state.log.splice(0, this.state.log.length - 120);
+    this.broadcast();
+  }
+
+  addBell(turn: number): void {
+    this.state.bells.push(turn);
     this.broadcast();
   }
 
