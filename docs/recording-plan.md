@@ -86,4 +86,8 @@ A turn is scored per clear step (gravity, all full rows clear at once, gravity, 
   not linearly (3 at once is 1.29, not 1.4). Pin the curve down with more 3+ row turns.
 - 221 of 228 turns are within 3 points. The misses: two in the first turns of the game, one
   with an unseen bomb that scored +34 more (a bomb blast likely scores the blocks it destroys),
-  and a few 4-row turns. Check whether blast-destroyed blocks score the same base points.
+  and a few 4-row turns. Bomb blasts: settled. In all 15 turns where a
+  bomb that was already on the board went off, blocks destroyed by the blast score the same
+  per-width points (each within 1 point of the formula). Unseen bombs (`unexplained`) can't be
+  checked this way.
+- The game ended at turn 526 with 24139 points (527 recorded turns, Trial Mode).
