@@ -230,14 +230,23 @@ let staleScore: number | null = null;
  * The number counts up for a moment after a clear, so the label is read again until two
  * readings 300 ms apart agree (2 s at most; then the last readable one).
  */
+let scoreShots = 0;
+/** OCR of one frame's score label, saved under a name never used before (the OCR process may still hold older files open). */
+async function ocrScore(frame: Frame, name: string): Promise<{ score: number | null; text: string | null }> {
+  try {
+    return await scores.read(frame, join(sessionDir, `score-${name}-${++scoreShots}.png`));
+  } catch (error) {
+    // A score that can't be read must never stop the game.
+    return { score: null, text: `error: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
 async function readScore(frame: Frame, name: string): Promise<number | null> {
-  const path = join(sessionDir, `score-${name}.png`);
-  let { score, text } = await scores.read(frame, path);
+  let { score, text } = await ocrScore(frame, name);
   let last = score;
   for (let i = 0; i < 6 && !scores.failed; i++) {
     await sleep(300);
-    // A new file each time: the OCR process may still hold the previous one open.
-    const again = await scores.read(await device.screenshot(), join(sessionDir, `score-${name}-${i + 2}.png`));
+    const again = await ocrScore(await device.screenshot(), name);
     if (again.score !== null && again.score === score) break;
     ({ score, text } = again);
     if (score !== null) last = score;
