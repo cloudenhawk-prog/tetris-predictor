@@ -3,6 +3,7 @@
  *
  *   npm run bot                          # from the mini game's start page, Herd page or a running game
  *   npm run bot -- --trial               # tick Trial Mode first (no tickets used, nothing saved)
+ *   npm run bot -- --instance "Wuwa 2"   # another BlueStacks instance, by its name in the Multi-Instance Manager
  *   npm run bot -- --dry-run             # read the board and print the move, don't touch anything
  *   npm run bot -- --turn 40             # joining a game in progress: rows pushed so far
  *   npm run bot -- --no-record           # don't write a recording
@@ -32,7 +33,7 @@ import {
   type ValueNetworkFile,
 } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 import { type Frame, darkest, encodePng } from "@/bot/frame";
-import { Device } from "@/bot/device";
+import { BLUESTACKS_CONF, Device, parseBlueStacksConf, serialForInstance } from "@/bot/device";
 import { isDog } from "@/bot/bombs";
 import { decide, decideAmong } from "@/bot/decide";
 import { BotRecording } from "@/bot/recording";
@@ -54,7 +55,9 @@ import {
 const { values: args } = parseArgs({
   options: {
     adb: { type: "string", default: "C:\\Program Files\\BlueStacks_nxt\\HD-Adb.exe" },
-    serial: { type: "string", default: "127.0.0.1:5585" },
+    serial: { type: "string" },
+    /** A BlueStacks instance by display name or id (port from bluestacks.conf). Default: Wuwa. */
+    instance: { type: "string" },
     weights: { type: "string", default: "src/infrastructure/puzzle/value-network/weights.json" },
     think: { type: "string", default: "1500" },
     turn: { type: "string", default: "0" },
@@ -189,7 +192,9 @@ function notify(title: string, message: string): void {
   }
 }
 
-const device = new Device(args.adb, args.serial);
+const SERIAL =
+  args.serial ?? (args.instance ? serialForInstance(parseBlueStacksConf(readFileSync(BLUESTACKS_CONF, "utf8")), args.instance) : "127.0.0.1:5585");
+const device = new Device(args.adb, SERIAL);
 const model = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync(args.weights, "utf8")) as ValueNetworkFile);
 const isBomb = isDog;
 const scores = new ScoreReader();
@@ -530,9 +535,13 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
 }
 
 async function main(): Promise<number> {
-  log(`Session ${sessionDir}; device ${args.serial}; think ${THINK_MS} ms`);
+  log(`Session ${sessionDir}; device ${SERIAL}${args.instance ? ` (${args.instance})` : ""}; think ${THINK_MS} ms`);
   try {
     await device.connect();
+    const probe = await device.screenshot();
+    if (probe.width !== 1080 || probe.height !== 1920) {
+      stop(`The screen is ${probe.width}x${probe.height}; the bot reads a 1080x1920 portrait screen (set the instance's display to 1080x1920 portrait).`, probe);
+    }
     const { state, trialMode } = args["dry-run"] ? { state: "running", trialMode: null } : await enterGame();
     await play(state === "new" ? 0 : Number(args.turn), trialMode);
     recording?.stop("moves limit (--moves)");

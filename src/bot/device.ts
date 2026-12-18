@@ -59,3 +59,43 @@ export class Device {
     ]);
   }
 }
+
+export const BLUESTACKS_CONF = "C:\\ProgramData\\BlueStacks_nxt\\bluestacks.conf";
+
+export interface BlueStacksInstance {
+  /** Internal name, e.g. Pie64_3. */
+  id: string;
+  /** The name shown in the Multi-Instance Manager, e.g. "Wuwa". */
+  name: string;
+  adbPort: number;
+}
+
+/** The instances listed in BlueStacks' own config file (bluestacks.conf). */
+export function parseBlueStacksConf(text: string): BlueStacksInstance[] {
+  const byId = new Map<string, Partial<BlueStacksInstance>>();
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^bst\.instance\.([^.]+)\.(display_name|status\.adb_port)="(.*)"$/.exec(line.trim());
+    if (!m) continue;
+    const entry = byId.get(m[1]!) ?? { id: m[1]! };
+    if (m[2] === "display_name") entry.name = m[3]!;
+    else entry.adbPort = Number(m[3]);
+    byId.set(m[1]!, entry);
+  }
+  return [...byId.values()]
+    .filter((i): i is BlueStacksInstance => Boolean(i.id && i.adbPort))
+    .map((i) => ({ ...i, name: i.name ?? i.id }));
+}
+
+/**
+ * The ADB serial of an instance, by its display name or internal id (case-insensitive).
+ * Throws with the list of instances when there is no such instance or the name is ambiguous.
+ */
+export function serialForInstance(instances: BlueStacksInstance[], wanted: string): string {
+  const key = wanted.toLowerCase();
+  const matches = instances.filter((i) => i.name.toLowerCase() === key || i.id.toLowerCase() === key);
+  const list = instances.map((i) => `${i.name} (${i.id}, port ${i.adbPort})`).join(", ");
+  if (matches.length !== 1) {
+    throw new Error(`${matches.length ? "More than one" : "No"} BlueStacks instance named "${wanted}". Instances: ${list}`);
+  }
+  return `127.0.0.1:${matches[0]!.adbPort}`;
+}

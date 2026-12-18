@@ -195,7 +195,12 @@ npm run bot -- --think 3000    # search time per move in ms (default 1500)
 npm run bot -- --save-frames   # keep a screenshot of every board in bot-logs/
 ```
 
-Other flags: `--serial` (another instance), `--adb`, `--moves N` (stop after N moves), `--drag-ms`.
+**Another BlueStacks instance:** `npm run bot -- --instance "<name>"`, with the name shown in
+the Multi-Instance Manager (or its id, like `Pie64_5`). The ADB port is looked up in BlueStacks'
+own `bluestacks.conf`, so a cloned instance needs no config. Its display must be 1080x1920
+portrait, like the original. Without `--instance` the bot uses Wuwa (127.0.0.1:5585).
+
+Other flags: `--serial` (an ADB serial directly), `--adb`, `--moves N` (stop after N moves), `--drag-ms`.
 
 **The hint hand.** After a few idle seconds the game shows a moving hand that suggests a move.
 It only hides what it covers, so readings pool several screenshots (darkest pixel for the board,
