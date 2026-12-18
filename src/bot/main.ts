@@ -38,6 +38,7 @@ import { BLUESTACKS_CONF, Device, parseBlueStacksConf, serialForInstance } from 
 import { isDog } from "@/bot/bombs";
 import { decide, decideAmong } from "@/bot/decide";
 import { BotRecording } from "@/bot/recording";
+import { type EarlySplit, rowsToGo } from "@/bot/decide";
 import { Control, type PanelBlock, type PanelMove, type SplitAnswer } from "@/bot/control";
 import type { SearchedMove } from "@/application/puzzle/planning/move-search";
 import { previewFrames } from "@/bot/preview";
@@ -154,16 +155,24 @@ function stop(reason: string, frame?: Frame, kind: StopKind = "other"): never {
  * split, No = play, Cancel = stop) and the same question in the panel. The first answer
  * counts; the other question is closed.
  */
-async function askOnSplit(block: Block, turn: number): Promise<SplitAnswer> {
-  const text =
-    `Turn ${turn}: no move survives the Next Row without a split. Split ${describeBlock(block)}?`;
+const fmtRows = (value: number) => (rowsToGo(value) >= 150 ? "150+" : `~${Math.round(rowsToGo(value))}`);
+
+/** Waiting vs. splitting now, in expected rows to go (both after the bell's cost). */
+const describeOutlook = (early: EarlySplit) =>
+  `Waiting: ${fmtRows(early.waitValue)} rows to go, ${Math.round(early.trouble * 100)}% of futures in trouble; ` +
+  `splitting now: ${fmtRows(early.splitValue)} rows to go`;
+
+async function askOnSplit(block: Block, turn: number, early?: EarlySplit): Promise<SplitAnswer> {
+  const text = early
+    ? `Turn ${turn}: not lost yet, but in trouble. ${describeOutlook(early)}. Split ${describeBlock(block)} now?`
+    : `Turn ${turn}: no move survives the Next Row without a split. Split ${describeBlock(block)}?`;
   let box: ReturnType<typeof spawn> | null = null;
   const fromBox = new Promise<SplitAnswer>((resolve) => {
     if (process.platform !== "win32") return;
     const message =
       `${text}\n\n` +
       "Yes = split it with the Little Bell and keep playing\n" +
-      "No = don't split, play the best move (likely game over)\n" +
+      (early ? "No = don't split now, play the best move (keeps the bell)\n" : "No = don't split, play the best move (likely game over)\n") +
       "Cancel = stop the bot (split by hand, then: npm run bot -- --resume)" +
       (control.url ? `\n\nYou can also answer in the panel: ${control.url}` : "");
     const quote = (t: string) => `'${t.replace(/'/g, "''")}'`;
@@ -566,10 +575,28 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     log(`Turn ${turn}, score ${score ?? "?"}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
 
     const started = Date.now();
-    const searchOptions = { thinkMs: settings.thinkMs, depth: settings.depth, candidates: settings.candidates, seed: seed++ };
+    // Early splits: not when the setting never splits, and at most one split a turn.
+    const earlySplits = settings.onSplit === "ask" || settings.onSplit === "split" ? splitsThisTurn === 0 : false;
+    const searchOptions = { thinkMs: settings.thinkMs, depth: settings.depth, candidates: settings.candidates, seed: seed++, earlySplits };
     const decision =
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
-    if (decision.kind === "split") {
+    let playOn = false; // an early split declined: play the plain move instead
+    if (decision.kind === "split" && decision.early) {
+      const mode = control.settings.onSplit;
+      const { early } = decision;
+      const why = describeOutlook(early);
+      control.setStatus("asking", mode === "ask" ? "Early split advised: waiting for your answer" : "Early split advised");
+      const choice = mode === "ask" ? await askOnSplit(decision.block, turn, early) : mode === "split" ? "split" : "play";
+      log(`Splitting ${describeBlock(decision.block)} now is advised (${why}): ${choice === "split" ? "splitting it" : choice === "play" ? "playing on without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
+      if (choice === "split") {
+        splitsThisTurn++;
+        reading = await splitWithBell(decision.block, reading, turn);
+        moveNo--;
+        continue;
+      }
+      if (choice === "stop") stop(`Stopped at your request before an early split of ${describeBlock(decision.block)}. Continue with: npm run bot -- --resume`, frame, "split");
+      playOn = true;
+    } else if (decision.kind === "split") {
       const mode = control.settings.onSplit;
       control.setStatus("asking", mode === "ask" ? "Split needed: waiting for your answer" : "Split needed");
       const choice = splitsThisTurn >= 2 ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn) : mode;
@@ -594,7 +621,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     }
 
     const { block, move } = decision.kind === "move" ? decision : decision.fallback!;
-    const ranking = decision.kind === "move" ? decision.ranking : [move];
+    const ranking = decision.kind === "move" ? decision.ranking : playOn && decision.kind === "split" && decision.ranking ? decision.ranking : [move];
     await control.show({
       move: toPanelMove(blocks, move),
       ranking: ranking.slice(0, 6).flatMap((m) => toPanelMove(blocks, m) ?? []),

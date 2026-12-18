@@ -156,6 +156,8 @@ export interface SplitPolicy {
   minAdvantage: number;
   /** What one use of the split costs, in value (expected discounted rows survived). */
   splitCost: number;
+  /** ...or (if set) when waiting's value is below this, however rarely its futures lose. */
+  lowValue?: number;
 }
 
 /** With the 10-row board: at most 4 free rows, i.e. the stack fills more than half the board. */
@@ -198,7 +200,8 @@ export function adviseSplit(analysis: SplitAnalysis, policy: SplitPolicy = DEFAU
   const free = freeRows(baseline.board);
   if (free >= policy.maxFreeRows) return { kind: "none", reason: `Not crowded (${free} free rows).` };
   if (baseline.samples === 0) return { kind: "none", reason: "No futures simulated." };
-  if (troubleRisk(baseline) < policy.minTroubleRisk) return { kind: "none", reason: "Not in trouble." };
+  const lowValue = policy.lowValue !== undefined && baseline.value < policy.lowValue;
+  if (troubleRisk(baseline) < policy.minTroubleRisk && !lowValue) return { kind: "none", reason: "Not in trouble." };
   const best = analysis.splits
     .filter((s) => !s.doomed && s.samples > 0)
     .reduce<SplitOption | null>((a, s) => (!a || netValue(s, policy) > netValue(a, policy) ? s : a), null);

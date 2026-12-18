@@ -52,7 +52,11 @@ export const PANEL_HTML = String.raw`<!doctype html>
   .nextrow { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 8px; height: 18px; }
   .nextrow .seg { background: var(--next); border-radius: 999px; }
   .caption { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .caption:empty { display: none; }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .chip.watch { background: var(--warn-soft); color: var(--warn); } .chip.high { background: var(--danger-soft); color: var(--danger); }
+  .chip.very { background: var(--accent); color: var(--bg, #fff); }
   .stat .label { color: var(--muted); font-size: 12px; }
   .stat .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .danger { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); }
@@ -104,7 +108,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <h2>Board</h2>
       <div class="board" id="board"></div>
       <div class="nextrow" id="next"></div>
-      <div class="caption" id="boardCaption">Next Row (yellow) is pushed in after the move.</div>
+      <div class="caption" id="boardCaption"></div>
     </div>
     <div class="card">
       <h2>Controls</h2>
@@ -117,7 +121,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
   </div>
   <div class="col">
     <div class="card question" id="question" hidden>
-      <h2>Split needed</h2>
+      <h2 id="questionTitle">Split needed</h2>
       <p id="questionText"></p>
       <div class="controls">
         <button class="primary" data-answer="split">Split with Little Bell</button>
@@ -131,7 +135,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <div class="stats">
         <div class="stat"><div class="label">Turn</div><div class="value" id="turn">-</div></div>
         <div class="stat"><div class="label">Score</div><div class="value" id="score">-</div></div>
-        <div class="stat"><div class="label">Stack height</div><div class="value" id="height">-</div></div>
+        <div class="stat"><div class="label">Rows to go (est.)</div><div class="value" id="rowsLeft">-</div></div>
         <div class="stat"><div class="label">Lost futures</div><div class="value" id="risk">-</div></div>
       </div>
       <div class="danger" id="danger"><div class="level" id="dangerLevel">-</div><div class="why" id="dangerWhy">Waiting for the first move.</div></div>
@@ -144,7 +148,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <div class="hint">Think time: search per move. Lookahead: rows each simulated future plays ahead. Candidates: best moves (by the network) the search compares. Changes apply from the next move.</div>
       <div class="setting" style="grid-template-columns: 110px 1fr;"><label>When a split is needed</label>
         <div class="seg-ctl" id="onSplit">
-          <button data-v="ask">Ask me</button><button data-v="split">Always split</button><button data-v="play">Never split</button><button data-v="stop">Stop</button>
+          <button data-v="ask">Ask me</button><button data-v="split">Always split</button><button data-v="play">Never split</button>
         </div>
       </div>
       <div class="hint" id="onSplitHint"></div>
@@ -152,7 +156,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
     <div class="card">
       <h2>Move</h2>
       <div id="moveText" style="margin-bottom:8px">-</div>
-      <table><thead><tr><th>Option</th><th class="num">Value</th><th class="num">Futures</th><th class="num">Lost</th></tr></thead><tbody id="ranking"></tbody></table>
+      <table><thead><tr><th>Option</th><th>Safety</th><th class="num">Rows to go</th><th class="num">Lost</th></tr></thead><tbody id="ranking"></tbody></table>
     </div>
     <div class="card">
       <h2>History</h2>
@@ -169,25 +173,36 @@ export const PANEL_HTML = String.raw`<!doctype html>
 <script>
 const $ = (id) => document.getElementById(id);
 let state = null;
+let lastMove = null;
 let editing = null; // slider being dragged: don't overwrite it from the stream
 const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
 
 const SPLIT_HINTS = {
-  ask: "Shows a question (here and in a Windows box) every time; the bot waits for your answer.",
-  split: "Splits with the Little Bell without asking, then keeps playing.",
-  play: "Never splits: plays the best move anyway (often game over).",
-  stop: "Stops the bot so you can split by hand, then continue with --resume.",
+  ask: "Asks (here and in a Windows box) when a split is needed, or when splitting early is clearly better; the bot waits for your answer.",
+  split: "Splits with the Little Bell when needed, and early when it's clearly better, without asking.",
+  play: "Never splits, not even to survive: plays the best move anyway.",
+  stop: "Stops the bot when a split is needed (set with --on-split stop); early splits are skipped.",
 };
 
-function heightOf(board) {
-  return board.length ? 10 - Math.min(...board.map((b) => b[0])) : 0;
+/**
+ * Value is the expected number of rows still to survive, each row counting 2% less than
+ * the one before; 50 means "forever". Turned back into rows: value 35 ≈ 60 rows, 45 ≈ 115.
+ */
+function rowsToGo(value) {
+  return value >= 49.5 ? Infinity : Math.log(1 - value / 50) / Math.log(0.98);
 }
+const fmtRows = (r) => (r >= 150 ? "150+" : "~" + Math.max(0, Math.round(r)));
 
-function dangerOf(height, risk) {
-  const r = risk ?? 0;
-  if (height >= 8 || r >= 0.3) return ["high", "Danger"];
-  if (height >= 6 || r >= 0.1) return ["watch", "Watch"];
-  return ["", "Calm"];
+/** A move's safety level, from its value and the share of its simulated futures that lost. */
+function safetyOf(m) {
+  if (!m) return null;
+  if (m.lost) return { cls: "high", label: "Loses" };
+  const rows = rowsToGo(m.value);
+  const lost = m.samples ? m.losses / m.samples : 0;
+  if (rows === Infinity && lost === 0) return { cls: "very", label: "Very safe" };
+  if (rows >= 100 && lost < 0.05) return { cls: "", label: "Safe" };
+  if (rows >= 40 && lost < 0.3) return { cls: "watch", label: "Watch" };
+  return { cls: "high", label: "Danger" };
 }
 
 // Board geometry: every cell and block is placed with the same formula, so they line up.
@@ -307,8 +322,7 @@ function renderBoard(s) {
   }
   $("boardCaption").textContent = s.nextOptions > 1
     ? "Next Row partly hidden by the hint hand: the move suits all " + s.nextOptions + " rows that fit."
-    : s.preview && anim.baseKey ? "Preview of the move as the engine plays it (dogs in the Next Row can't be known); the real board replaces it once read."
-    : "Yellow: the Next Row, pushed in after the move.";
+    : "";
 }
 
 function renderChart(history) {
@@ -344,19 +358,21 @@ function render(s) {
   $("statusText").textContent = s.statusText;
   $("turn").textContent = s.turn ?? "-";
   $("score").textContent = s.score == null ? "-" : s.score.toLocaleString();
-  const height = heightOf(s.board);
-  $("height").textContent = s.board.length ? height + " / 10" : "-";
-  const risk = s.move && s.move.samples ? s.move.losses / s.move.samples : null;
+  // The gauge follows the chosen move; between moves it keeps the last one.
+  if (s.move) lastMove = s.move;
+  const m = lastMove;
+  const risk = m && m.samples ? m.losses / m.samples : null;
   $("risk").textContent = risk == null ? "-" : Math.round(risk * 100) + "%";
-  const [cls, level] = dangerOf(height, risk);
-  $("danger").className = "danger " + cls;
-  $("dangerLevel").textContent = s.board.length ? level : "-";
-  const safe = s.ranking.filter((m) => !m.lost && m.losses === 0).length;
-  $("dangerWhy").textContent = !s.board.length ? "Waiting for the first move." :
-    (height >= 8 ? "The stack is near the top. " : height >= 6 ? "The stack is getting high. " : "Plenty of room. ") +
-    (risk == null ? "" : risk === 0 ? "No simulated future of the chosen move was lost. " : Math.round(risk * 100) + "% of the chosen move's simulated futures were lost. ") +
-    (s.ranking.length ? (safe ? safe + " of " + s.ranking.length + " compared moves never lost. " : "Every compared move lost in some futures. ") : "") +
-    (cls === "high" ? "More think time or lookahead may help." : "");
+  $("rowsLeft").textContent = m ? fmtRows(rowsToGo(m.value)) : "-";
+  const safety = safetyOf(m);
+  $("danger").className = "danger " + (safety ? (safety.cls === "very" ? "" : safety.cls) : "");
+  $("dangerLevel").textContent = safety ? safety.label : "-";
+  $("dangerWhy").textContent = !m ? "Waiting for the first move." :
+    (m.lost ? "Every move loses to the Next Row. " :
+      rowsToGo(m.value) === Infinity ? "The model sees no end in sight (value " + m.value.toFixed(1) + "). " :
+      "The model expects about " + Math.round(rowsToGo(m.value)) + " more rows (value " + m.value.toFixed(1) + "). ") +
+    (risk == null ? "" : risk === 0 ? "None of its simulated futures lost." : Math.round(risk * 100) + "% of its simulated futures lost.") +
+    (safety && safety.cls === "high" && !m.lost ? " More think time or lookahead may help." : "");
 
   renderBoard(s);
   setSlider("thinkMs", s.settings.thinkMs, fmtMs);
@@ -372,12 +388,18 @@ function render(s) {
 
   const q = s.question;
   $("question").hidden = !q;
-  if (q) $("questionText").textContent = q.text;
+  if (q) {
+    $("questionText").textContent = q.text;
+    $("questionTitle").textContent = q.text.includes("not lost yet") ? "Early split advised" : "Split needed";
+  }
 
   $("moveText").textContent = s.move ? s.move.text + (s.thinkMsUsed != null ? " · " + s.thinkMsUsed + " ms" : "") : "-";
-  $("ranking").innerHTML = s.ranking.map((m, i) =>
-    '<tr class="' + (i === 0 ? "best" : "") + '"><td>' + m.text + '</td><td class="num">' + m.value.toFixed(1) + '</td><td class="num">' + m.samples +
-    '</td><td class="num">' + (m.lost ? "loses" : m.samples ? Math.round((m.losses / m.samples) * 100) + "%" : "-") + "</td></tr>").join("");
+  $("ranking").innerHTML = s.ranking.map((m, i) => {
+    const sf = safetyOf(m);
+    return '<tr class="' + (i === 0 ? "best" : "") + '" title="value ' + m.value.toFixed(1) + ", " + m.samples + ' simulated futures"><td>' + m.text +
+      '</td><td><span class="chip ' + sf.cls + '">' + sf.label + '</span></td><td class="num">' + (m.lost ? "-" : fmtRows(rowsToGo(m.value))) +
+      '</td><td class="num">' + (m.lost ? "-" : m.samples ? Math.round((m.losses / m.samples) * 100) + "%" : "-") + "</td></tr>";
+  }).join("");
   renderChart(s.history);
   const log = $("log");
   const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;

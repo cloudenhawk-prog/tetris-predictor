@@ -197,12 +197,23 @@ npm run bot -- --save-frames   # keep a screenshot of every board in bot-logs/
 
 **Control panel.** While the bot runs it serves a page at http://localhost:4747 (opened in your
 browser at start; `--no-open` to skip, `--no-panel` to turn it off, `--panel-port` for another
-port). It shows the board as read, the chosen move and the alternatives, turn, score, stack
-height, the share of simulated futures that were lost (a Calm / Watch / Danger gauge), a history
-chart and the log. Pause / Resume / Stop, the think time, lookahead and candidates, and what to
-do on a split can be changed while it plays; they apply from the next move. A split question
-appears there and in a Windows box; either answer counts. Start values: `--think`, `--depth`,
-`--candidates`, `--on-split`.
+port). It shows the board as read (each predicted move is animated, sped up, until the real
+board is read), turn, score, the chosen move and the alternatives, a history chart and the log.
+Moves are labelled by safety, from their value and lost futures: Very safe (value 50+, no future
+lost), Safe (100+ rows to go, under 5% lost), Watch (40+ rows, under 30%), Danger, Loses. "Rows to
+go" turns the value back into rows: value is the expected rows still to survive, each counting 2%
+less than the one before, so 50 means "forever", 45 about 115 rows, 35 about 60. The warning at
+the top follows the chosen move's level. Pause / Resume / Stop, the think time, lookahead and
+candidates, and the split setting (Ask me / Always split / Never split) can be changed while it
+plays; they apply from the next move. A split question appears there and in a Windows box;
+either answer counts. Start values: `--think`, `--depth`, `--candidates`, `--on-split`.
+
+**Early splits.** Besides splitting when nothing else survives, the bot weighs splitting early
+when the stack is high (under 5 free rows) and the chosen move looks weak: under about 100 rows
+to go (value 43.4), or 30% of its futures lose or need a last-resort split. It then compares
+splitting each block now with waiting (`searchSplits`, given another think time) and advises a
+split only if that beats waiting by 3 value after the bell's cost (5 value per split). "Ask me"
+shows both outlooks in rows to go; "Always split" splits; "Never split" (and `stop`) skip it.
 
 **Pausing:** `npm run bot:pause` (or Ctrl+C in the terminal running the bot) lets the bot finish
 and record its current move, then exit. The game waits (rows only come after a move). Continue
@@ -243,9 +254,9 @@ It **stops** (exit code 2), with the reason and a screenshot in `bot-logs/<sessi
 
 - the screen is no longer the mini game board for a few screenshots in a row: game over,
   a popup, another page. Page checks are loose (mean colours of fixed UI), so animations don't trip it;
-- no move survives the Next Row, **but splitting a block would**: it names the block (row from the
-  bottom, columns from the left). It doesn't split by itself. Split it yourself, then run the bot
-  again with `--turn` as printed;
+- no move survives the Next Row, **but splitting a block would**, with `--on-split stop` (or
+  "Stop the bot" in a split question): it names the block (row from the bottom, columns from the
+  left). Split it yourself, then continue with `--resume`;
 - nothing survives even with a split, or the board can't be read (e.g. floating blocks).
 
 Code: `src/bot/` (`vision.ts` reads pages, board and Next Row at fixed screen positions on the

@@ -1,17 +1,43 @@
-import { type Block, type RowCell } from "@/domain/puzzle/engine";
+import { type Block, type RowCell, freeRows } from "@/domain/puzzle/engine";
 import type { BoardValueModel } from "@/application/puzzle/contracts/move-analysis";
 import { bestRescueSplit, type SearchedMove, searchMoves } from "@/application/puzzle/planning/move-search";
 import { type PlannedMove, planMoves } from "@/application/puzzle/planning/move-planner";
+import {
+  DEFAULT_SPLIT_POLICY,
+  type SplitAnalysis,
+  adviseSplit,
+  netValue,
+  searchSplits,
+  troubleRisk,
+} from "@/application/puzzle/planning/split-search";
 
 export type Decision =
   /** Slide `block` by `move.move.delta` columns. */
   | { kind: "move"; block: Block; move: SearchedMove; ranking: SearchedMove[] }
-  /** No plain move survives the Next Row, but splitting `block` first does: the player has to do that. */
-  | { kind: "split"; block: Block; fallback?: Fallback }
+  /**
+   * Split `block` first. Without `early`: no plain move survives the Next Row, only a
+   * split does. With `early`: a plain move survives (`fallback`, with `ranking`), but the
+   * position is in trouble and splitting now is expected to do clearly better.
+   */
+  | { kind: "split"; block: Block; fallback?: Fallback; early?: EarlySplit; ranking?: SearchedMove[] }
   /** Nothing survives the Next Row, not even after a split. */
   | { kind: "lost"; fallback?: Fallback };
 
-/** The best plain move even though it loses, for playing a game to its end. */
+export interface EarlySplit {
+  /** Share of the futures that lose or need a last-resort split if the bot waits. */
+  trouble: number;
+  /** Value of waiting, and of splitting now (both after split costs). */
+  waitValue: number;
+  splitValue: number;
+  /** `splitValue - waitValue`. */
+  advantage: number;
+}
+
+/** Value turned back into expected rows to survive (Infinity for 50 and up). */
+export const rowsToGo = (value: number): number =>
+  value >= 49.5 ? Infinity : Math.log(1 - Math.max(0, value) / 50) / Math.log(0.98);
+
+/** The best plain move (it loses unless the split is early), for playing on without splitting. */
 export interface Fallback {
   block: Block;
   move: SearchedMove;
@@ -25,6 +51,29 @@ export interface DecideOptions {
   depth?: number;
   /** Best moves by the network that the search compares (default 6). */
   candidates?: number;
+  /**
+   * Also consider splitting before the Next Row forces it (default false). Only checked
+   * when the stack is high and the chosen move gets into trouble often; that check gets
+   * its own `thinkMs`.
+   */
+  earlySplits?: boolean;
+}
+
+/**
+ * Below this value the model expects fewer than about 100 more rows (value is rows to
+ * survive, each counting 2% less than the one before: 50 is "forever").
+ */
+export const LOW_VALUE = 43.4;
+
+/**
+ * Whether to weigh splitting now: the board is crowded and the chosen move looks weak,
+ * by its value (likely to lose before long) or by its futures (they often lose or need a
+ * last-resort split). The split search then decides whether splitting clearly pays.
+ */
+export function worthCheckingSplits(blocks: Block[], best: SearchedMove): boolean {
+  if (freeRows(blocks) >= DEFAULT_SPLIT_POLICY.maxFreeRows) return false;
+  if (best.value < LOW_VALUE) return true;
+  return best.samples > 0 && (best.losses + best.rescues) / best.samples >= DEFAULT_SPLIT_POLICY.minTroubleRisk;
 }
 
 /**
@@ -38,7 +87,7 @@ export function decide(
   incoming: RowCell[],
   turn: number,
   model: BoardValueModel,
-  { thinkMs, seed, depth = 3, candidates = 6 }: DecideOptions,
+  { thinkMs, seed, depth = 3, candidates = 6, earlySplits = false }: DecideOptions,
 ): Decision {
   const deadline = Date.now() + thinkMs;
   let ranking: SearchedMove[] = [];
@@ -51,6 +100,30 @@ export function decide(
   if (best && !best.result.lost) {
     const block = blocks.find((b) => b.id === best.move.blockId);
     if (!block) throw new Error(`Planned move for unknown block ${best.move.blockId}`);
+    if (earlySplits && worthCheckingSplits(blocks, best)) {
+      const splitDeadline = Date.now() + thinkMs;
+      let analysis: SplitAnalysis | null = null;
+      for (const latest of searchSplits(blocks, incoming, turn, model, seed, { candidates, depth, splits: 4 })) {
+        analysis = latest;
+        if (Date.now() >= splitDeadline) break;
+      }
+      const policy = { ...DEFAULT_SPLIT_POLICY, lowValue: LOW_VALUE };
+      const advice = analysis && adviseSplit(analysis, policy);
+      if (analysis && advice?.kind === "preempt" && advice.option.block) {
+        return {
+          kind: "split",
+          block: advice.option.block,
+          fallback: { block, move: best },
+          ranking,
+          early: {
+            trouble: troubleRisk(analysis.baseline),
+            waitValue: netValue(analysis.baseline, policy),
+            splitValue: netValue(advice.option, policy),
+            advantage: advice.advantage,
+          },
+        };
+      }
+    }
     return { kind: "move", block, move: best, ranking };
   }
 
