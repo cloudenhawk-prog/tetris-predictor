@@ -193,6 +193,11 @@ export class Control {
   }
 
   /** Resolves once the bot isn't paused (immediately when it isn't). True if it had to wait. */
+  /** Whether Pause was pressed in the panel (and Resume not yet). */
+  get pausing(): boolean {
+    return this.state.paused && !this.stopRequested;
+  }
+
   async waitWhilePaused(): Promise<boolean> {
     if (!this.state.paused || this.stopRequested) return false;
     const before = { status: this.state.status, statusText: this.state.statusText };

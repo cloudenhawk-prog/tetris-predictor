@@ -475,7 +475,7 @@ function readingProblem(blocks: Block[], warnings: string[], next: RowCell[]): s
  */
 async function readSettled(timeoutMs = 20_000): Promise<Reading> {
   if (control.state.status !== "moving") control.setStatus("reading", "Reading the board");
-  const deadline = Date.now() + timeoutMs;
+  let deadline = Date.now() + timeoutMs;
   let previousKey = "";
   let agreeing = 0;
   let previousBoard = "";
@@ -497,6 +497,18 @@ async function readSettled(timeoutMs = 20_000): Promise<Reading> {
       // Our own Information popup (or one left open): close it.
       await device.tap(LAYOUT.infoOutside.x, LAYOUT.infoOutside.y);
       await sleep(800);
+      shots = [];
+      continue;
+    }
+    if (page !== "playing" && control.pausing) {
+      // Paused in the panel and the board was left (to do something else in the game): not a
+      // game over. Wait for Resume, then read the board again.
+      log("Paused, and the game is off the board: waiting for Resume (go back to the board first)");
+      await control.waitWhilePaused();
+      deadline = Date.now() + timeoutMs;
+      lastSensible = null;
+      unknown = 0;
+      previousKey = "";
       shots = [];
       continue;
     }
