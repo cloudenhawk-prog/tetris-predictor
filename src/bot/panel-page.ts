@@ -79,8 +79,19 @@ export const PANEL_HTML = String.raw`<!doctype html>
   .seg-ctl button:last-child { border-right: 0; }
   .seg-ctl button.on { background: var(--accent); color: #fff; }
   .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
-  .question { border-color: var(--warn); background: var(--warn-soft); }
+  /* The split question floats over the page, so nothing below it moves when it appears. */
+  .question { position: fixed; bottom: 16px; right: 16px; width: min(520px, calc(100vw - 32px)); z-index: 10;
+    border-color: var(--warn); background: var(--card); box-shadow: 0 0 0 4px var(--warn-soft), 0 12px 40px rgba(0,0,0,.35); }
+  .question[hidden] { display: none; }
   .question p { margin: 0 0 10px; }
+  /* Fixed-size parts: the move list keeps its rows, the warning its two lines. */
+  #moveText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ranking td { height: 30px; padding-top: 0; padding-bottom: 0; }
+  #ranking td:empty { border-bottom-color: transparent; }
+  #ranking.stale { opacity: .45; }
+  .danger .why { min-height: 2.9em; display: flex; align-items: center; }
+  .card h2 { display: flex; justify-content: space-between; gap: 8px; }
+  .card h2 .note { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--warn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--line); }
   td { padding: 5px 6px; border-bottom: 1px solid var(--line); }
@@ -105,10 +116,9 @@ export const PANEL_HTML = String.raw`<!doctype html>
 <main>
   <div class="col">
     <div class="card">
-      <h2>Board</h2>
+      <h2>Board <span class="note" id="boardCaption"></span></h2>
       <div class="board" id="board"></div>
       <div class="nextrow" id="next"></div>
-      <div class="caption" id="boardCaption"></div>
     </div>
     <div class="card">
       <h2>Controls</h2>
@@ -174,6 +184,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
 const $ = (id) => document.getElementById(id);
 let state = null;
 let lastMove = null;
+let shownRanking = null;
 let editing = null; // slider being dragged: don't overwrite it from the stream
 const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
 
@@ -321,7 +332,7 @@ function renderBoard(s) {
     next.appendChild(seg);
   }
   $("boardCaption").textContent = s.nextOptions > 1
-    ? "Next Row partly hidden by the hint hand: the move suits all " + s.nextOptions + " rows that fit."
+    ? "Next Row partly hidden: move suits all " + s.nextOptions + " options"
     : "";
 }
 
@@ -393,13 +404,21 @@ function render(s) {
     $("questionTitle").textContent = q.text.includes("not lost yet") ? "Early split advised" : "Split needed";
   }
 
-  $("moveText").textContent = s.move ? s.move.text + (s.thinkMsUsed != null ? " · " + s.thinkMsUsed + " ms" : "") : "-";
-  $("ranking").innerHTML = s.ranking.map((m, i) => {
+  // Between moves (fallout, thinking) the last move stays, dimmed, so the card keeps its size.
+  if (s.move && s.ranking.length) shownRanking = { move: s.move, ranking: s.ranking, ms: s.thinkMsUsed };
+  const shown = shownRanking || { move: null, ranking: [], ms: null };
+  const fresh = Boolean(s.move);
+  $("moveText").textContent = shown.move
+    ? (fresh ? "" : "Last move: ") + shown.move.text + (shown.ms != null ? " · " + shown.ms + " ms" : "")
+    : "-";
+  $("ranking").classList.toggle("stale", !fresh);
+  const rows = shown.ranking.slice(0, 6);
+  $("ranking").innerHTML = rows.map((m, i) => {
     const sf = safetyOf(m);
     return '<tr class="' + (i === 0 ? "best" : "") + '" title="value ' + m.value.toFixed(1) + ", " + m.samples + ' simulated futures"><td>' + m.text +
       '</td><td><span class="chip ' + sf.cls + '">' + sf.label + '</span></td><td class="num">' + (m.lost ? "-" : fmtRows(rowsToGo(m.value))) +
       '</td><td class="num">' + (m.lost ? "-" : m.samples ? Math.round((m.losses / m.samples) * 100) + "%" : "-") + "</td></tr>";
-  }).join("");
+  }).join("") + '<tr><td colspan="4"></td></tr>'.repeat(6 - rows.length);
   renderChart(s.history);
   const log = $("log");
   const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
