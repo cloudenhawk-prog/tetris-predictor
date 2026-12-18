@@ -54,3 +54,36 @@ or a new generator shape if the real one doesn't fit it. Then retrain (`npm run 
 - **Starting position:** how the real game fills the first rows.
 - **Model on real boards:** how often you followed its top move (`analysisRank`), and where it
   misjudged.
+
+## Bot recordings (December 2026)
+
+The BlueStacks bot (`npm run bot`) now records its own games to `recordings/` with the score
+read by OCR, so section 1 no longer needs hand play. Its recordings have `source: "bot"`.
+Leave out turns flagged `unexplained` (a bomb went off unseen, or a misread) and turns
+with `boardAfterPredicted` when fitting rules; `refillPushes` turns have rows not in `nextRow`.
+
+**Decision (2026-12-18):** collect more games before retraining. Then do "Score instead of
+rounds" (section 3) with the formula below.
+
+### Score formula (first fit, game 2026-12-18T16-03-46Z, 228 scored turns)
+
+A turn is scored per clear step (gravity, all full rows clear at once, gravity, repeat):
+
+- **Base:** each destroyed block by width: 1 → 5, 2 → 12, 3 → 20, 4 → 30 points. Exact on
+  147 of 148 single-row turns.
+- **Combo multiplier per step** (fitted; small samples where n < 10):
+
+  | Step | Multiplier | n |
+  | --- | --- | --- |
+  | 1 row, first step | 1.00 | 195 |
+  | 1 row, a later step | 1.21 | 46 |
+  | 1 row, 4th step | 1.43 | 1 |
+  | 2 rows at once, first step | 1.20 | 29 |
+  | 2 rows at once, a later step | 1.27 | 5 |
+  | 3 rows at once, first step | 1.29 | 4 |
+
+  Looks like every row after the first in a turn adds to the combo (not only cascades), but
+  not linearly (3 at once is 1.29, not 1.4). Pin the curve down with more 3+ row turns.
+- 221 of 228 turns are within 3 points. The misses: two in the first turns of the game, one
+  with an unseen bomb that scored +34 more (a bomb blast likely scores the blocks it destroys),
+  and a few 4-row turns. Check whether blast-destroyed blocks score the same base points.
