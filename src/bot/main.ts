@@ -40,6 +40,7 @@ import { decide, decideAmong } from "@/bot/decide";
 import { BotRecording } from "@/bot/recording";
 import { Control, type PanelBlock, type PanelMove, type SplitAnswer } from "@/bot/control";
 import type { SearchedMove } from "@/application/puzzle/planning/move-search";
+import { previewFrames } from "@/bot/preview";
 import { ScoreReader } from "@/bot/score";
 import {
   CELL_W,
@@ -557,6 +558,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       nextOptions: options.length,
       move: null,
       ranking: [],
+      preview: null,
       status: "thinking",
       statusText: `Thinking (${(settings.thinkMs / 1000).toFixed(1)} s, lookahead ${settings.depth})`,
     });
@@ -597,6 +599,8 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       move: toPanelMove(blocks, move),
       ranking: ranking.slice(0, 6).flatMap((m) => toPanelMove(blocks, m) ?? []),
       thinkMsUsed: Date.now() - started,
+      preview: previewFrames(blocks, move.move, next),
+      previewId: control.state.previewId + 1,
       status: "moving",
       statusText: "Moving the block, waiting for the fallout",
     });
@@ -650,6 +654,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       nextOptions: after.options.length,
       move: null,
       ranking: [],
+      preview: null,
       status: "reading",
       statusText: "Reading the score",
     });

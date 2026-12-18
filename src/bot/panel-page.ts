@@ -37,15 +37,18 @@ export const PANEL_HTML = String.raw`<!doctype html>
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
   .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
   .col { display: flex; flex-direction: column; gap: 16px; }
-  .board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(10, 1fr); gap: 3px; aspect-ratio: 8 / 10; position: relative; }
-  .board .cell { background: var(--cell); border-radius: 4px; }
-  .block { border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: rgba(0,0,0,.55); position: relative; }
+  .board { aspect-ratio: 8 / 10; position: relative; overflow: hidden; }
+  .board .cell { position: absolute; background: var(--cell); border-radius: 4px; }
+  .block { position: absolute; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: rgba(0,0,0,.55); }
+  .board.animating .block { transition: left .13s ease-out, top .13s ease-in, opacity .15s; }
+  .block.clearing { filter: brightness(1.6); opacity: .35; }
+  .block.entering { opacity: 0; }
   .block.w1 { background: var(--w1); } .block.w2 { background: var(--w2); } .block.w3 { background: var(--w3); } .block.w4 { background: var(--w4); }
   .block.bomb { outline: 2px solid var(--danger); outline-offset: -2px; }
   .block.bomb::after { content: "dog"; font-size: 10px; color: var(--danger); font-weight: 700; }
   .block.chosen { box-shadow: 0 0 0 3px var(--ink); z-index: 1; }
   .block.split { box-shadow: 0 0 0 3px var(--warn); z-index: 1; animation: pulse 1s infinite; }
-  .target { border: 2px dashed var(--ink); border-radius: 6px; pointer-events: none; }
+  .target { position: absolute; border: 2px dashed var(--ink); border-radius: 6px; pointer-events: none; }
   .nextrow { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 8px; height: 18px; }
   .nextrow .seg { background: var(--next); border-radius: 999px; }
   .caption { color: var(--muted); font-size: 12px; margin-top: 6px; }
@@ -187,30 +190,112 @@ function dangerOf(height, risk) {
   return ["", "Calm"];
 }
 
-function renderBoard(s) {
+// Board geometry: every cell and block is placed with the same formula, so they line up.
+const place = (el, row, col, w) => {
+  el.style.left = "calc(" + col * 12.5 + "% + 1.5px)";
+  el.style.top = "calc(" + row * 10 + "% + 1.5px)";
+  el.style.width = "calc(" + w * 12.5 + "% - 3px)";
+  el.style.height = "calc(10% - 3px)";
+};
+function buildGrid() {
   const board = $("board");
-  board.innerHTML = "";
   for (let r = 0; r < 10; r++) for (let c = 0; c < 8; c++) {
     const cell = document.createElement("div");
     cell.className = "cell";
-    cell.style.gridArea = (r + 1) + " / " + (c + 1);
+    place(cell, r, c, 1);
     board.appendChild(cell);
   }
-  const m = s.move;
-  for (const [row, col, w, bomb] of s.board) {
-    const el = document.createElement("div");
-    el.className = "block w" + Math.min(4, w) + (bomb ? " bomb" : "");
-    if (m && m.row === row && m.col === col && m.w === w) el.classList.add("chosen");
-    const q = s.question && s.question.block;
-    if (q && q[0] === row && q[1] === col && q[2] === w) el.classList.add("split");
-    el.style.gridArea = (row + 1) + " / " + (col + 1) + " / span 1 / span " + w;
-    board.appendChild(el);
+}
+buildGrid();
+
+const blockEl = (row, col, w, bomb) => {
+  const el = document.createElement("div");
+  el.className = "block w" + Math.min(4, w) + (bomb ? " bomb" : "");
+  place(el, row, col, w);
+  return el;
+};
+const clearBlocks = () => { for (const el of $("board").querySelectorAll(".block, .target")) el.remove(); };
+
+/**
+ * The move preview: the engine's frames of the chosen move (slide, gravity, clears, the
+ * push), played fast while the real fallout happens. The real board replaces it as soon
+ * as it's read, so a surprise (a bomb nobody could see) just corrects the last frame.
+ */
+const anim = { id: null, baseKey: null, timers: [], els: new Map() };
+const boardKey = (s) => JSON.stringify(s.board);
+function stopAnim() {
+  anim.timers.forEach(clearTimeout);
+  anim.timers = [];
+  anim.els.clear();
+  anim.baseKey = null;
+  $("board").classList.remove("animating");
+}
+function showFrame(frame) {
+  const board = $("board");
+  const seen = new Set();
+  for (const [row, col, w, bomb, id] of frame.blocks) {
+    seen.add(id);
+    let el = anim.els.get(id);
+    if (!el) {
+      el = blockEl(row, col, w, bomb);
+      el.classList.add("entering");
+      board.appendChild(el);
+      anim.els.set(id, el);
+      requestAnimationFrame(() => el.classList.remove("entering"));
+    } else place(el, row, col, w);
+    el.classList.toggle("clearing", Boolean(frame.clearing && frame.clearing.includes(id)));
   }
-  if (m && m.delta) {
-    const t = document.createElement("div");
-    t.className = "target";
-    t.style.gridArea = (m.row + 1) + " / " + (m.col + m.delta + 1) + " / span 1 / span " + m.w;
-    board.appendChild(t);
+  for (const [id, el] of anim.els) if (!seen.has(id)) { el.style.opacity = "0"; anim.els.delete(id); setTimeout(() => el.remove(), 160); }
+}
+function startAnim(s) {
+  stopAnim();
+  anim.id = s.previewId;
+  anim.baseKey = boardKey(s);
+  const frames = s.preview;
+  clearBlocks();
+  const board = $("board");
+  // Frame 0 is the board as read: keyed by id so the blocks can move.
+  for (const [row, col, w, bomb, id] of frames[0].blocks) {
+    const el = blockEl(row, col, w, bomb);
+    const m = s.move;
+    if (m && m.row === row && m.col === col && m.w === w) el.classList.add("chosen");
+    board.appendChild(el);
+    anim.els.set(id, el);
+  }
+  board.classList.add("animating");
+  // Hold the chosen block for a moment, then play the rest about 6x faster than the game.
+  let t = 450;
+  frames.slice(1).forEach((frame, i) => {
+    anim.timers.push(setTimeout(() => {
+      if (i === 0) for (const el of anim.els.values()) el.classList.remove("chosen");
+      showFrame(frame);
+    }, t));
+    t += frame.clearing ? 260 : 170;
+  });
+}
+
+function renderBoard(s) {
+  // A new move: play its preview. While it plays (or rests on its last frame), keep it
+  // until the board read from the game changes; then that real board replaces it.
+  if (s.preview && s.previewId !== anim.id) startAnim(s);
+  else if (anim.baseKey === null || boardKey(s) !== anim.baseKey) {
+    stopAnim();
+    clearBlocks();
+    const board = $("board");
+    const m = s.move;
+    const q = s.question && s.question.block;
+    for (const [row, col, w, bomb] of s.board) {
+      const el = blockEl(row, col, w, bomb);
+      if (m && m.row === row && m.col === col && m.w === w) el.classList.add("chosen");
+      if (q && q[0] === row && q[1] === col && q[2] === w) el.classList.add("split");
+      board.appendChild(el);
+    }
+    if (m && m.delta) {
+      const t = document.createElement("div");
+      t.className = "target";
+      place(t, m.row, m.col + m.delta, m.w);
+      board.appendChild(t);
+    }
   }
   const next = $("next");
   next.innerHTML = "";
@@ -222,7 +307,8 @@ function renderBoard(s) {
   }
   $("boardCaption").textContent = s.nextOptions > 1
     ? "Next Row partly hidden by the hint hand: the move suits all " + s.nextOptions + " rows that fit."
-    : m ? "Outlined: the block to move; dashed: where it goes. Yellow: the Next Row." : "Yellow: the Next Row, pushed in after the move.";
+    : s.preview && anim.baseKey ? "Preview of the move as the engine plays it (dogs in the Next Row can't be known); the real board replaces it once read."
+    : "Yellow: the Next Row, pushed in after the move.";
 }
 
 function renderChart(history) {

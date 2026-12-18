@@ -1,5 +1,6 @@
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { PANEL_HTML } from "@/bot/panel-page";
+import type { PreviewFrame } from "@/bot/preview";
 
 /** What the bot does when only a split survives. */
 export type OnSplit = "ask" | "split" | "play" | "stop";
@@ -62,6 +63,10 @@ export interface PanelState {
   move: PanelMove | null;
   ranking: PanelMove[];
   thinkMsUsed: number | null;
+  /** The engine's frames of the chosen move, animated in the panel (null when there's none). */
+  preview: PreviewFrame[] | null;
+  /** Changes with every new preview, so the page starts each animation once. */
+  previewId: number;
   history: HistoryPoint[];
   question: { id: number; text: string; block: PanelBlock } | null;
   log: string[];
@@ -99,6 +104,8 @@ export class Control {
       move: null,
       ranking: [],
       thinkMsUsed: null,
+      preview: null,
+      previewId: 0,
       history: [],
       question: null,
       log: [],
