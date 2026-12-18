@@ -6,6 +6,7 @@
  *   npm run bot -- --dry-run             # read the board and print the move, don't touch anything
  *   npm run bot -- --turn 40             # joining a game in progress: rows pushed so far
  *   npm run bot -- --no-record           # don't write a recording
+ *   npm run bot -- --no-split            # never stop for a split: play the best move and let the game end
  *
  * Every game is recorded to recordings/<id>.json in the workbench's recording
  * format (see `bot/recording.ts`), with the "This Round" score read by OCR.
@@ -15,6 +16,7 @@
  * (it names the block; split it yourself, then run the bot again), or when the
  * board can't be read. Screenshots of every stop go to bot-logs/<session>/.
  */
+import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -58,6 +60,7 @@ const { values: args } = parseArgs({
     "save-frames": { type: "boolean", default: false },
     "no-record": { type: "boolean", default: false },
     resume: { type: "boolean", default: false },
+    "no-split": { type: "boolean", default: false },
   },
 });
 
@@ -112,6 +115,25 @@ function stop(reason: string, frame?: Frame, kind: StopKind = "other"): never {
   const shot = frame ? ` (screenshot: ${saveFrame(frame, "stop")})` : "";
   log(`STOP: ${reason}${shot}`);
   throw new Stop(reason, kind);
+}
+
+/**
+ * Tells the person at the PC that the bot stopped: a sound and a message box on top of
+ * other windows (the bot often runs in the background, where the log isn't seen).
+ * Detached, so the bot exits without waiting for the box to be closed.
+ */
+function notify(title: string, message: string): void {
+  if (process.platform !== "win32") return;
+  const quote = (text: string) => `'${text.replace(/'/g, "''")}'`;
+  const script =
+    "Add-Type -AssemblyName System.Windows.Forms; [System.Media.SystemSounds]::Exclamation.Play(); " +
+    "$f = New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; " +
+    `[System.Windows.Forms.MessageBox]::Show($f, ${quote(message)}, ${quote(title)}) | Out-Null`;
+  try {
+    spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", script], { detached: true, stdio: "ignore" }).unref();
+  } catch {
+    // The log has it anyway.
+  }
 }
 
 const device = new Device(args.adb, args.serial);
@@ -375,16 +397,20 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       options.length > 1
         ? decideAmong(blocks, options, turn, model, { thinkMs: THINK_MS, seed: seed++ })
         : decide(blocks, next, turn, model, { thinkMs: THINK_MS, seed: seed++ });
-    if (decision.kind === "split") {
+    if (decision.kind !== "move" && args["no-split"] && decision.fallback) {
+      log(`No move survives the Next Row${decision.kind === "split" ? " without a split" : ""}; --no-split: playing the best move anyway`);
+    } else if (decision.kind === "split") {
       stop(
         `No move survives the Next Row without the split power-up. Split ${describeBlock(decision.block)}, then run the bot again (--turn ${turn}).`,
         frame,
         "split",
       );
     }
-    if (decision.kind === "lost") stop("No move survives the Next Row, even with a split: the game is lost.", frame, "lost");
+    if (decision.kind === "lost" && !(args["no-split"] && decision.fallback)) {
+      stop("No move survives the Next Row, even with a split: the game is lost.", frame, "lost");
+    }
 
-    const { block, move } = decision;
+    const { block, move } = decision.kind === "move" ? decision : decision.fallback!;
     log(
       `Move: ${describeBlock(block)} -> ${move.move.delta > 0 ? "right" : "left"} ${Math.abs(move.move.delta)} ` +
         `(value ${move.value.toFixed(1)}, ${move.samples} futures, ${move.losses} lost, ${Date.now() - started} ms)`,
@@ -446,12 +472,18 @@ async function main(): Promise<number> {
     const { state, trialMode } = args["dry-run"] ? { state: "running", trialMode: null } : await enterGame();
     await play(state === "new" ? 0 : Number(args.turn), trialMode);
     recording?.stop("moves limit (--moves)");
+    if (!args["dry-run"]) notify("Fluffy Ranch bot finished", `Played ${MAX_MOVES} moves as asked.`);
     return 0;
   } catch (error) {
     recording?.stop(error instanceof Error ? error.message : String(error));
     if (recording) log(`Recording saved: ${recording.path} (${recording.session.turns.length} turns)`);
-    if (error instanceof Stop) return 2;
+    const turns = recording ? `\n\nRecorded turns: ${recording.session.turns.length}` : "";
+    if (error instanceof Stop) {
+      notify("Fluffy Ranch bot stopped", `${error.message}${turns}`);
+      return 2;
+    }
     log(`ERROR: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+    notify("Fluffy Ranch bot crashed", `${error instanceof Error ? error.message : String(error)}\n\nSee bot-logs/ for details.${turns}`);
     return 1;
   } finally {
     scores.close();

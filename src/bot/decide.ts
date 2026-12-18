@@ -7,9 +7,15 @@ export type Decision =
   /** Slide `block` by `move.move.delta` columns. */
   | { kind: "move"; block: Block; move: SearchedMove; ranking: SearchedMove[] }
   /** No plain move survives the Next Row, but splitting `block` first does: the player has to do that. */
-  | { kind: "split"; block: Block }
+  | { kind: "split"; block: Block; fallback?: Fallback }
   /** Nothing survives the Next Row, not even after a split. */
-  | { kind: "lost" };
+  | { kind: "lost"; fallback?: Fallback };
+
+/** The best plain move even though it loses, for playing a game to its end. */
+export interface Fallback {
+  block: Block;
+  move: SearchedMove;
+}
 
 export interface DecideOptions {
   /** Time for the Monte Carlo search after the network's ranking (0 = network only). */
@@ -44,8 +50,10 @@ export function decide(
     return { kind: "move", block, move: best, ranking };
   }
 
+  const fallbackBlock = best && blocks.find((b) => b.id === best.move.blockId);
+  const fallback = best && fallbackBlock ? { block: fallbackBlock, move: best } : undefined;
   const rescue = bestRescueSplit(blocks, incoming, turn, model, seed);
-  return rescue ? { kind: "split", block: rescue.block } : { kind: "lost" };
+  return rescue ? { kind: "split", block: rescue.block, fallback } : { kind: "lost", fallback };
 }
 
 /**
