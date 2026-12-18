@@ -208,6 +208,13 @@ candidates, and the split setting (Ask me / Always split / Never split) can be c
 plays; they apply from the next move. A split question appears there and in a Windows box;
 either answer counts. Start values: `--think`, `--depth`, `--candidates`, `--on-split`.
 
+**Search strength by danger.** Think time, lookahead and candidates are ranges, "calm-danger"
+(`--think 1500-5000`, the default; `--depth 3`, `--candidates 6`; a single number is fixed). Before
+each move the bot places the board on the panel's safety scale, from the network's quick value of
+the best move (a few ms) and the last move's lost futures: Very safe (value 50+) uses the low ends,
+Watch or worse (value under 43.4, about 100 rows to go, or 5%+ futures lost) the high ends, Safe
+in between. The panel sets each range with two handles and marks what the current move uses.
+
 **Early splits.** Besides splitting when nothing else survives, the bot weighs splitting early
 when the stack is high (under 5 free rows) and the chosen move looks weak: under about 100 rows
 to go (value 43.4), or 30% of its futures lose or need a last-resort split. It then compares

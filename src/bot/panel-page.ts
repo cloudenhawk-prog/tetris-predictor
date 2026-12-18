@@ -70,7 +70,19 @@ export const PANEL_HTML = String.raw`<!doctype html>
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
   button.warn { color: var(--warn); } button.danger { color: var(--danger); }
   button:disabled { opacity: .45; cursor: default; }
-  .setting { display: grid; grid-template-columns: 110px 1fr 70px; align-items: center; gap: 10px; margin: 8px 0; }
+  .setting { display: grid; grid-template-columns: 110px 1fr 92px; align-items: center; gap: 10px; margin: 8px 0; }
+  /* Two-handle range: left handle = calm, right handle = danger; the tick = the current move. */
+  .dual { position: relative; height: 22px; }
+  .dual .track { position: absolute; left: 8px; right: 8px; top: 9px; height: 4px; border-radius: 2px; background: var(--line); }
+  .dual .fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--warn)); }
+  .dual .now { position: absolute; top: -5px; width: 3px; height: 14px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); transition: left .3s; }
+  .dual input { position: absolute; inset: 0; width: 100%; height: 22px; margin: 0; background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none; }
+  .dual input::-webkit-slider-runnable-track { background: transparent; height: 22px; }
+  .dual input::-moz-range-track { background: transparent; }
+  .dual input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 16px; height: 16px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--card); cursor: grab; }
+  .dual input::-moz-range-thumb { pointer-events: auto; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--card); cursor: grab; }
+  .dual input.lo::-webkit-slider-thumb { background: var(--accent); } .dual input.hi::-webkit-slider-thumb { background: var(--warn); }
+  .dual input.lo::-moz-range-thumb { background: var(--accent); } .dual input.hi::-moz-range-thumb { background: var(--warn); }
   .setting label { color: var(--muted); font-size: 13px; }
   .setting output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
@@ -152,10 +164,10 @@ export const PANEL_HTML = String.raw`<!doctype html>
     </div>
     <div class="card">
       <h2>Prediction settings</h2>
-      <div class="setting"><label for="thinkMs">Think time</label><input type="range" id="thinkMs" min="200" max="15000" step="100"><output id="thinkMsOut"></output></div>
-      <div class="setting"><label for="depth">Lookahead</label><input type="range" id="depth" min="1" max="6" step="1"><output id="depthOut"></output></div>
-      <div class="setting"><label for="candidates">Candidates</label><input type="range" id="candidates" min="2" max="12" step="1"><output id="candidatesOut"></output></div>
-      <div class="hint">Think time: search per move. Lookahead: rows each simulated future plays ahead. Candidates: best moves (by the network) the search compares. Changes apply from the next move.</div>
+      <div class="setting"><label>Think time</label><div class="dual" id="thinkMs" data-min="200" data-max="15000"><div class="track"><div class="fill"></div><div class="now"></div></div><input type="range" class="lo" min="200" max="15000" step="100" aria-label="Think time when calm"><input type="range" class="hi" min="200" max="15000" step="100" aria-label="Think time in danger"></div><output id="thinkMsOut"></output></div>
+      <div class="setting"><label>Lookahead</label><div class="dual" id="depth" data-min="1" data-max="6"><div class="track"><div class="fill"></div><div class="now"></div></div><input type="range" class="lo" min="1" max="6" step="1" aria-label="Lookahead when calm"><input type="range" class="hi" min="1" max="6" step="1" aria-label="Lookahead in danger"></div><output id="depthOut"></output></div>
+      <div class="setting"><label>Candidates</label><div class="dual" id="candidates" data-min="2" data-max="12"><div class="track"><div class="fill"></div><div class="now"></div></div><input type="range" class="lo" min="2" max="12" step="1" aria-label="Candidates when calm"><input type="range" class="hi" min="2" max="12" step="1" aria-label="Candidates in danger"></div><output id="candidatesOut"></output></div>
+      <div class="hint"><b style="color:var(--accent)">Left handle</b>: used when Very safe. <b style="color:var(--warn)">Right handle</b>: from Watch on. In between while Safe. Handles together: a fixed value. The tick is what the current move uses. Applies from the next move.</div>
       <div class="setting" style="grid-template-columns: 110px 1fr;"><label>When a split is needed</label>
         <div class="seg-ctl" id="onSplit">
           <button data-v="ask">Ask me</button><button data-v="split">Always split</button><button data-v="play">Never split</button>
@@ -353,10 +365,30 @@ function renderChart(history) {
     '<text x="' + (W - 4) + '" y="' + (H + 10) + '" text-anchor="end">turn ' + pts[pts.length - 1].turn + '</text>';
 }
 
-function setSlider(id, value, fmt) {
-  if (editing === id) return;
-  $(id).value = value;
-  $(id + "Out").textContent = fmt(value);
+const FMT = { thinkMs: (v) => (v / 1000).toFixed(1), depth: (v) => String(v), candidates: (v) => String(v) };
+const UNIT = { thinkMs: " s", depth: " rows", candidates: "" };
+const fmtRange = (id, a, b) => (a === b ? FMT[id](a) : FMT[id](a) + "–" + FMT[id](b)) + UNIT[id];
+/** Lays out a two-handle slider: the fill between the handles and the current move's tick. */
+function drawDual(id, now) {
+  const el = $(id), lo = el.querySelector(".lo"), hi = el.querySelector(".hi");
+  const min = +el.dataset.min, max = +el.dataset.max, pct = (v) => ((v - min) / (max - min)) * 100;
+  const fill = el.querySelector(".fill");
+  fill.style.left = pct(+lo.value) + "%";
+  fill.style.width = pct(+hi.value) - pct(+lo.value) + "%";
+  const tick = el.querySelector(".now");
+  tick.style.display = now == null ? "none" : "";
+  if (now != null) tick.style.left = pct(now) + "%";
+  // At the top end the left handle has to be on top, or it couldn't be dragged out again.
+  lo.style.zIndex = +lo.value >= max - (max - min) * 0.05 ? 3 : 1;
+  $(id + "Out").textContent = fmtRange(id, +lo.value, +hi.value);
+}
+function setDual(id, range, now) {
+  const el = $(id);
+  if (editing !== id) {
+    el.querySelector(".lo").value = range[0];
+    el.querySelector(".hi").value = range[1];
+  }
+  drawDual(id, now);
 }
 const fmtMs = (v) => (v / 1000).toFixed(1) + " s";
 
@@ -386,9 +418,7 @@ function render(s) {
     (safety && safety.cls === "high" && !m.lost ? " More think time or lookahead may help." : "");
 
   renderBoard(s);
-  setSlider("thinkMs", s.settings.thinkMs, fmtMs);
-  setSlider("depth", s.settings.depth, (v) => v + " rows");
-  setSlider("candidates", s.settings.candidates, (v) => v);
+  for (const id of ["thinkMs", "depth", "candidates"]) setDual(id, s.settings[id], s.strength ? s.strength[id] : null);
   for (const b of $("onSplit").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === s.settings.onSplit);
   $("onSplitHint").textContent = SPLIT_HINTS[s.settings.onSplit];
 
@@ -427,12 +457,16 @@ function render(s) {
 }
 
 for (const id of ["thinkMs", "depth", "candidates"]) {
-  const el = $(id);
-  el.addEventListener("input", () => {
-    editing = id;
-    $(id + "Out").textContent = id === "thinkMs" ? fmtMs(+el.value) : id === "depth" ? el.value + " rows" : el.value;
-  });
-  el.addEventListener("change", () => { editing = null; post("/settings", { [id]: +el.value }); });
+  const lo = $(id).querySelector(".lo"), hi = $(id).querySelector(".hi");
+  for (const input of [lo, hi]) {
+    input.addEventListener("input", () => {
+      editing = id;
+      // The handles can't cross: dragging one past the other pushes it along.
+      if (+lo.value > +hi.value) (input === lo ? hi : lo).value = input.value;
+      drawDual(id, state && state.strength ? state.strength[id] : null);
+    });
+    input.addEventListener("change", () => { editing = null; post("/settings", { [id]: [+lo.value, +hi.value] }); });
+  }
 }
 $("onSplit").addEventListener("click", (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) post("/settings", { onSplit: v }); });
 $("pauseBtn").addEventListener("click", () => post(state && state.paused ? "/resume" : "/pause"));

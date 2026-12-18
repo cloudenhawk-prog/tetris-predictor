@@ -9,6 +9,7 @@
  *   npm run bot -- --turn 40             # joining a game in progress: rows pushed so far
  *   npm run bot -- --no-record           # don't write a recording
  *   npm run bot -- --on-split ask        # when only a split survives: ask (default), split, play or stop
+ *   npm run bot -- --think 1500-5000     # think time per move: calm-danger range (or one number)
  *
  * --on-split: "ask" shows a dialog (split with the Little Bell / play the best move
  * anyway / stop); "split" uses the Little Bell without asking; "play" never splits and
@@ -28,7 +29,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { type Block, type RowCell, resolvePlayerMove, settle } from "@/domain/puzzle/engine";
-import { DEFAULT_PLANNER_OPTIONS, refillRowSource } from "@/application/puzzle/planning/move-planner";
+import { DEFAULT_PLANNER_OPTIONS, planMoves, refillRowSource } from "@/application/puzzle/planning/move-planner";
 import {
   NeuralBoardValueModel,
   type ValueNetworkFile,
@@ -39,6 +40,7 @@ import { isDog } from "@/bot/bombs";
 import { decide, decideAmong } from "@/bot/decide";
 import { BotRecording } from "@/bot/recording";
 import { type EarlySplit, rowsToGo } from "@/bot/decide";
+import { dangerLevel, formatRange, parseRange, strengthFor } from "@/bot/strength";
 import { Control, type PanelBlock, type PanelMove, type SplitAnswer } from "@/bot/control";
 import type { SearchedMove } from "@/application/puzzle/planning/move-search";
 import { previewFrames } from "@/bot/preview";
@@ -64,7 +66,8 @@ const { values: args } = parseArgs({
     /** A BlueStacks instance by display name or id (port from bluestacks.conf). Default: Wuwa. */
     instance: { type: "string" },
     weights: { type: "string", default: "src/infrastructure/puzzle/value-network/weights.json" },
-    think: { type: "string", default: "1500" },
+    /** Search time per move in ms: a number, or a range "calm-danger" picked by how risky the board is. */
+    think: { type: "string", default: "1500-5000" },
     turn: { type: "string", default: "0" },
     moves: { type: "string" },
     "drag-ms": { type: "string", default: "500" },
@@ -93,7 +96,7 @@ if (!["ask", "split", "play", "stop"].includes(ON_SPLIT)) throw new Error(`--on-
  * The search settings and the split mode are read from here before every move.
  */
 const control = new Control(
-  { thinkMs: Number(args.think), depth: Number(args.depth), candidates: Number(args.candidates), onSplit: ON_SPLIT },
+  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT },
   { instance: args.instance ?? "Wuwa", device: "" },
 );
 const DRAG_MS = Number(args["drag-ms"]);
@@ -537,6 +540,8 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
   }
   let stuck = 0;
   let splitsThisTurn = 0;
+  /** Share of lost futures of the last move played (null before the first or without a search). */
+  let lastLoss: number | null = null;
   for (let moveNo = 1; moveNo <= MAX_MOVES; moveNo++) {
     if (existsSync(PAUSE_FILE)) {
       rmSync(PAUSE_FILE, { force: true });
@@ -558,6 +563,11 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     }
     const { frame, blocks, next, options } = reading;
     const settings = control.settings;
+    // How hard to search: the network's quick value of the best move (milliseconds) and how
+    // the last move's futures went place this board on the settings' ranges.
+    const quick = planMoves(blocks, next, turn, model, seed).filter((m) => !m.result.lost);
+    const quickValue = quick.length ? Math.max(...quick.map((m) => m.value)) : null;
+    const strength = strengthFor(settings, dangerLevel(quickValue, lastLoss));
     // Shown before the search starts: it blocks the bot (and the panel's updates) while it thinks.
     await control.show({
       turn,
@@ -569,7 +579,8 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       ranking: [],
       preview: null,
       status: "thinking",
-      statusText: `Thinking (${(settings.thinkMs / 1000).toFixed(1)} s, lookahead ${settings.depth})`,
+      statusText: `Thinking (${(strength.thinkMs / 1000).toFixed(1)} s, lookahead ${strength.depth}, ${strength.candidates} candidates)`,
+      strength,
     });
     if (args["save-frames"]) saveFrame(frame, `turn-${pad(turn)}`);
     log(`Turn ${turn}, score ${score ?? "?"}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
@@ -577,7 +588,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const started = Date.now();
     // Early splits: not when the setting never splits, and at most one split a turn.
     const earlySplits = settings.onSplit === "ask" || settings.onSplit === "split" ? splitsThisTurn === 0 : false;
-    const searchOptions = { thinkMs: settings.thinkMs, depth: settings.depth, candidates: settings.candidates, seed: seed++, earlySplits };
+    const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits };
     const decision =
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
     let playOn = false; // an early split declined: play the plain move instead
@@ -622,6 +633,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
 
     const { block, move } = decision.kind === "move" ? decision : decision.fallback!;
     const ranking = decision.kind === "move" ? decision.ranking : playOn && decision.kind === "split" && decision.ranking ? decision.ranking : [move];
+    lastLoss = move.samples > 0 ? move.losses / move.samples : null;
     await control.show({
       move: toPanelMove(blocks, move),
       ranking: ranking.slice(0, 6).flatMap((m) => toPanelMove(blocks, m) ?? []),
@@ -707,7 +719,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
 
 async function main(): Promise<number> {
   const { thinkMs, depth, candidates, onSplit } = control.settings;
-  log(`Session ${sessionDir}; device ${SERIAL}${args.instance ? ` (${args.instance})` : ""}; think ${thinkMs} ms, lookahead ${depth}, candidates ${candidates}, splits: ${onSplit}`);
+  log(`Session ${sessionDir}; device ${SERIAL}${args.instance ? ` (${args.instance})` : ""}; think ${formatRange(thinkMs)} ms, lookahead ${formatRange(depth)}, candidates ${formatRange(candidates)} (calm-danger), splits: ${onSplit}`);
   control.update({ device: SERIAL });
   if (!args["no-panel"] && !args["dry-run"]) {
     try {

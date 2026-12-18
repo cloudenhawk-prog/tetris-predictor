@@ -1,18 +1,23 @@
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { PANEL_HTML } from "@/bot/panel-page";
 import type { PreviewFrame } from "@/bot/preview";
+import { type Range, type Strength, formatRange } from "@/bot/strength";
 
 /** What the bot does when only a split survives. */
 export type OnSplit = "ask" | "split" | "play" | "stop";
 export type SplitAnswer = "split" | "play" | "stop";
 
+/**
+ * The search settings are ranges, [calm, danger]: the bot uses the low end when very
+ * safe and the high end from Watch on (see `strength.ts`). Equal ends: a fixed value.
+ */
 export interface Settings {
   /** Search time per move. */
-  thinkMs: number;
+  thinkMs: Range;
   /** Rows of lookahead in each simulated future. */
-  depth: number;
+  depth: Range;
   /** Best moves by the network the search compares. */
-  candidates: number;
+  candidates: Range;
   onSplit: OnSplit;
 }
 
@@ -63,6 +68,8 @@ export interface PanelState {
   move: PanelMove | null;
   ranking: PanelMove[];
   thinkMsUsed: number | null;
+  /** The settings picked for the current move from the ranges, by danger. */
+  strength: Strength | null;
   /** The engine's frames of the chosen move, animated in the panel (null when there's none). */
   preview: PreviewFrame[] | null;
   /** Changes with every new preview, so the page starts each animation once. */
@@ -104,6 +111,7 @@ export class Control {
       move: null,
       ranking: [],
       thinkMsUsed: null,
+      strength: null,
       preview: null,
       previewId: 0,
       history: [],
@@ -184,11 +192,13 @@ export class Control {
 
   private applySettings(input: Record<string, unknown>): void {
     const s = { ...this.state.settings };
+    // A number sets both ends; [min, max] a range.
     const clamp = (key: keyof typeof SETTING_LIMITS, v: unknown) => {
-      const n = Number(v);
-      if (!Number.isFinite(n)) return;
+      const ends = (Array.isArray(v) ? v : [v, v]).map(Number);
+      if (ends.length !== 2 || !ends.every(Number.isFinite)) return;
       const [lo, hi] = SETTING_LIMITS[key];
-      s[key] = Math.round(Math.min(hi, Math.max(lo, n)));
+      const [a, b] = ends.map((n) => Math.round(Math.min(hi, Math.max(lo, n)))) as [number, number];
+      s[key] = a <= b ? [a, b] : [b, a];
     };
     if ("thinkMs" in input) clamp("thinkMs", input.thinkMs);
     if ("depth" in input) clamp("depth", input.depth);
@@ -196,9 +206,10 @@ export class Control {
     if (typeof input.onSplit === "string" && ["ask", "split", "play", "stop"].includes(input.onSplit)) {
       s.onSplit = input.onSplit as OnSplit;
     }
-    const changed = (Object.keys(s) as Array<keyof Settings>).filter((k) => s[k] !== this.state.settings[k]);
+    const show = (v: Settings[keyof Settings]) => (Array.isArray(v) ? formatRange(v) : v);
+    const changed = (Object.keys(s) as Array<keyof Settings>).filter((k) => String(s[k]) !== String(this.state.settings[k]));
     this.state.settings = s;
-    if (changed.length) this.log(`[${new Date().toLocaleTimeString()}] [panel] Settings: ${changed.map((k) => `${k} ${s[k]}`).join(", ")} (from the next move)`);
+    if (changed.length) this.log(`[${new Date().toLocaleTimeString()}] [panel] Settings: ${changed.map((k) => `${k} ${show(s[k])}`).join(", ")} (from the next move)`);
     this.broadcast();
   }
 
