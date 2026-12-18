@@ -44,6 +44,7 @@ export interface SearchedMove extends PlannedMove {
 /**
  * The split that saves a doomed decision point: of every block worth splitting,
  * the one whose settled board has the best surviving move. Null when none saves it.
+ * `block` is the block to split, as it was before the split.
  */
 export function bestRescueSplit(
   blocks: Block[],
@@ -52,8 +53,8 @@ export function bestRescueSplit(
   valueModel: BoardValueModel,
   seed: number,
   planner: MovePlannerOptions = DEFAULT_PLANNER_OPTIONS,
-): { board: Block[]; planned: PlannedMove } | null {
-  let rescue: { board: Block[]; planned: PlannedMove } | null = null;
+): { block: Block; board: Block[]; planned: PlannedMove } | null {
+  let rescue: { block: Block; board: Block[]; planned: PlannedMove } | null = null;
   for (const block of blocks) {
     if (block.w <= 1) continue;
     const board = settle(splitBlock(blocks, block.id)).blocks;
@@ -61,7 +62,7 @@ export function bestRescueSplit(
       ? [planMove(board, HOLD, incoming, turn, valueModel, seed, planner)]
       : planMoves(board, incoming, turn, valueModel, seed, planner);
     for (const planned of options) {
-      if (!planned.result.lost && (!rescue || planned.value > rescue.planned.value)) rescue = { board, planned };
+      if (!planned.result.lost && (!rescue || planned.value > rescue.planned.value)) rescue = { block, board, planned };
     }
   }
   return rescue;

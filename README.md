@@ -179,6 +179,57 @@ Sessions are kept in browser storage and, under `npm run dev`, also written to
 The format is documented in `src/features/puzzle/recording/game-recording.ts`. Recordings aren't
 used for training yet.
 
+## Playing in BlueStacks (bot)
+
+`npm run bot` plays the real mini game (Fluffy Ranch) in BlueStacks with the trained model.
+It uses BlueStacks' own ADB (`HD-Adb.exe`), the same way as the bluestacks-manager project. The
+default device is the Wuwa instance (`127.0.0.1:5585`). Open the mini game, then run it from
+the start page, the Herd page or a game in progress:
+
+```bash
+npm run bot                    # press Start (and OK, Herd) if needed, then play until a stop
+npm run bot -- --trial         # tick Trial Mode first: uses no tickets, saves nothing
+npm run bot -- --dry-run       # read the board and print the chosen move, touch nothing
+npm run bot -- --turn 40       # joining a running game: rows pushed so far (difficulty)
+npm run bot -- --think 3000    # search time per move in ms (default 1500)
+npm run bot -- --save-frames   # keep a screenshot of every board in bot-logs/
+```
+
+Other flags: `--serial` (another instance), `--adb`, `--moves N` (stop after N moves), `--drag-ms`.
+
+**The hint hand.** After a few idle seconds the game shows a moving hand that suggests a move.
+It only hides what it covers, so readings pool several screenshots (darkest pixel for the board,
+hand pixels ignored in the Next Row) and never guess a hidden part. If the hand keeps hiding part
+of the Next Row for 3 s, the bot opens the Information popup ("i", top left) and closes it by
+tapping outside, which clears the hand for a while. If that fails twice, it picks the move that's
+best on average over every Next Row that fits, among moves that survive all of them. The board
+frame turning pink (stack near the top) is still the game, not a popup.
+
+**Failsafe.** The fallout of a move is over within 20 s. If two readings never agreed by then,
+the latest sensible reading is used. ADB calls that hang are killed after 10 s and retried once.
+
+Every move is a fresh prediction: wait until nothing moves, read the board and the Next Row
+(the yellow segments under the board), search, drag the block (press, hold, slide, release),
+and wait for the fallout. Bombs in the Next Row can't be seen, so the board after a push can
+differ from the prediction. That's logged, and the next reading of the board is what counts.
+
+It **stops** (exit code 2), with the reason and a screenshot in `bot-logs/<session>/`, when:
+
+- the screen is no longer the mini game board for a few screenshots in a row: game over,
+  a popup, another page. Page checks are loose (mean colours of fixed UI), so animations don't trip it;
+- no move survives the Next Row, **but splitting a block would**: it names the block (row from the
+  bottom, columns from the left). It doesn't split by itself. Split it yourself, then run the bot
+  again with `--turn` as printed;
+- nothing survives even with a split, or the board can't be read (e.g. floating blocks).
+
+Code: `src/bot/` (`vision.ts` reads pages, board and Next Row at fixed screen positions on the
+1080x1920 screen; `decide.ts` picks the move; `device.ts` is the ADB layer; `main.ts` is the loop).
+`npm test` checks the vision against real screenshots in `src/bot/fixtures/`.
+
+**Bombs (dogs)** are recognised by image: put a tight crop of a dog (PNG, from a screenshot) in
+`src/bot/bombs/`; a block counts as a bomb when any crop matches inside it (`THRESHOLDS.bomb`).
+Without crops, bombs read as ordinary blocks.
+
 ## Run
 
 ```bash
