@@ -1,0 +1,323 @@
+/** The bot's control panel (served by control.ts). One self-contained page, no dependencies. */
+export const PANEL_HTML = String.raw`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluffy Ranch bot</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1f2328; --muted: #6b7078; --line: #e4e2dc;
+    --accent: #2f6f4f; --accent-soft: #e3efe8; --warn: #b7791f; --warn-soft: #fbf0db;
+    --danger: #b42318; --danger-soft: #fde8e6; --cell: #eef0e6; --next: #e8c547;
+    --w1: #8fb8de; --w2: #9fd0a6; --w3: #e6b88a; --w4: #c3a3d9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181b; --card: #1f2226; --ink: #e8e8e6; --muted: #9aa0a6; --line: #30343a;
+      --accent: #6fcf97; --accent-soft: #1e3328; --warn: #f0b955; --warn-soft: #3a2f1b;
+      --danger: #ff8a80; --danger-soft: #3d201e; --cell: #2a2e33; --next: #c9a93a;
+      --w1: #5d86ab; --w2: #5f9a69; --w3: #ad8155; --w4: #8a6ba1;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .meta { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--accent-soft); color: var(--accent); }
+  .pill.paused, .pill.asking { background: var(--warn-soft); color: var(--warn); }
+  .pill.stopped { background: var(--danger-soft); color: var(--danger); }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .pill.thinking .dot, .pill.moving .dot, .pill.reading .dot { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  main { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 16px; padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .col { display: flex; flex-direction: column; gap: 16px; }
+  .board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(10, 1fr); gap: 3px; aspect-ratio: 8 / 10; position: relative; }
+  .board .cell { background: var(--cell); border-radius: 4px; }
+  .block { border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: rgba(0,0,0,.55); position: relative; }
+  .block.w1 { background: var(--w1); } .block.w2 { background: var(--w2); } .block.w3 { background: var(--w3); } .block.w4 { background: var(--w4); }
+  .block.bomb { outline: 2px solid var(--danger); outline-offset: -2px; }
+  .block.bomb::after { content: "dog"; font-size: 10px; color: var(--danger); font-weight: 700; }
+  .block.chosen { box-shadow: 0 0 0 3px var(--ink); z-index: 1; }
+  .block.split { box-shadow: 0 0 0 3px var(--warn); z-index: 1; animation: pulse 1s infinite; }
+  .target { border: 2px dashed var(--ink); border-radius: 6px; pointer-events: none; }
+  .nextrow { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 8px; height: 18px; }
+  .nextrow .seg { background: var(--next); border-radius: 999px; }
+  .caption { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stat .label { color: var(--muted); font-size: 12px; }
+  .stat .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .danger { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); }
+  .danger.watch { background: var(--warn-soft); } .danger.high { background: var(--danger-soft); }
+  .danger .level { font-weight: 700; font-size: 15px; color: var(--accent); min-width: 70px; }
+  .danger.watch .level { color: var(--warn); } .danger.high .level { color: var(--danger); }
+  .danger .why { color: var(--ink); font-size: 13px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.warn { color: var(--warn); } button.danger { color: var(--danger); }
+  button:disabled { opacity: .45; cursor: default; }
+  .setting { display: grid; grid-template-columns: 110px 1fr 70px; align-items: center; gap: 10px; margin: 8px 0; }
+  .setting label { color: var(--muted); font-size: 13px; }
+  .setting output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .seg-ctl { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg-ctl button { border: 0; border-radius: 0; padding: 6px 12px; border-right: 1px solid var(--line); }
+  .seg-ctl button:last-child { border-right: 0; }
+  .seg-ctl button.on { background: var(--accent); color: #fff; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .question { border-color: var(--warn); background: var(--warn-soft); }
+  .question p { margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 5px 6px; border-bottom: 1px solid var(--line); }
+  tr.best td { font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  .log { font: 12px/1.5 ui-monospace, Consolas, monospace; max-height: 220px; overflow: auto; white-space: pre-wrap; color: var(--muted); }
+  .log div.panel { color: var(--accent); }
+  .log div.stop { color: var(--danger); }
+  svg text { fill: var(--muted); font-size: 10px; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--c); }
+  .offline { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--danger); color: #fff; padding: 8px 14px; border-radius: 8px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fluffy Ranch bot</h1>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <span class="pill" id="status"><span class="dot"></span><span id="statusText">Connecting</span></span>
+</header>
+<main>
+  <div class="col">
+    <div class="card">
+      <h2>Board</h2>
+      <div class="board" id="board"></div>
+      <div class="nextrow" id="next"></div>
+      <div class="caption" id="boardCaption">Next Row (yellow) is pushed in after the move.</div>
+    </div>
+    <div class="card">
+      <h2>Controls</h2>
+      <div class="controls">
+        <button class="primary" id="pauseBtn">Pause</button>
+        <button class="danger" id="stopBtn">Stop bot</button>
+      </div>
+      <div class="hint" id="controlHint">Pause holds before the next move. Stop finishes the move, saves the recording and exits; continue later with <code>--resume</code>.</div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card question" id="question" hidden>
+      <h2>Split needed</h2>
+      <p id="questionText"></p>
+      <div class="controls">
+        <button class="primary" data-answer="split">Split with Little Bell</button>
+        <button class="warn" data-answer="play">Don't split: play best move</button>
+        <button class="danger" data-answer="stop">Stop the bot</button>
+      </div>
+      <div class="hint">The same question is also open in a Windows box; either answer counts.</div>
+    </div>
+    <div class="card">
+      <h2>Game</h2>
+      <div class="stats">
+        <div class="stat"><div class="label">Turn</div><div class="value" id="turn">-</div></div>
+        <div class="stat"><div class="label">Score</div><div class="value" id="score">-</div></div>
+        <div class="stat"><div class="label">Stack height</div><div class="value" id="height">-</div></div>
+        <div class="stat"><div class="label">Lost futures</div><div class="value" id="risk">-</div></div>
+      </div>
+      <div class="danger" id="danger"><div class="level" id="dangerLevel">-</div><div class="why" id="dangerWhy">Waiting for the first move.</div></div>
+    </div>
+    <div class="card">
+      <h2>Prediction settings</h2>
+      <div class="setting"><label for="thinkMs">Think time</label><input type="range" id="thinkMs" min="200" max="15000" step="100"><output id="thinkMsOut"></output></div>
+      <div class="setting"><label for="depth">Lookahead</label><input type="range" id="depth" min="1" max="6" step="1"><output id="depthOut"></output></div>
+      <div class="setting"><label for="candidates">Candidates</label><input type="range" id="candidates" min="2" max="12" step="1"><output id="candidatesOut"></output></div>
+      <div class="hint">Think time: search per move. Lookahead: rows each simulated future plays ahead. Candidates: best moves (by the network) the search compares. Changes apply from the next move.</div>
+      <div class="setting" style="grid-template-columns: 110px 1fr;"><label>When a split is needed</label>
+        <div class="seg-ctl" id="onSplit">
+          <button data-v="ask">Ask me</button><button data-v="split">Always split</button><button data-v="play">Never split</button><button data-v="stop">Stop</button>
+        </div>
+      </div>
+      <div class="hint" id="onSplitHint"></div>
+    </div>
+    <div class="card">
+      <h2>Move</h2>
+      <div id="moveText" style="margin-bottom:8px">-</div>
+      <table><thead><tr><th>Option</th><th class="num">Value</th><th class="num">Futures</th><th class="num">Lost</th></tr></thead><tbody id="ranking"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>History</h2>
+      <svg id="chart" width="100%" height="130" viewBox="0 0 600 130" preserveAspectRatio="none"></svg>
+      <div class="legend"><span style="--c: var(--accent)">Stack height (rows)</span><span style="--c: var(--danger)">Lost futures</span></div>
+    </div>
+    <div class="card">
+      <h2>Log</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</main>
+<div class="offline" id="offline">The bot isn't running (or the connection dropped).</div>
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+let editing = null; // slider being dragged: don't overwrite it from the stream
+const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+
+const SPLIT_HINTS = {
+  ask: "Shows a question (here and in a Windows box) every time; the bot waits for your answer.",
+  split: "Splits with the Little Bell without asking, then keeps playing.",
+  play: "Never splits: plays the best move anyway (often game over).",
+  stop: "Stops the bot so you can split by hand, then continue with --resume.",
+};
+
+function heightOf(board) {
+  return board.length ? 10 - Math.min(...board.map((b) => b[0])) : 0;
+}
+
+function dangerOf(height, risk) {
+  const r = risk ?? 0;
+  if (height >= 8 || r >= 0.3) return ["high", "Danger"];
+  if (height >= 6 || r >= 0.1) return ["watch", "Watch"];
+  return ["", "Calm"];
+}
+
+function renderBoard(s) {
+  const board = $("board");
+  board.innerHTML = "";
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 8; c++) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.style.gridArea = (r + 1) + " / " + (c + 1);
+    board.appendChild(cell);
+  }
+  const m = s.move;
+  for (const [row, col, w, bomb] of s.board) {
+    const el = document.createElement("div");
+    el.className = "block w" + Math.min(4, w) + (bomb ? " bomb" : "");
+    if (m && m.row === row && m.col === col && m.w === w) el.classList.add("chosen");
+    const q = s.question && s.question.block;
+    if (q && q[0] === row && q[1] === col && q[2] === w) el.classList.add("split");
+    el.style.gridArea = (row + 1) + " / " + (col + 1) + " / span 1 / span " + w;
+    board.appendChild(el);
+  }
+  if (m && m.delta) {
+    const t = document.createElement("div");
+    t.className = "target";
+    t.style.gridArea = (m.row + 1) + " / " + (m.col + m.delta + 1) + " / span 1 / span " + m.w;
+    board.appendChild(t);
+  }
+  const next = $("next");
+  next.innerHTML = "";
+  for (const [col, w] of s.next) {
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    seg.style.gridColumn = (col + 1) + " / span " + w;
+    next.appendChild(seg);
+  }
+  $("boardCaption").textContent = s.nextOptions > 1
+    ? "Next Row partly hidden by the hint hand: the move suits all " + s.nextOptions + " rows that fit."
+    : m ? "Outlined: the block to move; dashed: where it goes. Yellow: the Next Row." : "Yellow: the Next Row, pushed in after the move.";
+}
+
+function renderChart(history) {
+  const svg = $("chart");
+  const pts = history.slice(-150);
+  if (pts.length < 2) { svg.innerHTML = '<text x="8" y="20">Builds up as the bot plays.</text>'; return; }
+  const W = 600, H = 120, top = 6;
+  const x = (i) => (i / (pts.length - 1)) * (W - 30) + 24;
+  const yh = (h) => top + (1 - h / 10) * (H - top);
+  let bars = "";
+  pts.forEach((p, i) => {
+    if (p.risk) bars += '<rect x="' + (x(i) - 1.5) + '" y="' + (H - p.risk * (H - top)) + '" width="3" height="' + (p.risk * (H - top)) + '" fill="var(--danger)" opacity=".55"/>';
+  });
+  const line = pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + yh(p.height).toFixed(1)).join(" ");
+  const grid = [0, 5, 10].map((h) => '<line x1="24" x2="' + W + '" y1="' + yh(h) + '" y2="' + yh(h) + '" stroke="var(--line)"/><text x="4" y="' + (yh(h) + 3) + '">' + h + '</text>').join("");
+  svg.innerHTML = grid + bars + '<path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="2"/>' +
+    '<text x="' + (W - 4) + '" y="' + (H + 10) + '" text-anchor="end">turn ' + pts[pts.length - 1].turn + '</text>';
+}
+
+function setSlider(id, value, fmt) {
+  if (editing === id) return;
+  $(id).value = value;
+  $(id + "Out").textContent = fmt(value);
+}
+const fmtMs = (v) => (v / 1000).toFixed(1) + " s";
+
+function render(s) {
+  state = s;
+  $("offline").style.display = "none";
+  $("meta").textContent = s.instance + " · " + s.device + (s.trialMode === true ? " · Trial Mode" : s.trialMode === false ? " · normal game" : "") + (s.recording ? " · recording" : "");
+  const pill = $("status");
+  pill.className = "pill " + s.status;
+  $("statusText").textContent = s.statusText;
+  $("turn").textContent = s.turn ?? "-";
+  $("score").textContent = s.score == null ? "-" : s.score.toLocaleString();
+  const height = heightOf(s.board);
+  $("height").textContent = s.board.length ? height + " / 10" : "-";
+  const risk = s.move && s.move.samples ? s.move.losses / s.move.samples : null;
+  $("risk").textContent = risk == null ? "-" : Math.round(risk * 100) + "%";
+  const [cls, level] = dangerOf(height, risk);
+  $("danger").className = "danger " + cls;
+  $("dangerLevel").textContent = s.board.length ? level : "-";
+  const safe = s.ranking.filter((m) => !m.lost && m.losses === 0).length;
+  $("dangerWhy").textContent = !s.board.length ? "Waiting for the first move." :
+    (height >= 8 ? "The stack is near the top. " : height >= 6 ? "The stack is getting high. " : "Plenty of room. ") +
+    (risk == null ? "" : risk === 0 ? "No simulated future of the chosen move was lost. " : Math.round(risk * 100) + "% of the chosen move's simulated futures were lost. ") +
+    (s.ranking.length ? (safe ? safe + " of " + s.ranking.length + " compared moves never lost. " : "Every compared move lost in some futures. ") : "") +
+    (cls === "high" ? "More think time or lookahead may help." : "");
+
+  renderBoard(s);
+  setSlider("thinkMs", s.settings.thinkMs, fmtMs);
+  setSlider("depth", s.settings.depth, (v) => v + " rows");
+  setSlider("candidates", s.settings.candidates, (v) => v);
+  for (const b of $("onSplit").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === s.settings.onSplit);
+  $("onSplitHint").textContent = SPLIT_HINTS[s.settings.onSplit];
+
+  const stopped = s.status === "stopped";
+  $("pauseBtn").textContent = s.paused ? "Resume" : "Pause";
+  $("pauseBtn").disabled = stopped;
+  $("stopBtn").disabled = stopped;
+
+  const q = s.question;
+  $("question").hidden = !q;
+  if (q) $("questionText").textContent = q.text;
+
+  $("moveText").textContent = s.move ? s.move.text + (s.thinkMsUsed != null ? " · " + s.thinkMsUsed + " ms" : "") : "-";
+  $("ranking").innerHTML = s.ranking.map((m, i) =>
+    '<tr class="' + (i === 0 ? "best" : "") + '"><td>' + m.text + '</td><td class="num">' + m.value.toFixed(1) + '</td><td class="num">' + m.samples +
+    '</td><td class="num">' + (m.lost ? "loses" : m.samples ? Math.round((m.losses / m.samples) * 100) + "%" : "-") + "</td></tr>").join("");
+  renderChart(s.history);
+  const log = $("log");
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  log.innerHTML = s.log.map((l) => '<div class="' + (l.includes("[panel]") ? "panel" : l.includes("STOP") || l.includes("ERROR") ? "stop" : "") + '">' + l.replace(/[&<]/g, (c) => (c === "&" ? "&amp;" : "&lt;")) + "</div>").join("");
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+for (const id of ["thinkMs", "depth", "candidates"]) {
+  const el = $(id);
+  el.addEventListener("input", () => {
+    editing = id;
+    $(id + "Out").textContent = id === "thinkMs" ? fmtMs(+el.value) : id === "depth" ? el.value + " rows" : el.value;
+  });
+  el.addEventListener("change", () => { editing = null; post("/settings", { [id]: +el.value }); });
+}
+$("onSplit").addEventListener("click", (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) post("/settings", { onSplit: v }); });
+$("pauseBtn").addEventListener("click", () => post(state && state.paused ? "/resume" : "/pause"));
+$("stopBtn").addEventListener("click", () => { if (confirm("Stop the bot? It finishes its move, saves the recording and exits. Continue later with --resume.")) post("/stop"); });
+$("question").addEventListener("click", (e) => { const a = e.target.dataset && e.target.dataset.answer; if (a && state && state.question) post("/answer", { id: state.question.id, answer: a }); });
+
+function connect() {
+  const es = new EventSource("/events");
+  es.onmessage = (e) => render(JSON.parse(e.data));
+  es.onerror = () => { $("offline").style.display = "block"; if (state) { state.status = "stopped"; } };
+}
+connect();
+</script>
+</body>
+</html>`;

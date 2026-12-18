@@ -195,6 +195,15 @@ npm run bot -- --think 3000    # search time per move in ms (default 1500)
 npm run bot -- --save-frames   # keep a screenshot of every board in bot-logs/
 ```
 
+**Control panel.** While the bot runs it serves a page at http://localhost:4747 (opened in your
+browser at start; `--no-open` to skip, `--no-panel` to turn it off, `--panel-port` for another
+port). It shows the board as read, the chosen move and the alternatives, turn, score, stack
+height, the share of simulated futures that were lost (a Calm / Watch / Danger gauge), a history
+chart and the log. Pause / Resume / Stop, the think time, lookahead and candidates, and what to
+do on a split can be changed while it plays; they apply from the next move. A split question
+appears there and in a Windows box; either answer counts. Start values: `--think`, `--depth`,
+`--candidates`, `--on-split`.
+
 **Pausing:** `npm run bot:pause` (or Ctrl+C in the terminal running the bot) lets the bot finish
 and record its current move, then exit. The game waits (rows only come after a move). Continue
 with `npm run bot -- --resume` (plus the same `--instance`): it picks up the newest unfinished

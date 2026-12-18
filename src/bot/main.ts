@@ -38,6 +38,8 @@ import { BLUESTACKS_CONF, Device, parseBlueStacksConf, serialForInstance } from 
 import { isDog } from "@/bot/bombs";
 import { decide, decideAmong } from "@/bot/decide";
 import { BotRecording } from "@/bot/recording";
+import { Control, type PanelBlock, type PanelMove, type SplitAnswer } from "@/bot/control";
+import type { SearchedMove } from "@/application/puzzle/planning/move-search";
 import { ScoreReader } from "@/bot/score";
 import {
   CELL_W,
@@ -71,13 +73,27 @@ const { values: args } = parseArgs({
     resume: { type: "boolean", default: false },
     "no-split": { type: "boolean", default: false },
     "on-split": { type: "string", default: "ask" },
+    /** Lookahead rows and compared moves of the search (also adjustable in the panel). */
+    depth: { type: "string", default: "3" },
+    candidates: { type: "string", default: "6" },
+    "no-panel": { type: "boolean", default: false },
+    "panel-port": { type: "string", default: "4747" },
+    /** Don't open the panel in the browser (it's still served). */
+    "no-open": { type: "boolean", default: false },
   },
 });
 
-const THINK_MS = Number(args.think);
 type OnSplit = "ask" | "split" | "play" | "stop";
 const ON_SPLIT: OnSplit = args["no-split"] ? "play" : (args["on-split"] as OnSplit);
 if (!["ask", "split", "play", "stop"].includes(ON_SPLIT)) throw new Error(`--on-split must be ask, split, play or stop (got ${ON_SPLIT})`);
+/**
+ * Live settings and state, shown and changed in the control panel (a local web page).
+ * The search settings and the split mode are read from here before every move.
+ */
+const control = new Control(
+  { thinkMs: Number(args.think), depth: Number(args.depth), candidates: Number(args.candidates), onSplit: ON_SPLIT },
+  { instance: args.instance ?? "Wuwa", device: "" },
+);
 const DRAG_MS = Number(args["drag-ms"]);
 const MAX_MOVES = args.moves === undefined ? Infinity : Number(args.moves);
 /** Consecutive screenshots that aren't the mini game before giving up (popups during effects are brief). */
@@ -103,6 +119,8 @@ const log = (msg: string) => {
   console.log(line);
   logLines.push(line);
   writeFileSync(join(sessionDir, "log.txt"), `${logLines.join("\n")}\n`);
+  // The panel shows the first line (boards are drawn there instead).
+  control.log(line.split("\n")[0]!);
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -131,25 +149,61 @@ function stop(reason: string, frame?: Frame, kind: StopKind = "other"): never {
 }
 
 /**
- * Asks the person at the PC (blocking) what to do when only a split survives:
- * "split" (Yes), "play" (No) or "stop" (Cancel, or when no dialog can be shown).
+ * Asks the person at the PC what to do when only a split survives: a Windows box (Yes =
+ * split, No = play, Cancel = stop) and the same question in the panel. The first answer
+ * counts; the other question is closed.
  */
-function askOnSplit(block: Block, turn: number): "split" | "play" | "stop" {
-  if (process.platform !== "win32") return "stop";
-  const message =
-    `Turn ${turn}: no move survives the Next Row without a split.\n\n` +
-    `Split ${describeBlock(block)}.\n\n` +
-    "Yes = split it with the Little Bell and keep playing\n" +
-    "No = don't split, play the best move (likely game over)\n" +
-    "Cancel = stop the bot (split by hand, then: npm run bot -- --resume)";
-  const quote = (text: string) => `'${text.replace(/'/g, "''")}'`;
-  const script =
-    "Add-Type -AssemblyName System.Windows.Forms; [System.Media.SystemSounds]::Exclamation.Play(); " +
-    "$f = New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; " +
-    `[System.Windows.Forms.MessageBox]::Show($f, ${quote(message)}, 'Fluffy Ranch bot: split?', 'YesNoCancel', 'Question')`;
-  const result = spawnSync("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", script], { encoding: "utf8" });
-  const answer = (result.stdout ?? "").trim();
-  return answer === "Yes" ? "split" : answer === "No" ? "play" : "stop";
+async function askOnSplit(block: Block, turn: number): Promise<SplitAnswer> {
+  const text =
+    `Turn ${turn}: no move survives the Next Row without a split. Split ${describeBlock(block)}?`;
+  let box: ReturnType<typeof spawn> | null = null;
+  const fromBox = new Promise<SplitAnswer>((resolve) => {
+    if (process.platform !== "win32") return;
+    const message =
+      `${text}\n\n` +
+      "Yes = split it with the Little Bell and keep playing\n" +
+      "No = don't split, play the best move (likely game over)\n" +
+      "Cancel = stop the bot (split by hand, then: npm run bot -- --resume)" +
+      (control.url ? `\n\nYou can also answer in the panel: ${control.url}` : "");
+    const quote = (t: string) => `'${t.replace(/'/g, "''")}'`;
+    const script =
+      "Add-Type -AssemblyName System.Windows.Forms; [System.Media.SystemSounds]::Exclamation.Play(); " +
+      "$f = New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; " +
+      `[System.Windows.Forms.MessageBox]::Show($f, ${quote(message)}, 'Fluffy Ranch bot: split?', 'YesNoCancel', 'Question')`;
+    box = spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", script], { windowsHide: false });
+    let out = "";
+    box.stdout?.on("data", (d: Buffer) => (out += d.toString()));
+    box.on("exit", () => {
+      const answer = out.trim();
+      // A box closed by us (the panel answered) prints nothing: never resolves then.
+      if (answer) resolve(answer === "Yes" ? "split" : answer === "No" ? "play" : "stop");
+    });
+    box.on("error", () => undefined);
+  });
+  const fromPanel = control.ask(text, toPanelBlock(block), fromBox);
+  const answer = await Promise.race([fromBox, fromPanel.then((a) => a ?? fromBox)]);
+  if (box && (box as { exitCode: number | null }).exitCode === null) (box as { kill: () => void }).kill();
+  control.update({ question: null });
+  return answer;
+}
+
+const toPanelBlock = (b: Block): PanelBlock => [b.row, b.col, b.w, b.bomb ? 1 : 0];
+
+function toPanelMove(blocks: Block[], m: SearchedMove): PanelMove | null {
+  const b = blocks.find((x) => x.id === m.move.blockId);
+  if (!b) return null;
+  const cols = b.w === 1 ? `col ${b.col + 1}` : `cols ${b.col + 1}-${b.col + b.w}`;
+  return {
+    text: `${b.w}-wide${b.bomb ? " dog" : ""}, row ${10 - b.row}, ${cols} → ${m.move.delta > 0 ? "right" : "left"} ${Math.abs(m.move.delta)}`,
+    row: b.row,
+    col: b.col,
+    w: b.w,
+    delta: m.move.delta,
+    value: m.value,
+    samples: m.samples,
+    losses: m.losses,
+    lost: m.result.lost,
+  };
 }
 
 /**
@@ -371,6 +425,7 @@ function readingProblem(blocks: Block[], warnings: string[], next: RowCell[]): s
  * at all does the bot stop.
  */
 async function readSettled(timeoutMs = 20_000): Promise<Reading> {
+  if (control.state.status !== "moving") control.setStatus("reading", "Reading the board");
   const deadline = Date.now() + timeoutMs;
   let previousKey = "";
   let agreeing = 0;
@@ -462,10 +517,12 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     if (!recording) stop(`--resume: no unfinished recording from ${SERIAL} in ${RECORDINGS_DIR} to continue.`);
     turn = recording.nextTurn;
     log(`Continuing ${recording.path} at turn ${turn}`);
+    control.update({ recording: recording.path });
   }
   let score = await readScore(reading.frame, pad(turn));
   if (!recording && !args["dry-run"] && !args["no-record"]) {
     recording = new BotRecording(RECORDINGS_DIR, trialMode, turn, score, undefined, SERIAL);
+    control.update({ recording: recording.path, trialMode });
     log(`Recording to ${recording.path}${trialMode === null ? " (joined a running game)" : trialMode ? " (Trial Mode)" : ""}`);
   }
   let stuck = 0;
@@ -475,23 +532,36 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       rmSync(PAUSE_FILE, { force: true });
       pauseRequested = true;
     }
-    if (pauseRequested) {
-      log(`Paused at turn ${turn}. Continue with: npm run bot -- ${args.instance ? `--instance "${args.instance}" ` : ""}--resume`);
-      recording?.stop("paused (Ctrl+C)");
+    if (pauseRequested || control.stopRequested) {
+      log(`${control.stopRequested ? "Stopped from the panel" : "Paused"} at turn ${turn}. Continue with: npm run bot -- ${args.instance ? `--instance "${args.instance}" ` : ""}--resume`);
+      recording?.stop(control.stopRequested ? "stopped (panel)" : "paused (Ctrl+C)");
       return;
     }
+    // Paused in the panel: wait, then read the board again (it may have been touched meanwhile).
+    if (await control.waitWhilePaused()) {
+      if (control.stopRequested) {
+        moveNo--;
+        continue;
+      }
+      control.setStatus("reading", "Reading the board");
+      reading = await readSettled();
+    }
     const { frame, blocks, next, options } = reading;
+    const settings = control.settings;
+    control.update({ turn, score, board: blocks.map(toPanelBlock), next: next.map((c) => [c.col, c.w]), nextOptions: options.length, move: null, ranking: [] });
+    control.setStatus("thinking", `Thinking (${(settings.thinkMs / 1000).toFixed(1)} s, lookahead ${settings.depth})`);
     if (args["save-frames"]) saveFrame(frame, `turn-${pad(turn)}`);
     log(`Turn ${turn}, score ${score ?? "?"}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
 
     const started = Date.now();
+    const searchOptions = { thinkMs: settings.thinkMs, depth: settings.depth, candidates: settings.candidates, seed: seed++ };
     const decision =
-      options.length > 1
-        ? decideAmong(blocks, options, turn, model, { thinkMs: THINK_MS, seed: seed++ })
-        : decide(blocks, next, turn, model, { thinkMs: THINK_MS, seed: seed++ });
+      options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
     if (decision.kind === "split") {
-      const choice = splitsThisTurn >= 2 ? "stop" : ON_SPLIT === "ask" ? askOnSplit(decision.block, turn) : ON_SPLIT;
-      log(`No move survives without splitting ${describeBlock(decision.block)}: ${choice === "split" ? "splitting it" : choice === "play" ? "playing the best move without splitting" : "stopping"}${ON_SPLIT === "ask" ? " (your choice)" : ` (--on-split ${ON_SPLIT})`}`);
+      const mode = control.settings.onSplit;
+      control.setStatus("asking", mode === "ask" ? "Split needed: waiting for your answer" : "Split needed");
+      const choice = splitsThisTurn >= 2 ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn) : mode;
+      log(`No move survives without splitting ${describeBlock(decision.block)}: ${choice === "split" ? "splitting it" : choice === "play" ? "playing the best move without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
       if (choice === "split") {
         splitsThisTurn++;
         reading = await splitWithBell(decision.block, reading, turn);
@@ -507,11 +577,18 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       }
     }
     if (decision.kind === "lost") {
-      if (ON_SPLIT === "stop" || !decision.fallback) stop("No move survives the Next Row, even with a split: the game is lost.", frame, "lost");
+      if (control.settings.onSplit === "stop" || !decision.fallback) stop("No move survives the Next Row, even with a split: the game is lost.", frame, "lost");
       log("No move survives the Next Row, even with a split: playing the best move (likely game over)");
     }
 
     const { block, move } = decision.kind === "move" ? decision : decision.fallback!;
+    const ranking = decision.kind === "move" ? decision.ranking : [move];
+    control.update({
+      move: toPanelMove(blocks, move),
+      ranking: ranking.slice(0, 6).flatMap((m) => toPanelMove(blocks, m) ?? []),
+      thinkMsUsed: Date.now() - started,
+    });
+    control.setStatus("moving", "Moving the block, waiting for the fallout");
     log(
       `Move: ${describeBlock(block)} -> ${move.move.delta > 0 ? "right" : "left"} ${Math.abs(move.move.delta)} ` +
         `(value ${move.value.toFixed(1)}, ${move.samples} futures, ${move.losses} lost, ${Date.now() - started} ms)`,
@@ -556,6 +633,12 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     turn += expected.steps.length;
     score = await readScore(after.frame, pad(turn));
     recording?.addTurn({ ...played, boardAfter: after.blocks, scoreAfter: score });
+    control.addHistory({
+      turn,
+      score,
+      height: after.blocks.length ? 10 - Math.min(...after.blocks.map((b) => b.row)) : 0,
+      risk: move.samples ? move.losses / move.samples : null,
+    });
     if (expected.steps.length === 1 && layoutKey(after.blocks) !== layoutKey(expected.blocks)) {
       log(
         `Note: the board differs from the prediction (a bomb in the pushed row, or a misread; screenshot ${saveFrame(after.frame, `differs-${turn}`)})\n` +
@@ -568,7 +651,18 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
 }
 
 async function main(): Promise<number> {
-  log(`Session ${sessionDir}; device ${SERIAL}${args.instance ? ` (${args.instance})` : ""}; think ${THINK_MS} ms`);
+  const { thinkMs, depth, candidates, onSplit } = control.settings;
+  log(`Session ${sessionDir}; device ${SERIAL}${args.instance ? ` (${args.instance})` : ""}; think ${thinkMs} ms, lookahead ${depth}, candidates ${candidates}, splits: ${onSplit}`);
+  control.update({ device: SERIAL });
+  if (!args["no-panel"] && !args["dry-run"]) {
+    try {
+      const url = await control.listen(Number(args["panel-port"]));
+      log(`Control panel: ${url}`);
+      if (!args["no-open"] && process.platform === "win32") spawn("cmd.exe", ["/c", "start", "", url], { detached: true, stdio: "ignore" }).unref();
+    } catch (error) {
+      log(`The control panel couldn't start (${error instanceof Error ? error.message : String(error)}); the bot plays on without it`);
+    }
+  }
   try {
     await device.connect();
     const probe = await device.screenshot();
@@ -577,12 +671,17 @@ async function main(): Promise<number> {
     }
     const { state, trialMode } = args["dry-run"] ? { state: "running", trialMode: null } : await enterGame();
     await play(state === "new" ? 0 : Number(args.turn), trialMode);
-    if (pauseRequested) return 0;
+    if (pauseRequested || control.stopRequested) {
+      control.setStatus("stopped", "Paused: continue with --resume");
+      return 0;
+    }
     recording?.stop("moves limit (--moves)");
+    control.setStatus("stopped", "Finished");
     if (!args["dry-run"]) notify("Fluffy Ranch bot finished", `Played ${MAX_MOVES} moves as asked.`);
     return 0;
   } catch (error) {
     recording?.stop(error instanceof Error ? error.message : String(error));
+    control.setStatus("stopped", `Stopped: ${error instanceof Error ? error.message : String(error)}`);
     if (recording) log(`Recording saved: ${recording.path} (${recording.session.turns.length} turns)`);
     const turns = recording ? `\n\nRecorded turns: ${recording.session.turns.length}` : "";
     if (error instanceof Stop) {
@@ -594,6 +693,9 @@ async function main(): Promise<number> {
     return 1;
   } finally {
     scores.close();
+    // Let the panel show the final state before the process (and its server) ends.
+    await sleep(400);
+    control.close();
   }
 }
 

@@ -21,6 +21,10 @@ export interface DecideOptions {
   /** Time for the Monte Carlo search after the network's ranking (0 = network only). */
   thinkMs: number;
   seed: number;
+  /** Rows of lookahead in each simulated future (default 3). */
+  depth?: number;
+  /** Best moves by the network that the search compares (default 6). */
+  candidates?: number;
 }
 
 /**
@@ -34,11 +38,11 @@ export function decide(
   incoming: RowCell[],
   turn: number,
   model: BoardValueModel,
-  { thinkMs, seed }: DecideOptions,
+  { thinkMs, seed, depth = 3, candidates = 6 }: DecideOptions,
 ): Decision {
   const deadline = Date.now() + thinkMs;
   let ranking: SearchedMove[] = [];
-  for (const latest of searchMoves(blocks, incoming, turn, model, seed, { candidates: 6, depth: 3, rescueSplits: true })) {
+  for (const latest of searchMoves(blocks, incoming, turn, model, seed, { candidates, depth, rescueSplits: true })) {
     ranking = latest;
     if (Date.now() >= deadline) break;
   }

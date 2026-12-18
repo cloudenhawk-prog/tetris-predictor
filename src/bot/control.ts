@@ -1,0 +1,288 @@
+import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
+import { PANEL_HTML } from "@/bot/panel-page";
+
+/** What the bot does when only a split survives. */
+export type OnSplit = "ask" | "split" | "play" | "stop";
+export type SplitAnswer = "split" | "play" | "stop";
+
+export interface Settings {
+  /** Search time per move. */
+  thinkMs: number;
+  /** Rows of lookahead in each simulated future. */
+  depth: number;
+  /** Best moves by the network the search compares. */
+  candidates: number;
+  onSplit: OnSplit;
+}
+
+export const SETTING_LIMITS = {
+  thinkMs: [200, 15_000],
+  depth: [1, 6],
+  candidates: [2, 12],
+} as const;
+
+/** A block on the board: [row, col, width, bomb]. Row 0 is the top. */
+export type PanelBlock = [row: number, col: number, w: number, bomb: 0 | 1];
+
+export interface PanelMove {
+  text: string;
+  row: number;
+  col: number;
+  w: number;
+  delta: number;
+  value: number;
+  samples: number;
+  losses: number;
+  lost: boolean;
+}
+
+export interface HistoryPoint {
+  turn: number;
+  score: number | null;
+  /** Occupied rows (10 = top reached). */
+  height: number;
+  /** Share of simulated futures of the chosen move that were lost (0-1), null when not searched. */
+  risk: number | null;
+}
+
+export interface PanelState {
+  instance: string;
+  device: string;
+  recording: string | null;
+  trialMode: boolean | null;
+  status: "starting" | "reading" | "thinking" | "moving" | "paused" | "asking" | "stopped";
+  statusText: string;
+  paused: boolean;
+  turn: number | null;
+  score: number | null;
+  board: PanelBlock[];
+  next: Array<[col: number, w: number]>;
+  /** Other Next Rows that fit when the hint hand hid part of it. */
+  nextOptions: number;
+  move: PanelMove | null;
+  ranking: PanelMove[];
+  thinkMsUsed: number | null;
+  history: HistoryPoint[];
+  question: { id: number; text: string; block: PanelBlock } | null;
+  log: string[];
+  settings: Settings;
+}
+
+/**
+ * The bot's live state and controls, served as a small web page (see panel-page.ts):
+ * GET / (page), GET /events (state stream), POST /pause, /resume, /stop, /settings, /answer.
+ */
+export class Control {
+  readonly state: PanelState;
+  stopRequested = false;
+  private clients = new Set<ServerResponse>();
+  private pending: { id: number; resolve: (answer: SplitAnswer) => void } | null = null;
+  private nextQuestionId = 1;
+  private wake: (() => void) | null = null;
+  private broadcastTimer: NodeJS.Timeout | null = null;
+  url: string | null = null;
+
+  constructor(settings: Settings, info: { instance: string; device: string }) {
+    this.state = {
+      ...info,
+      recording: null,
+      trialMode: null,
+      status: "starting",
+      statusText: "Starting",
+      paused: false,
+      turn: null,
+      score: null,
+      board: [],
+      next: [],
+      nextOptions: 0,
+      move: null,
+      ranking: [],
+      thinkMsUsed: null,
+      history: [],
+      question: null,
+      log: [],
+      settings,
+    };
+  }
+
+  get settings(): Settings {
+    return this.state.settings;
+  }
+
+  update(partial: Partial<PanelState>): void {
+    Object.assign(this.state, partial);
+    this.broadcast();
+  }
+
+  setStatus(status: PanelState["status"], statusText: string): void {
+    this.update({ status, statusText });
+  }
+
+  log(line: string): void {
+    this.state.log.push(line);
+    if (this.state.log.length > 120) this.state.log.splice(0, this.state.log.length - 120);
+    this.broadcast();
+  }
+
+  addHistory(point: HistoryPoint): void {
+    this.state.history.push(point);
+    if (this.state.history.length > 400) this.state.history.shift();
+    this.broadcast();
+  }
+
+  /** Resolves once the bot isn't paused (immediately when it isn't). True if it had to wait. */
+  async waitWhilePaused(): Promise<boolean> {
+    if (!this.state.paused || this.stopRequested) return false;
+    const before = { status: this.state.status, statusText: this.state.statusText };
+    this.setStatus("paused", "Paused: press Resume to continue");
+    while (this.state.paused && !this.stopRequested) await new Promise<void>((r) => (this.wake = r));
+    this.setStatus(before.status, before.statusText);
+    return true;
+  }
+
+  /** Puts a split question on the page; resolves with the answer, or null when `cancel` fires first. */
+  ask(text: string, block: PanelBlock, cancel: Promise<unknown>): Promise<SplitAnswer | null> {
+    const id = this.nextQuestionId++;
+    this.update({ question: { id, text, block } });
+    return new Promise<SplitAnswer | null>((resolve) => {
+      const done = (answer: SplitAnswer | null) => {
+        if (this.pending?.id === id) this.pending = null;
+        if (this.state.question?.id === id) this.update({ question: null });
+        resolve(answer);
+      };
+      this.pending = { id, resolve: done };
+      void cancel.then(() => done(null));
+    });
+  }
+
+  private applySettings(input: Record<string, unknown>): void {
+    const s = { ...this.state.settings };
+    const clamp = (key: keyof typeof SETTING_LIMITS, v: unknown) => {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return;
+      const [lo, hi] = SETTING_LIMITS[key];
+      s[key] = Math.round(Math.min(hi, Math.max(lo, n)));
+    };
+    if ("thinkMs" in input) clamp("thinkMs", input.thinkMs);
+    if ("depth" in input) clamp("depth", input.depth);
+    if ("candidates" in input) clamp("candidates", input.candidates);
+    if (typeof input.onSplit === "string" && ["ask", "split", "play", "stop"].includes(input.onSplit)) {
+      s.onSplit = input.onSplit as OnSplit;
+    }
+    const changed = (Object.keys(s) as Array<keyof Settings>).filter((k) => s[k] !== this.state.settings[k]);
+    this.state.settings = s;
+    if (changed.length) this.log(`[${new Date().toLocaleTimeString()}] [panel] Settings: ${changed.map((k) => `${k} ${s[k]}`).join(", ")} (from the next move)`);
+    this.broadcast();
+  }
+
+  private broadcast(): void {
+    if (this.broadcastTimer) return;
+    // At most ~10 updates a second.
+    this.broadcastTimer = setTimeout(() => {
+      this.broadcastTimer = null;
+      const data = `data: ${JSON.stringify(this.state)}\n\n`;
+      for (const client of this.clients) client.write(data);
+    }, 100);
+  }
+
+  private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (req.method === "GET" && url.pathname === "/") {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(PANEL_HTML);
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/events") {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+      res.write(`data: ${JSON.stringify(this.state)}\n\n`);
+      this.clients.add(res);
+      req.on("close", () => this.clients.delete(res));
+      return;
+    }
+    if (req.method !== "POST") {
+      res.writeHead(404).end();
+      return;
+    }
+    // Only the page itself may post (no other site can drive the bot from a browser tab).
+    const origin = req.headers.origin;
+    const own = (o: string) => {
+      try {
+        const u = new URL(o);
+        return ["localhost", "127.0.0.1"].includes(u.hostname) && this.url !== null && new URL(this.url).port === u.port;
+      } catch {
+        return false;
+      }
+    };
+    if (origin && !own(origin)) {
+      res.writeHead(403).end();
+      return;
+    }
+    let body: Record<string, unknown> = {};
+    try {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      const text = Buffer.concat(chunks).toString("utf8");
+      body = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
+    switch (url.pathname) {
+      case "/pause":
+        if (!this.state.paused) this.log(`[${new Date().toLocaleTimeString()}] [panel] Pause: the bot holds before its next move`);
+        this.state.paused = true;
+        break;
+      case "/resume":
+        if (this.state.paused) this.log(`[${new Date().toLocaleTimeString()}] [panel] Resume`);
+        this.state.paused = false;
+        this.wake?.();
+        break;
+      case "/stop":
+        this.log(`[${new Date().toLocaleTimeString()}] [panel] Stop: the bot finishes its move, saves the recording and exits (continue with --resume)`);
+        this.stopRequested = true;
+        this.state.paused = false;
+        this.wake?.();
+        break;
+      case "/settings":
+        this.applySettings(body);
+        break;
+      case "/answer": {
+        const answer = body.answer;
+        if (this.pending && body.id === this.pending.id && (answer === "split" || answer === "play" || answer === "stop")) {
+          this.log(`[${new Date().toLocaleTimeString()}] [panel] Split question answered: ${answer}`);
+          this.pending.resolve(answer);
+        }
+        break;
+      }
+      default:
+        res.writeHead(404).end();
+        return;
+    }
+    this.broadcast();
+    res.writeHead(204).end();
+  }
+
+  /** Serves the panel on localhost from `port` (or the next free port). Returns its URL. */
+  listen(port: number): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const server = createServer((req, res) => void this.handle(req, res));
+      let tries = 0;
+      server.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code === "EADDRINUSE" && tries++ < 10) server.listen(port + tries, "127.0.0.1");
+        else reject(error);
+      });
+      server.on("listening", () => {
+        const address = server.address();
+        this.url = `http://localhost:${typeof address === "object" && address ? address.port : port}`;
+        resolve(this.url);
+      });
+      server.unref();
+      server.listen(port, "127.0.0.1");
+    });
+  }
+
+  close(): void {
+    for (const client of this.clients) client.end();
+    this.clients.clear();
+  }
+}
