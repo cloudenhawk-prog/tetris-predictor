@@ -221,7 +221,9 @@ when the stack is high (under 5 free rows) and the chosen move looks weak: under
 to go (value 43.4), or 30% of its futures lose or need a last-resort split. It then compares
 splitting each block now with waiting (`searchSplits`, given another think time) and advises a
 split only if that beats waiting by 3 value after the bell's cost (5 value per split). "Ask me"
-shows both outlooks in rows to go; "Always split" splits; "Never split" (and `stop`) skip it.
+shows both outlooks in rows to go; "Always split" splits; "Only to survive" (`--on-split rescue`)
+splits without asking but only when nothing else survives, never early; "Never split" (and `stop`)
+skip it.
 
 Before any split is asked about or made, the bot checks it again with a longer, stronger search
 (at least 8 s or twice the think-time maximum, up to 15 s; the high ends of lookahead and
