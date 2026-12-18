@@ -205,8 +205,9 @@ go" turns the value back into rows: value is the expected rows still to survive,
 less than the one before, so 50 means "forever", 45 about 115 rows, 35 about 60. The warning at
 the top follows the chosen move's level. Pause / Resume / Stop, the think time, lookahead and
 candidates, and the split setting (Ask me / Always split / Never split) can be changed while it
-plays; they apply from the next move. A split question appears there and in a Windows box;
-either answer counts. Start values: `--think`, `--depth`, `--candidates`, `--on-split`.
+plays; they apply from the next move. A split question appears there, with a chime and a blinking tab title (`--popup` also
+opens a Windows box; without the panel the box is used). An open tab reloads itself when a
+restarted bot serves a newer page. Start values: `--think`, `--depth`, `--candidates`, `--on-split`.
 
 **Search strength by danger.** Think time, lookahead and candidates are ranges, "calm-danger"
 (`--think 1500-5000`, the default; `--depth 3`, `--candidates 6`; a single number is fixed). Before

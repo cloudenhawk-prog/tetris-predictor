@@ -150,7 +150,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
         <button class="warn" data-answer="play">Don't split: play best move</button>
         <button class="danger" data-answer="stop">Stop the bot</button>
       </div>
-      <div class="hint">The same question is also open in a Windows box; either answer counts.</div>
+      <div class="hint">The bot waits for your answer.</div>
     </div>
     <div class="card">
       <h2>Game</h2>
@@ -201,7 +201,7 @@ let editing = null; // slider being dragged: don't overwrite it from the stream
 const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
 
 const SPLIT_HINTS = {
-  ask: "Asks (here and in a Windows box) when a split is needed, or when splitting early is clearly better; the bot waits for your answer.",
+  ask: "Asks here when a split is needed, or when splitting early is clearly better; the bot waits for your answer.",
   split: "Splits with the Little Bell when needed, and early when it's clearly better, without asking.",
   play: "Never splits, not even to survive: plays the best move anyway.",
   stop: "Stops the bot when a split is needed (set with --on-split stop); early splits are skipped.",
@@ -473,9 +473,39 @@ $("pauseBtn").addEventListener("click", () => post(state && state.paused ? "/res
 $("stopBtn").addEventListener("click", () => { if (confirm("Stop the bot? It finishes its move, saves the recording and exits. Continue later with --resume.")) post("/stop"); });
 $("question").addEventListener("click", (e) => { const a = e.target.dataset && e.target.dataset.answer; if (a && state && state.question) post("/answer", { id: state.question.id, answer: a }); });
 
+// The version of this page: if a restarted bot serves a newer one, load it.
+const PAGE = { version: null };
+// A new question: a short chime and a blinking tab title, since there's no Windows box.
+let chimed = null;
+function alertQuestion(q) {
+  const id = q ? q.id : null;
+  if (id === chimed) return;
+  chimed = id;
+  if (!q) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    for (const [f, t] of [[880, 0], [660, 0.18]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.15, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3);
+    }
+  } catch {}
+}
+setInterval(() => {
+  const asking = state && state.question;
+  document.title = asking && !document.title.startsWith("⚠") ? "⚠ Split? - Fluffy Ranch bot" : "Fluffy Ranch bot";
+}, 800);
+
 function connect() {
   const es = new EventSource("/events");
-  es.onmessage = (e) => render(JSON.parse(e.data));
+  es.onmessage = (e) => {
+    const s = JSON.parse(e.data);
+    if (PAGE.version && s.page && s.page !== PAGE.version) { location.reload(); return; }
+    PAGE.version = s.page;
+    alertQuestion(s.question);
+    render(s);
+  };
   es.onerror = () => { $("offline").style.display = "block"; if (state) { state.status = "stopped"; } };
 }
 connect();

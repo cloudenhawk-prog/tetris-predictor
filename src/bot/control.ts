@@ -1,4 +1,5 @@
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
+import { createHash } from "node:crypto";
 import { PANEL_HTML } from "@/bot/panel-page";
 import type { PreviewFrame } from "@/bot/preview";
 import { type Range, type Strength, formatRange } from "@/bot/strength";
@@ -52,6 +53,8 @@ export interface HistoryPoint {
 }
 
 export interface PanelState {
+  /** The page's version: an open tab reloads itself when a restarted bot serves a newer page. */
+  page: string;
   instance: string;
   device: string;
   recording: string | null;
@@ -97,6 +100,7 @@ export class Control {
 
   constructor(settings: Settings, info: { instance: string; device: string }) {
     this.state = {
+      page: createHash("sha1").update(PANEL_HTML).digest("hex").slice(0, 12),
       ...info,
       recording: null,
       trialMode: null,

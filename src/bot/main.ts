@@ -85,6 +85,8 @@ const { values: args } = parseArgs({
     "panel-port": { type: "string", default: "4747" },
     /** Don't open the panel in the browser (it's still served). */
     "no-open": { type: "boolean", default: false },
+    /** Also ask split questions in a Windows box (always, when there's no panel). */
+    popup: { type: "boolean", default: false },
   },
 });
 
@@ -171,7 +173,8 @@ async function askOnSplit(block: Block, turn: number, early?: EarlySplit): Promi
     : `Turn ${turn}: no move survives the Next Row without a split. Split ${describeBlock(block)}?`;
   let box: ReturnType<typeof spawn> | null = null;
   const fromBox = new Promise<SplitAnswer>((resolve) => {
-    if (process.platform !== "win32") return;
+    // The panel asks; the Windows box only with --popup, or when there's no panel to ask in.
+    if (process.platform !== "win32" || (control.url && !args.popup)) return;
     const message =
       `${text}\n\n` +
       "Yes = split it with the Little Bell and keep playing\n" +
