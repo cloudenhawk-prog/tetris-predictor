@@ -1,0 +1,185 @@
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  type Block,
+  type Move,
+  type RowCell,
+  ROWS,
+  applyMove,
+  pushUp,
+  settleWithPhases,
+} from "@/domain/puzzle/engine";
+import { summarizeClears } from "@/domain/puzzle/clear-summary";
+import {
+  RECORDING_VERSION,
+  type RecordedMove,
+  type RecordedTurn,
+  type RecordingSession,
+  newSessionId,
+  sameRecordedBoard,
+  sumWidthCounts,
+  toRecordedBlocks,
+  toRecordedCells,
+} from "@/features/puzzle/recording/game-recording";
+
+/**
+ * The Next Row as it was pushed, bombs included: bombs show only once the row is
+ * in the grid, so they're taken from the board read after the push (bottom row,
+ * same column and width). A row cleared at once keeps its bombs unknown (0).
+ */
+export function revealBombs(next: RowCell[], boardAfter: Block[]): RowCell[] {
+  return next.map((cell) => {
+    const landed = boardAfter.find((b) => b.row === ROWS - 1 && b.col === cell.col && b.w === cell.w);
+    return landed?.bomb ? { ...cell, bomb: true } : { ...cell };
+  });
+}
+
+/** Clears of one move as the engine plays it: the move settles, then the row is pushed and settles. */
+export function simulateClears(board: Block[], move: Move, pushed: RowCell[]) {
+  const first = settleWithPhases(applyMove(board, move));
+  const push = pushUp(first.blocks, pushed);
+  const second = settleWithPhases(push.blocks);
+  const clears = [
+    ...summarizeClears(first.phases).map((c) => ({ ...c, stage: "move" as const })),
+    ...summarizeClears(second.phases).map((c) => ({ ...c, stage: "push" as const })),
+  ];
+  const lost = push.overflow || second.blocks.some((b) => b.row === 0);
+  return { clears, blocks: second.blocks, lost };
+}
+
+const recordedMove = (block: Block, move: Move): RecordedMove => ({
+  row: block.row,
+  fromCol: block.col,
+  toCol: block.col + move.delta,
+  w: block.w,
+  bomb: Boolean(block.bomb),
+});
+
+export interface BotTurn {
+  turn: number;
+  board: Block[];
+  block: Block;
+  move: Move;
+  /** The Next Row as read before the move (bombs unknown). */
+  next: RowCell[];
+  /** The board read once the fallout was over, or null when the game ended first. */
+  boardAfter: Block[] | null;
+  /** When `boardAfter` is null: whether the game was lost (the screen left the board). */
+  lost?: boolean;
+  /** Rows the game pushed by itself after the move because the board was nearly empty. */
+  refillPushes: number;
+  scoreAfter: number | null;
+}
+
+/**
+ * A bot game in the workbench's recording format (`recordings/<id>.json`, written
+ * after every turn), so recorded games can later be compared with the row
+ * generator and used for training.
+ */
+export class BotRecording {
+  readonly session: RecordingSession;
+  readonly path: string;
+  private rowsDestroyed = 0;
+
+  /**
+   * Continues the newest recording in `dir` (after the bot stopped mid-game, e.g. for a
+   * split): appends a "resumed" event. Null when there's none or it ended with a lost game.
+   */
+  static resumeLatest(dir: string, turn: number): BotRecording | null {
+    let files: string[];
+    try {
+      files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
+    } catch {
+      return null;
+    }
+    const file = files[files.length - 1];
+    if (!file) return null;
+    const session = JSON.parse(readFileSync(join(dir, file), "utf8")) as RecordingSession;
+    if (session.turns.at(-1)?.lost) return null;
+    return new BotRecording(dir, null, turn, null, session);
+  }
+
+  /** The turn after the last recorded one (refill pushes included). */
+  get nextTurn(): number {
+    const last = this.session.turns.at(-1);
+    return last ? last.turn + 1 + (last.refillPushes ?? 0) : 0;
+  }
+
+  constructor(dir: string, trialMode: boolean | null, turn: number, score: number | null, resumed?: RecordingSession) {
+    if (resumed) {
+      this.session = resumed;
+      this.path = join(dir, `${resumed.id}.json`);
+      this.rowsDestroyed = resumed.turns.at(-1)?.rowsDestroyedCounter ?? 0;
+      delete this.session.endedAt;
+      this.session.events.push({ type: "resumed", at: new Date().toISOString(), turn: this.nextTurn });
+      this.save();
+      return;
+    }
+    const now = new Date();
+    const id = newSessionId(now);
+    this.path = join(dir, `${id}.json`);
+    mkdirSync(dir, { recursive: true });
+    this.session = {
+      version: RECORDING_VERSION,
+      id,
+      source: "bot",
+      trialMode,
+      startedAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+      turns: [],
+      events: [{ type: "started", at: now.toISOString(), turn, rowsDestroyed: 0, score }],
+    };
+    this.save();
+  }
+
+  addTurn(t: BotTurn): RecordedTurn {
+    const previous = this.session.turns[this.session.turns.length - 1];
+    const board = toRecordedBlocks(t.board);
+    const pushed = t.boardAfter ? revealBombs(t.next, t.boardAfter) : t.next;
+    const sim = simulateClears(t.board, t.move, pushed);
+    const rows = sim.clears.reduce((n, c) => n + c.rows, 0);
+    this.rowsDestroyed += rows;
+    const move = recordedMove(t.block, t.move);
+    const turn: RecordedTurn = {
+      index: this.session.turns.length,
+      turn: t.turn,
+      at: new Date().toISOString(),
+      kind: "player",
+      board,
+      boardEdited: previous ? !sameRecordedBoard(previous.boardAfter, board) : false,
+      move,
+      moveSource: "bot",
+      analysisRank: 1,
+      analysisTop: move,
+      nextRow: toRecordedCells(pushed),
+      nextRowRandomized: false,
+      clears: sim.clears,
+      rowsDestroyed: rows,
+      blocksDestroyed: sumWidthCounts(sim.clears),
+      boardAfter: toRecordedBlocks(t.boardAfter ?? sim.blocks),
+      ...(t.boardAfter ? {} : { boardAfterPredicted: true }),
+      ...(t.refillPushes > 0 ? { refillPushes: t.refillPushes } : {}),
+      ...(t.boardAfter && t.refillPushes === 0 && !sameRecordedBoard(toRecordedBlocks(sim.blocks), toRecordedBlocks(t.boardAfter))
+        ? { unexplained: true }
+        : {}),
+      lost: t.boardAfter ? false : (t.lost ?? sim.lost),
+      rowsDestroyedCounter: this.rowsDestroyed,
+      scoreAfter: t.scoreAfter,
+    };
+    this.session.turns.push(turn);
+    this.save();
+    return turn;
+  }
+
+  stop(reason: string): void {
+    const at = new Date().toISOString();
+    this.session.events.push({ type: "stopped", at, reason });
+    this.session.endedAt = at;
+    this.save();
+  }
+
+  private save(): void {
+    this.session.updatedAt = new Date().toISOString();
+    writeFileSync(this.path, `${JSON.stringify(this.session, null, 2)}\n`);
+  }
+}

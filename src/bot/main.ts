@@ -5,6 +5,10 @@
  *   npm run bot -- --trial               # tick Trial Mode first (no tickets used, nothing saved)
  *   npm run bot -- --dry-run             # read the board and print the move, don't touch anything
  *   npm run bot -- --turn 40             # joining a game in progress: rows pushed so far
+ *   npm run bot -- --no-record           # don't write a recording
+ *
+ * Every game is recorded to recordings/<id>.json in the workbench's recording
+ * format (see `bot/recording.ts`), with the "This Round" score read by OCR.
  *
  * It stops (exit code 2) when the screen is no longer the mini game (game over,
  * a popup, another page), when the only way to survive is the split power-up
@@ -22,8 +26,10 @@ import {
 } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 import { type Frame, darkest, encodePng } from "@/bot/frame";
 import { Device } from "@/bot/device";
-import { loadBombTemplates, templateBombDetector, BOMB_DIR } from "@/bot/bombs";
+import { isDog } from "@/bot/bombs";
 import { decide, decideAmong } from "@/bot/decide";
+import { BotRecording } from "@/bot/recording";
+import { ScoreReader } from "@/bot/score";
 import {
   CELL_W,
   LAYOUT,
@@ -50,6 +56,8 @@ const { values: args } = parseArgs({
     trial: { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
     "save-frames": { type: "boolean", default: false },
+    "no-record": { type: "boolean", default: false },
+    resume: { type: "boolean", default: false },
   },
 });
 
@@ -60,8 +68,12 @@ const MAX_MOVES = args.moves === undefined ? Infinity : Number(args.moves);
 const UNKNOWN_LIMIT = 3;
 /** Most screenshots pooled into one reading (see `readSettled`). */
 const MAX_POOLED = 6;
-/** Pixel change between two screenshots above which the board is animating (the hint hand alone: ~1; animation: 10+). */
-const ANIMATING = 4;
+/**
+ * Pixel change between two screenshots above which the board is animating (the hint hand
+ * alone: ~1; most animation: 10+). Low, because one sheep falling slowly changes little,
+ * and pooling it would read the sheep in both places.
+ */
+const ANIMATING = 2;
 /** How long the hint hand may hide part of the Next Row on a still board before it's cleared. */
 const HAND_PATIENCE_MS = 3000;
 /** Consecutive identical readings for the board to count as settled. */
@@ -84,18 +96,61 @@ function saveFrame(frame: Frame, name: string): string {
   return path;
 }
 
-class Stop extends Error {}
+/** Why the bot stopped: "left" = the screen left the board (game over, popup), "split" = only a split survives. */
+type StopKind = "left" | "split" | "lost" | "other";
 
-function stop(reason: string, frame?: Frame): never {
+class Stop extends Error {
+  constructor(
+    message: string,
+    readonly kind: StopKind,
+  ) {
+    super(message);
+  }
+}
+
+function stop(reason: string, frame?: Frame, kind: StopKind = "other"): never {
   const shot = frame ? ` (screenshot: ${saveFrame(frame, "stop")})` : "";
   log(`STOP: ${reason}${shot}`);
-  throw new Stop(reason);
+  throw new Stop(reason, kind);
 }
 
 const device = new Device(args.adb, args.serial);
 const model = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync(args.weights, "utf8")) as ValueNetworkFile);
-const bombTemplates = loadBombTemplates();
-const isBomb = templateBombDetector(bombTemplates);
+const isBomb = isDog;
+const scores = new ScoreReader();
+const RECORDINGS_DIR = "recordings";
+/** The last screenshot that showed the board: the final score is read from it when the game ends. */
+let lastPlayingShot: Frame | null = null;
+let recording: BotRecording | null = null;
+const pad = (n: number) => String(n).padStart(4, "0");
+
+/**
+ * A new game keeps showing the previous game's score until it first scores, so in
+ * a game the bot started, that number counts as 0 until rows have been destroyed.
+ */
+let staleScore: number | null = null;
+
+/**
+ * The "This Round" score by OCR (the label is also saved as score-<name>.png); null when unreadable.
+ * The number counts up for a moment after a clear, so the label is read again until two
+ * readings 300 ms apart agree (2 s at most; then the last readable one).
+ */
+async function readScore(frame: Frame, name: string): Promise<number | null> {
+  const path = join(sessionDir, `score-${name}.png`);
+  let { score, text } = await scores.read(frame, path);
+  let last = score;
+  for (let i = 0; i < 6 && !scores.failed; i++) {
+    await sleep(300);
+    // A new file each time: the OCR process may still hold the previous one open.
+    const again = await scores.read(await device.screenshot(), join(sessionDir, `score-${name}-${i + 2}.png`));
+    if (again.score !== null && again.score === score) break;
+    ({ score, text } = again);
+    if (score !== null) last = score;
+  }
+  if (last === null) log(`Couldn't read the score (OCR: ${text === null ? (scores.failed ?? "failed") : JSON.stringify(text)})`);
+  const destroyed = recording?.session.turns.reduce((n, t) => n + t.rowsDestroyed, 0) ?? 0;
+  return last !== null && last === staleScore && destroyed === 0 ? 0 : last;
+}
 
 /** "row 2 from the bottom, columns 3-5" (1-based, as a person counts on screen). */
 function describeBlock(b: Block): string {
@@ -104,16 +159,21 @@ function describeBlock(b: Block): string {
 }
 
 /** Get from the mini game's landing page into a running game. */
-async function enterGame(): Promise<"new" | "running"> {
+async function enterGame(): Promise<{ state: "new" | "running"; trialMode: boolean | null }> {
   let unknown = 0;
   let started = false;
+  let trialMode: boolean | null = null;
   for (let attempt = 0; attempt < 30; attempt++) {
     const frame = await device.screenshot();
     const page: Page = classifyPage(frame);
     if (page !== "unknown") unknown = 0;
     switch (page) {
       case "playing":
-        return started ? "new" : "running";
+        return started ? { state: "new", trialMode } : { state: "running", trialMode: null };
+      case "info":
+        await device.tap(LAYOUT.infoOutside.x, LAYOUT.infoOutside.y);
+        await sleep(800);
+        break;
       case "start":
         if (args.trial && !isTrialTicked(frame)) {
           log("Ticking Trial Mode");
@@ -121,7 +181,8 @@ async function enterGame(): Promise<"new" | "running"> {
           await sleep(800);
           continue;
         }
-        log(`Start page found (${isTrialTicked(frame) ? "Trial Mode" : "normal game, uses a ticket"}): pressing Start`);
+        trialMode = isTrialTicked(frame);
+        log(`Start page found (${trialMode ? "Trial Mode" : "normal game, uses a ticket"}): pressing Start`);
         await device.tap(LAYOUT.centreButton.x, LAYOUT.centreButton.y);
         await sleep(2000);
         break;
@@ -232,12 +293,13 @@ async function readSettled(timeoutMs = 20_000): Promise<Reading> {
       continue;
     }
     if (page !== "playing") {
-      if (++unknown >= UNKNOWN_LIMIT) stop("Left the mini game board (game over, a popup or another page).", shot);
+      if (++unknown >= UNKNOWN_LIMIT) stop("Left the mini game board (game over, a popup or another page).", shot, "left");
       previousKey = "";
       shots = [];
       await sleep(500);
     } else {
       unknown = 0;
+      lastPlayingShot = shot;
       const last = shots[shots.length - 1];
       shots = last && playAreaDiff(last, shot) > ANIMATING ? [shot] : [...shots.slice(-(MAX_POOLED - 1)), shot];
       const frame = shots.reduce(darkest);
@@ -282,13 +344,31 @@ async function readSettled(timeoutMs = 20_000): Promise<Reading> {
   }
 }
 
-async function play(firstTurn: number): Promise<void> {
+async function play(firstTurn: number, trialMode: boolean | null): Promise<void> {
   let turn = firstTurn;
   let seed = Date.now() >>> 0;
+  let reading = await readSettled();
+  if (trialMode !== null) {
+    const shown = await readScore(reading.frame, pad(turn));
+    staleScore = shown;
+    if (shown) log(`The board still shows the previous game's score (${shown}): counting it as 0 until the first rows are destroyed`);
+  }
+  if (args.resume && !args["dry-run"] && !args["no-record"]) {
+    recording = BotRecording.resumeLatest(RECORDINGS_DIR, turn);
+    if (!recording) stop(`--resume: no recording in ${RECORDINGS_DIR} to continue.`);
+    turn = recording.nextTurn;
+    log(`Continuing ${recording.path} at turn ${turn}`);
+  }
+  let score = await readScore(reading.frame, pad(turn));
+  if (!recording && !args["dry-run"] && !args["no-record"]) {
+    recording = new BotRecording(RECORDINGS_DIR, trialMode, turn, score);
+    log(`Recording to ${recording.path}${trialMode === null ? " (joined a running game)" : trialMode ? " (Trial Mode)" : ""}`);
+  }
+  let stuck = 0;
   for (let moveNo = 1; moveNo <= MAX_MOVES; moveNo++) {
-    const { frame, blocks, next, options } = await readSettled();
-    if (args["save-frames"]) saveFrame(frame, `turn-${String(turn).padStart(4, "0")}`);
-    log(`Turn ${turn}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
+    const { frame, blocks, next, options } = reading;
+    if (args["save-frames"]) saveFrame(frame, `turn-${pad(turn)}`);
+    log(`Turn ${turn}, score ${score ?? "?"}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
 
     const started = Date.now();
     const decision =
@@ -299,9 +379,10 @@ async function play(firstTurn: number): Promise<void> {
       stop(
         `No move survives the Next Row without the split power-up. Split ${describeBlock(decision.block)}, then run the bot again (--turn ${turn}).`,
         frame,
+        "split",
       );
     }
-    if (decision.kind === "lost") stop("No move survives the Next Row, even with a split: the game is lost.", frame);
+    if (decision.kind === "lost") stop("No move survives the Next Row, even with a split: the game is lost.", frame, "lost");
 
     const { block, move } = decision;
     log(
@@ -319,38 +400,61 @@ async function play(firstTurn: number): Promise<void> {
       for (let i = 0; i < 4 && !changed; i++) changed = playAreaDiff(frame, await device.screenshot()) > 2;
       if (!changed) log("Nothing moved after the drag, trying again");
     }
-    if (!changed) stop("The drag didn't move anything.", await device.screenshot());
+    if (!changed) {
+      // Most likely a misread (e.g. a block caught mid-fall): read the board afresh and decide again.
+      if (++stuck >= 3) stop("The drag didn't move anything, three times in a row.", await device.screenshot());
+      log(`Nothing moved: reading the board again (screenshot ${saveFrame(await device.screenshot(), `stuck-${pad(turn)}`)})`);
+      reading = await readSettled();
+      moveNo--;
+      continue;
+    }
+    stuck = 0;
 
     // What the engine expects (bombs in the pushed row are unknown, so it can differ: then the board read wins).
     const expected = resolvePlayerMove(blocks, move.move, next, refillRowSource(seed, 0, turn + 1, DEFAULT_PLANNER_OPTIONS.rowGeneration));
+    const played = { turn, board: blocks, block, move: move.move, next, refillPushes: expected.steps.length - 1 };
+    let after: Reading;
+    try {
+      after = await readSettled();
+    } catch (error) {
+      // The game ended (or the bot stopped) during the fallout: record the move with the engine's outcome.
+      if (error instanceof Stop && recording) {
+        const finalScore = lastPlayingShot ? await readScore(lastPlayingShot, "final") : null;
+        recording.addTurn({ ...played, boardAfter: null, lost: error.kind === "left", scoreAfter: finalScore });
+        if (finalScore !== null) log(`Final score ${finalScore}`);
+      }
+      throw error;
+    }
     turn += expected.steps.length;
-    const after = await readSettled();
+    score = await readScore(after.frame, pad(turn));
+    recording?.addTurn({ ...played, boardAfter: after.blocks, scoreAfter: score });
     if (expected.steps.length === 1 && layoutKey(after.blocks) !== layoutKey(expected.blocks)) {
       log(
         `Note: the board differs from the prediction (a bomb in the pushed row, or a misread; screenshot ${saveFrame(after.frame, `differs-${turn}`)})\n` +
           `expected\n${renderBoard(expected.blocks)}\nread\n${renderBoard(after.blocks)}`,
       );
     }
+    reading = after;
   }
   log(`Played ${MAX_MOVES} moves, stopping as asked (--moves).`);
 }
 
 async function main(): Promise<number> {
   log(`Session ${sessionDir}; device ${args.serial}; think ${THINK_MS} ms`);
-  if (bombTemplates.length === 0) {
-    log(`No dog (bomb) images in ${BOMB_DIR}: bombs on the board won't be recognised.`);
-  } else {
-    log(`Bomb images: ${bombTemplates.map((t) => t.name).join(", ")}`);
-  }
   try {
     await device.connect();
-    const state = args["dry-run"] ? "running" : await enterGame();
-    await play(state === "new" ? 0 : Number(args.turn));
+    const { state, trialMode } = args["dry-run"] ? { state: "running", trialMode: null } : await enterGame();
+    await play(state === "new" ? 0 : Number(args.turn), trialMode);
+    recording?.stop("moves limit (--moves)");
     return 0;
   } catch (error) {
+    recording?.stop(error instanceof Error ? error.message : String(error));
+    if (recording) log(`Recording saved: ${recording.path} (${recording.session.turns.length} turns)`);
     if (error instanceof Stop) return 2;
     log(`ERROR: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
     return 1;
+  } finally {
+    scores.close();
   }
 }
 

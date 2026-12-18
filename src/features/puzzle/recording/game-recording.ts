@@ -39,8 +39,8 @@ export interface RecordedTurn {
   /** Split power-ups used before this turn's move (see the "block-split" events). Absent when none. */
   splits?: number;
   move: RecordedMove | null;
-  /** How the move was made: by hand, or with "Apply & advance" on a ranked move. */
-  moveSource: "manual" | "applied" | "none";
+  /** How the move was made: by hand, with "Apply & advance" on a ranked move, or by the BlueStacks bot. */
+  moveSource: "manual" | "applied" | "none" | "bot";
   /** 1-based rank of the played move in the analysis shown at the time, if any. */
   analysisRank?: number;
   /** The analysis' top move at the time, if one was computed. */
@@ -56,6 +56,23 @@ export interface RecordedTurn {
   /** Blocks destroyed this turn by width (1–4). */
   blocksDestroyed: WidthCounts;
   boardAfter: RecordedBlock[];
+  /**
+   * True when `boardAfter` (and the clears) are the engine's prediction rather than
+   * what was seen: the bot's last turn when the game ended before the board could be read.
+   */
+  boardAfterPredicted?: boolean;
+  /**
+   * Bot recordings: refill rows the game pushed by itself right after this move (the
+   * board was nearly empty). They aren't in `nextRow` or `clears`, but are in `boardAfter`,
+   * and `turn` of the next recorded turn is higher by this much.
+   */
+  refillPushes?: number;
+  /**
+   * Bot recordings: `boardAfter` (as read) isn't what the engine gets from `board`,
+   * `move` and `nextRow`, e.g. a bomb in the pushed row went off before it could be
+   * seen, or a misread. `clears` are then the engine's guess, not what happened.
+   */
+  unexplained?: boolean;
   lost: boolean;
   /** The "Rows destroyed" counter after this turn (resets on reload unless re-entered). */
   rowsDestroyedCounter: number;
@@ -70,10 +87,13 @@ export interface RecordedTurn {
 export type RecordingEvent = { at: string } & (
   | { type: "started"; turn: number; rowsDestroyed: number; score: number | null }
   | { type: "page-loaded" }
+  /** The bot continued this recording after stopping mid-game (`npm run bot -- --resume`), at `turn`. */
+  | { type: "resumed"; turn: number }
   | { type: "turn-set"; from: number; to: number }
   | { type: "rows-destroyed-set"; from: number; to: number }
   | { type: "board-cleared" }
-  | { type: "stopped" }
+  /** Recording ended; the bot says why (game over, split needed, ...). */
+  | { type: "stopped"; reason?: string }
   /** The Score counter was edited (logged when the field loses focus), after `turnsRecorded` turns. */
   | { type: "score-set"; from: number; to: number; turnsRecorded: number }
   | { type: "score-tracking"; enabled: boolean; score: number }
@@ -102,6 +122,10 @@ export type RecordingEvent = { at: string } & (
 export interface RecordingSession {
   version: typeof RECORDING_VERSION;
   id: string;
+  /** Who recorded it: the workbench (by hand, the default) or the BlueStacks bot (`npm run bot`). */
+  source?: "workbench" | "bot";
+  /** Bot recordings: whether it was a Trial Mode game (null when the bot joined a game already running). */
+  trialMode?: boolean | null;
   startedAt: string;
   updatedAt: string;
   endedAt?: string;
@@ -151,7 +175,7 @@ export function scoreGains(turns: RecordedTurn[], startScore: number | null = nu
   return turns.map((turn, i) => {
     const before = i === 0 ? startScore : (turns[i - 1]?.scoreAfter ?? null);
     const previousTurn = turns[i - 1];
-    if (previousTurn && turn.turn !== previousTurn.turn + 1) {
+    if (previousTurn && turn.turn !== previousTurn.turn + 1 + (previousTurn.refillPushes ?? 0)) {
       pending = false;
       return { status: "gap" };
     }

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { darkest, decodePng, encodePng } from "@/bot/frame";
+import { isDog } from "@/bot/bombs";
 import { classifyPage, isTrialTicked, playAreaDiff, readBoard, readNextRow, readNextRowFrom } from "@/bot/vision";
 
 const fixture = (name: string) => decodePng(readFileSync(join(__dirname, "fixtures", `${name}.png`)));
@@ -130,5 +131,15 @@ describe("hint hand over the Next Row", () => {
 
   it("still counts as playing", () => {
     expect(classifyPage(fixture("hand-1"))).toBe("playing");
+  });
+});
+
+describe("dogs (bombs)", () => {
+  it("reads the dog's pen as one block and as a bomb, and no sheep as a bomb", () => {
+    const { blocks } = readBoard(fixture("dog-1"), isDog);
+    expect(blocks.filter((b) => b.bomb).map((b) => [b.row, b.col, b.w])).toEqual([[8, 6, 2]]);
+    for (const name of ["board-1", "board-2", "board-danger", "hand-cleared"]) {
+      expect(readBoard(fixture(name), isDog).blocks.some((b) => b.bomb)).toBe(false);
+    }
   });
 });

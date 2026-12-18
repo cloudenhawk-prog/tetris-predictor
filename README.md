@@ -205,6 +205,13 @@ tapping outside, which clears the hand for a while. If that fails twice, it pick
 best on average over every Next Row that fits, among moves that survive all of them. The board
 frame turning pink (stack near the top) is still the game, not a popup.
 
+**Recording.** Every game the bot plays is written to `recordings/<id>.json` after each move, in
+the workbench's recording format (`source: "bot"`, `trialMode`, `moveSource: "bot"`): board,
+move, Next Row (bombs taken from the board after the push), clears, and the "This Round" score
+read with the OCR built into Windows (each score label is also saved in `bot-logs/`). A game
+started by the bot begins at turn 0; one it joined is marked `trialMode: null`. The stop reason
+(game over, split needed, ...) is the last event. `--no-record` turns it off.
+
 **Failsafe.** The fallout of a move is over within 20 s. If two readings never agreed by then,
 the latest sensible reading is used. ADB calls that hang are killed after 10 s and retried once.
 
@@ -226,9 +233,9 @@ Code: `src/bot/` (`vision.ts` reads pages, board and Next Row at fixed screen po
 1080x1920 screen; `decide.ts` picks the move; `device.ts` is the ADB layer; `main.ts` is the loop).
 `npm test` checks the vision against real screenshots in `src/bot/fixtures/`.
 
-**Bombs (dogs)** are recognised by image: put a tight crop of a dog (PNG, from a screenshot) in
-`src/bot/bombs/`; a block counts as a bomb when any crop matches inside it (`THRESHOLDS.bomb`).
-Without crops, bombs read as ordinary blocks.
+**Bombs (dogs)** are recognised by their floor: sheep pens stand on green grass, a shepherd dog
+lies on wooden planks (with a glowing outline). A block with (almost) no grass on its floor is a
+bomb (`src/bot/bombs.ts`).
 
 ## Run
 

@@ -136,8 +136,6 @@ export const THRESHOLDS = {
   occupied: 0.04,
   /** `boundaryGap` above this: two blocks meet here (between 0.93-1.00, inside one block ≤0.27). */
   boundaryGap: 0.6,
-  /** Template score for a dog (bomb). See `bomb-templates.ts`. */
-  bomb: 0.8,
 };
 
 export interface CellFeatures {
