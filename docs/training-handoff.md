@@ -1,6 +1,8 @@
 # Training handoff: retrain on the calibrated rows
 
-**Status (2026-12-18):** ready to train, not trained yet. Branch `feat/bluestacks-bot`.
+**Status (2026-12-18):** trained, not switched in yet: the new model is better (see
+[Results](#results)), but `weights.json` still holds the old model until someone decides to
+swap. Branch `feat/bluestacks-bot`.
 
 ## What changed
 
@@ -42,3 +44,24 @@ so it needs retraining. Its old weights are backed up in
    note the results here, and push the note.
 
 Only commit `weights.json` and this note; `training-output/` is ignored.
+
+## Results
+
+Trained with `npm run train -- --minutes 120` (2645 iterations, continuing from the old model).
+The best in-training eval (110 games) was at iteration 2250: mean 276.1 turns, median 266.
+That network is saved as `src/infrastructure/puzzle/value-network/weights-after-real-rows.json`.
+
+Comparison on the same 220 games (step 3):
+
+| Model | Mean turns | Median | Cleared |
+|---|---|---|---|
+| Old (`weights-before-real-rows.json`, active `weights.json`) | 200.2 | 201 | 153.5 |
+| New (`weights-after-real-rows.json`) | **253.3** | **256** | **196.1** |
+
+The new model survives about 26% longer. To switch it in:
+
+```
+cp src/infrastructure/puzzle/value-network/weights-after-real-rows.json src/infrastructure/puzzle/value-network/weights.json
+```
+
+To re-check either model: `npm run evaluate -- --games 220 --policies network --weights <file>`.
