@@ -150,7 +150,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <div class="controls">
         <button class="primary" data-answer="split">Split with Little Bell</button>
         <button class="warn" data-answer="play">Don't split: play best move</button>
-        <button class="danger" data-answer="stop">Stop the bot</button>
+        <button class="danger" data-answer="stop" id="stopAnswer">Stop the bot</button>
       </div>
       <div class="hint">The bot waits for your answer.</div>
     </div>
@@ -434,7 +434,11 @@ function render(s) {
   $("question").hidden = !q;
   if (q) {
     $("questionText").textContent = q.text;
-    $("questionTitle").textContent = q.text.includes("not lost yet") ? "Early split advised" : "Split needed";
+    $("questionTitle").textContent = q.early ? "Early split advised" : "Split needed, or game over";
+    // Only the answers the bot offers: without a needed split, playing on loses, so it's split or stop.
+    const offered = q.answers || ["split", "play", "stop"];
+    for (const b of $("question").querySelectorAll("button[data-answer]")) b.hidden = !offered.includes(b.dataset.answer);
+    $("stopAnswer").textContent = q.early ? "Stop the bot" : "Don't split: stop the bot";
   }
 
   // Between moves (fallout, thinking) the last move stays, dimmed, so the card keeps its size.

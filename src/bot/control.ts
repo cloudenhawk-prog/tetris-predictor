@@ -83,7 +83,11 @@ export interface PanelState {
   /** Changes with every new preview, so the page starts each animation once. */
   previewId: number;
   history: HistoryPoint[];
-  question: { id: number; text: string; block: PanelBlock } | null;
+  /**
+   * A split question. `early`: not lost yet, so playing on without splitting is an answer
+   * too; otherwise not splitting means game over, so only split or stop are offered.
+   */
+  question: { id: number; text: string; block: PanelBlock; early: boolean; answers: SplitAnswer[] } | null;
   log: string[];
   settings: Settings;
 }
@@ -185,9 +189,10 @@ export class Control {
   }
 
   /** Puts a split question on the page; resolves with the answer, or null when `cancel` fires first. */
-  ask(text: string, block: PanelBlock, cancel: Promise<unknown>): Promise<SplitAnswer | null> {
+  ask(text: string, block: PanelBlock, early: boolean, cancel: Promise<unknown>): Promise<SplitAnswer | null> {
     const id = this.nextQuestionId++;
-    this.update({ question: { id, text, block } });
+    const answers: SplitAnswer[] = early ? ["split", "play", "stop"] : ["split", "stop"];
+    this.update({ question: { id, text, block, early, answers } });
     return new Promise<SplitAnswer | null>((resolve) => {
       const done = (answer: SplitAnswer | null) => {
         if (this.pending?.id === id) this.pending = null;
@@ -293,8 +298,9 @@ export class Control {
         this.applySettings(body);
         break;
       case "/answer": {
-        const answer = body.answer;
-        if (this.pending && body.id === this.pending.id && (answer === "split" || answer === "play" || answer === "stop")) {
+        const answer = body.answer as SplitAnswer;
+        const offered = this.state.question?.answers ?? [];
+        if (this.pending && body.id === this.pending.id && offered.includes(answer)) {
           this.log(`[${new Date().toLocaleTimeString()}] [panel] Split question answered: ${answer}`);
           this.pending.resolve(answer);
         }

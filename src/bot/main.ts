@@ -170,7 +170,7 @@ const describeOutlook = (early: EarlySplit) =>
 async function askOnSplit(block: Block, turn: number, early?: EarlySplit): Promise<SplitAnswer> {
   const text = early
     ? `Turn ${turn}: not lost yet, but in trouble. ${describeOutlook(early)}. Split ${describeBlock(block)} now?`
-    : `Turn ${turn}: no move survives the Next Row without a split. Split ${describeBlock(block)}?`;
+    : `Turn ${turn}: no move survives the Next Row without a split: without it the game is over. Split ${describeBlock(block)}?`;
   let box: ReturnType<typeof spawn> | null = null;
   const fromBox = new Promise<SplitAnswer>((resolve) => {
     // The panel asks; the Windows box only with --popup, or when there's no panel to ask in.
@@ -178,25 +178,26 @@ async function askOnSplit(block: Block, turn: number, early?: EarlySplit): Promi
     const message =
       `${text}\n\n` +
       "Yes = split it with the Little Bell and keep playing\n" +
-      (early ? "No = don't split now, play the best move (keeps the bell)\n" : "No = don't split, play the best move (likely game over)\n") +
-      "Cancel = stop the bot (split by hand, then: npm run bot -- --resume)" +
+      (early
+        ? "No = don't split now, play the best move (keeps the bell)\nCancel = stop the bot (continue later with: npm run bot -- --resume)"
+        : "No = stop the bot (without a split the game is over; continue later with: npm run bot -- --resume)") +
       (control.url ? `\n\nYou can also answer in the panel: ${control.url}` : "");
     const quote = (t: string) => `'${t.replace(/'/g, "''")}'`;
     const script =
       "Add-Type -AssemblyName System.Windows.Forms; [System.Media.SystemSounds]::Exclamation.Play(); " +
       "$f = New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; " +
-      `[System.Windows.Forms.MessageBox]::Show($f, ${quote(message)}, 'Fluffy Ranch bot: split?', 'YesNoCancel', 'Question')`;
+      `[System.Windows.Forms.MessageBox]::Show($f, ${quote(message)}, 'Fluffy Ranch bot: split?', '${early ? "YesNoCancel" : "YesNo"}', 'Question')`;
     box = spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", script], { windowsHide: false });
     let out = "";
     box.stdout?.on("data", (d: Buffer) => (out += d.toString()));
     box.on("exit", () => {
       const answer = out.trim();
       // A box closed by us (the panel answered) prints nothing: never resolves then.
-      if (answer) resolve(answer === "Yes" ? "split" : answer === "No" ? "play" : "stop");
+      if (answer) resolve(answer === "Yes" ? "split" : answer === "No" && early ? "play" : "stop");
     });
     box.on("error", () => undefined);
   });
-  const fromPanel = control.ask(text, toPanelBlock(block), fromBox);
+  const fromPanel = control.ask(text, toPanelBlock(block), Boolean(early), fromBox);
   const answer = await Promise.race([fromBox, fromPanel.then((a) => a ?? fromBox)]);
   if (box && (box as { exitCode: number | null }).exitCode === null) (box as { kill: () => void }).kill();
   control.update({ question: null });
