@@ -5,7 +5,12 @@ import type { PreviewFrame } from "@/bot/preview";
 import { type Range, type Strength, formatRange } from "@/bot/strength";
 
 /** What the bot does when only a split survives. */
-export type OnSplit = "ask" | "split" | "play" | "stop";
+/**
+ * ask: ask about every split (needed or early); split: split whenever advised; rescue: split
+ * only when nothing else survives (no early splits); play: never split; stop: stop the bot
+ * when a split is needed (command line only).
+ */
+export type OnSplit = "ask" | "split" | "rescue" | "play" | "stop";
 export type SplitAnswer = "split" | "play" | "stop";
 
 /**
@@ -207,7 +212,7 @@ export class Control {
     if ("thinkMs" in input) clamp("thinkMs", input.thinkMs);
     if ("depth" in input) clamp("depth", input.depth);
     if ("candidates" in input) clamp("candidates", input.candidates);
-    if (typeof input.onSplit === "string" && ["ask", "split", "play", "stop"].includes(input.onSplit)) {
+    if (typeof input.onSplit === "string" && ["ask", "split", "rescue", "play", "stop"].includes(input.onSplit)) {
       s.onSplit = input.onSplit as OnSplit;
     }
     const show = (v: Settings[keyof Settings]) => (Array.isArray(v) ? formatRange(v) : v);

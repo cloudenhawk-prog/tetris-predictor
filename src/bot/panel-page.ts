@@ -170,7 +170,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <div class="hint"><b style="color:var(--accent)">Left handle</b>: used when Very safe. <b style="color:var(--warn)">Right handle</b>: from Watch on. In between while Safe. Handles together: a fixed value. The tick is what the current move uses. Applies from the next move.</div>
       <div class="setting" style="grid-template-columns: 110px 1fr;"><label>When a split is needed</label>
         <div class="seg-ctl" id="onSplit">
-          <button data-v="ask">Ask me</button><button data-v="split">Always split</button><button data-v="play">Never split</button>
+          <button data-v="ask">Ask me</button><button data-v="split">Always split</button><button data-v="rescue">Only to survive</button><button data-v="play">Never split</button>
         </div>
       </div>
       <div class="hint" id="onSplitHint"></div>
@@ -203,6 +203,7 @@ const post = (path, body) => fetch(path, { method: "POST", headers: { "content-t
 const SPLIT_HINTS = {
   ask: "Asks here when a split is needed, or when splitting early is clearly better; the bot waits for your answer.",
   split: "Splits with the Little Bell when needed, and early when it's clearly better, without asking.",
+  rescue: "Splits without asking, but only when no move survives otherwise; never early.",
   play: "Never splits, not even to survive: plays the best move anyway.",
   stop: "Stops the bot when a split is needed (set with --on-split stop); early splits are skipped.",
 };

@@ -8,7 +8,7 @@
  *   npm run bot -- --dry-run             # read the board and print the move, don't touch anything
  *   npm run bot -- --turn 40             # joining a game in progress: rows pushed so far
  *   npm run bot -- --no-record           # don't write a recording
- *   npm run bot -- --on-split ask        # when only a split survives: ask (default), split, play or stop
+ *   npm run bot -- --on-split ask        # splits: ask (default), split, rescue (only to survive), play (never) or stop
  *   npm run bot -- --think 1500-5000     # think time per move: calm-danger range (or one number)
  *
  * --on-split: "ask" shows a dialog (split with the Little Bell / play the best move
@@ -79,8 +79,8 @@ const { values: args } = parseArgs({
     "no-split": { type: "boolean", default: false },
     "on-split": { type: "string", default: "ask" },
     /** Lookahead rows and compared moves of the search (also adjustable in the panel). */
-    depth: { type: "string", default: "3" },
-    candidates: { type: "string", default: "6" },
+    depth: { type: "string", default: "3-4" },
+    candidates: { type: "string", default: "6-8" },
     "no-panel": { type: "boolean", default: false },
     "panel-port": { type: "string", default: "4747" },
     /** Don't open the panel in the browser (it's still served). */
@@ -90,9 +90,9 @@ const { values: args } = parseArgs({
   },
 });
 
-type OnSplit = "ask" | "split" | "play" | "stop";
+type OnSplit = "ask" | "split" | "rescue" | "play" | "stop";
 const ON_SPLIT: OnSplit = args["no-split"] ? "play" : (args["on-split"] as OnSplit);
-if (!["ask", "split", "play", "stop"].includes(ON_SPLIT)) throw new Error(`--on-split must be ask, split, play or stop (got ${ON_SPLIT})`);
+if (!["ask", "split", "rescue", "play", "stop"].includes(ON_SPLIT)) throw new Error(`--on-split must be ask, split, rescue, play or stop (got ${ON_SPLIT})`);
 /**
  * Live settings and state, shown and changed in the control panel (a local web page).
  * The search settings and the split mode are read from here before every move.
@@ -596,7 +596,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
     // Splits are rare and costly: before asking or splitting, confirm the choice with a
     // longer, stronger search over every splittable block.
-    if (decision.kind === "split" && (settings.onSplit === "ask" || settings.onSplit === "split")) {
+    if (decision.kind === "split" && ["ask", "split", "rescue"].includes(settings.onSplit)) {
       const confirm = {
         thinkMs: Math.min(15_000, Math.max(8_000, 2 * settings.thinkMs[1])),
         depth: settings.depth[1],
@@ -639,7 +639,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     } else if (decision.kind === "split") {
       const mode = control.settings.onSplit;
       control.setStatus("asking", mode === "ask" ? "Split needed: waiting for your answer" : "Split needed");
-      const choice = splitsThisTurn >= 2 ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn) : mode;
+      const choice = splitsThisTurn >= 2 ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn) : mode === "rescue" ? "split" : mode;
       log(`No move survives without splitting ${describeBlock(decision.block)}: ${choice === "split" ? "splitting it" : choice === "play" ? "playing the best move without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
       if (choice === "split") {
         splitsThisTurn++;

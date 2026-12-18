@@ -210,7 +210,7 @@ opens a Windows box; without the panel the box is used). An open tab reloads its
 restarted bot serves a newer page. Start values: `--think`, `--depth`, `--candidates`, `--on-split`.
 
 **Search strength by danger.** Think time, lookahead and candidates are ranges, "calm-danger"
-(`--think 1500-5000`, the default; `--depth 3`, `--candidates 6`; a single number is fixed). Before
+(defaults `--think 1500-5000`, `--depth 3-4`, `--candidates 6-8`; a single number is fixed). Before
 each move the bot places the board on the panel's safety scale, from the network's quick value of
 the best move (a few ms) and the last move's lost futures: Very safe (value 50+) uses the low ends,
 Watch or worse (value under 43.4, about 100 rows to go, or 5%+ futures lost) the high ends, Safe
