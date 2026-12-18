@@ -250,7 +250,7 @@ function toPanelMove(blocks: Block[], m: SearchedMove): PanelMove | null {
 
 /**
  * Splits `block` with the Little Bell: tap the bell, then the block. Returns the board
- * read afterwards; stops when the block is still there (the bell didn't work as expected).
+ * read afterwards; stops when the board didn't change (the bell didn't work as expected).
  */
 async function splitWithBell(block: Block, before: Reading, turn: number): Promise<Reading> {
   log(`Splitting ${describeBlock(block)} with the Little Bell`);
@@ -261,8 +261,9 @@ async function splitWithBell(block: Block, before: Reading, turn: number): Promi
   await device.tap(x, y);
   await sleep(800);
   const after = await readSettled();
-  const stillThere = after.blocks.some((b) => b.row === block.row && b.col === block.col && b.w === block.w);
-  if (stillThere || layoutKey(after.blocks) === layoutKey(before.blocks)) {
+  // Only an unchanged board means the bell failed: a same-sized block can be where the split
+  // one was when a piece completed a row and the blocks above fell into its place.
+  if (layoutKey(after.blocks) === layoutKey(before.blocks)) {
     stop(`The Little Bell didn't split ${describeBlock(block)} (screenshots bell-${pad(turn)}.png and stop.png). Split it by hand, then: npm run bot -- --resume`, after.frame, "split");
   }
   recording?.addSplit(turn, before.blocks, block, after.blocks);
