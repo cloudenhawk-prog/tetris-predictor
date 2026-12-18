@@ -13,6 +13,8 @@
     "test:watch": "vitest",
     "train": "tsx src/training/train.ts",
     "evaluate": "tsx src/training/evaluate.ts",
+    "compare-rows": "tsx src/training/compare-rows.ts",
+    "calibrate-rows": "tsx src/training/calibrate-rows.ts",
     "bot": "tsx src/bot/main.ts"
   },
   "dependencies": {

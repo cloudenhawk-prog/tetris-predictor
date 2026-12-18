@@ -34,20 +34,83 @@ export interface RowGenerationConfig {
   bombRowChance: number;
   /** Widest block that can be a bomb. */
   bombMaxWidth: number;
-  /** Relative odds of a row leaving 1 or 2 empty cells. */
+  /** Relative odds of a row leaving 1 or 2 empty cells (used when `emptyLayouts` is absent). */
   emptyCellWeights: readonly [one: number, two: number];
+  /**
+   * Relative odds of each set of empty columns (0-based). Replaces `emptyCellWeights` and
+   * uniform positions: the real game favours gaps at the edges and side by side.
+   */
+  emptyLayouts?: ReadonlyArray<readonly [cols: readonly number[], weight: number]>;
+  /**
+   * Odds multiplier for a block that exactly fills the free run it starts (run of 4 or less).
+   * The real game mostly fills a 2-, 3- or 4-cell run with one block. 1 = no preference.
+   */
+  exactFitBonus?: number;
+  /**
+   * When set: a row that rolls a bomb picks one of its blocks at random, and it becomes the
+   * bomb with this chance for its width (else the row has no bomb). The real game's bombs are
+   * mostly 1-wide. Without it, the bomb is any block up to `bombMaxWidth`, all equally likely.
+   */
+  bombWidthWeights?: WidthWeights;
 }
 
+/**
+ * Fitted to a recorded real game (527 rows, December 2026) with `npm run calibrate-rows`;
+ * check with `npm run compare-rows`. Refit as more games are recorded.
+ */
 export const DEFAULT_ROW_GENERATION: RowGenerationConfig = {
   schedule: {
-    rampStartTurn: 30,
-    rampEndTurn: 200,
-    earlyWidthWeights: [0.35, 0.3, 0.2, 0.15],
-    lateWidthWeights: [0.15, 0.25, 0.3, 0.3],
+    rampStartTurn: 17,
+    rampEndTurn: 257,
+    earlyWidthWeights: [0.348, 0.383, 0.128, 0.141],
+    lateWidthWeights: [0.041, 0.306, 0.286, 0.367],
   },
-  bombRowChance: 1 / 80,
+  // 17 bombs seen in 527 rows, plus about half of 11 turns where one likely went off unseen:
+  // 4.3% of rows. A roll keeps its block as the bomb only by these chances, hence the higher roll.
+  bombRowChance: 0.1234,
   bombMaxWidth: 3,
+  bombWidthWeights: [1, 0.305, 0.119, 0],
   emptyCellWeights: [0.5, 0.5],
+  exactFitBonus: 3,
+  // Counts of each set of empty columns in the recorded rows, +0.5 so none is impossible.
+  emptyLayouts: [
+    [[0], 72.5],
+    [[0, 1], 31.5],
+    [[0, 2], 2.5],
+    [[0, 3], 13.5],
+    [[0, 4], 15.5],
+    [[0, 5], 10.5],
+    [[0, 6], 1.5],
+    [[0, 7], 20.5],
+    [[1], 18.5],
+    [[1, 2], 1.5],
+    [[1, 3], 2.5],
+    [[1, 4], 0.5],
+    [[1, 5], 1.5],
+    [[1, 6], 2.5],
+    [[1, 7], 2.5],
+    [[2], 15.5],
+    [[2, 3], 13.5],
+    [[2, 4], 1.5],
+    [[2, 5], 4.5],
+    [[2, 6], 0.5],
+    [[2, 7], 14.5],
+    [[3], 30.5],
+    [[3, 4], 17.5],
+    [[3, 5], 2.5],
+    [[3, 6], 0.5],
+    [[3, 7], 10.5],
+    [[4], 43.5],
+    [[4, 5], 20.5],
+    [[4, 6], 0.5],
+    [[4, 7], 13.5],
+    [[5], 17.5],
+    [[5, 6], 3.5],
+    [[5, 7], 1.5],
+    [[6], 22.5],
+    [[6, 7], 31.5],
+    [[7], 81.5],
+  ],
 };
 
 /** 0 before the ramp starts, 1 once it is capped. */
@@ -79,9 +142,14 @@ export function generateRow(
   turn: number,
   config: RowGenerationConfig = DEFAULT_ROW_GENERATION,
 ): RowCell[] {
-  const emptyCount = pickWeighted(rng, config.emptyCellWeights) + 1;
   const empty = new Set<number>();
-  while (empty.size < emptyCount) empty.add(Math.floor(rng() * COLS));
+  if (config.emptyLayouts?.length) {
+    const layout = config.emptyLayouts[pickWeighted(rng, config.emptyLayouts.map(([, weight]) => weight))]!;
+    for (const col of layout[0]) empty.add(col);
+  } else {
+    const emptyCount = pickWeighted(rng, config.emptyCellWeights) + 1;
+    while (empty.size < emptyCount) empty.add(Math.floor(rng() * COLS));
+  }
 
   const widths = widthWeightsAt(turn, config.schedule);
   const row: RowCell[] = [];
@@ -93,14 +161,21 @@ export function generateRow(
     }
     let room = 0;
     while (col + room < COLS && !empty.has(col + room)) room++;
-    const w = pickWeighted(rng, widths.slice(0, Math.min(room, 4))) + 1;
+    const odds = widths.slice(0, Math.min(room, 4));
+    if (config.exactFitBonus !== undefined && room <= 4) odds[room - 1] = (odds[room - 1] ?? 0) * config.exactFitBonus;
+    const w = pickWeighted(rng, odds) + 1;
     row.push({ id: newId(), col, w });
     col += w;
   }
   if (rng() < config.bombRowChance) {
-    const eligible = row.filter((cell) => cell.w <= config.bombMaxWidth);
-    const bomb = eligible[Math.floor(rng() * eligible.length)];
-    if (bomb) bomb.bomb = true;
+    if (config.bombWidthWeights) {
+      const pick = row[Math.floor(rng() * row.length)];
+      if (pick && pick.w <= config.bombMaxWidth && rng() < (config.bombWidthWeights[pick.w - 1] ?? 0)) pick.bomb = true;
+    } else {
+      const eligible = row.filter((cell) => cell.w <= config.bombMaxWidth);
+      const bomb = eligible[Math.floor(rng() * eligible.length)];
+      if (bomb) bomb.bomb = true;
+    }
   }
   return row;
 }
