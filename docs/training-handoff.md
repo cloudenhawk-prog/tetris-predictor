@@ -1,8 +1,8 @@
 # Training handoff: retrain on the calibrated rows
 
-**Status (2026-12-18):** trained, not switched in yet: the new model is better (see
-[Results](#results)), but `weights.json` still holds the old model until someone decides to
-swap. Branch `feat/bluestacks-bot`.
+**Status (2026-12-18):** trained and switched in: `weights.json` is now the new model (the old one
+is in `weights-before-real-rows.json`). Its safety thresholds were calibrated with
+`npm run calibrate-safety` (see the README). Branch `feat/bluestacks-bot`.
 
 ## What changed
 
