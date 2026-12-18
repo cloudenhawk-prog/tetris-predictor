@@ -5,6 +5,7 @@ import { PuzzleBoard } from "./components/puzzle-board";
 import { RecordingControls } from "./components/recording-controls";
 import { SearchControls } from "./components/search-controls";
 import { SplitAlert } from "./components/split-alert";
+import { SplitAnalysisResults } from "./components/split-analysis-results";
 import { usePuzzleWorkbench } from "./use-puzzle-workbench";
 
 const tools = [
@@ -111,6 +112,7 @@ export function PuzzleWorkbenchView() {
             </div>
           )}
           <div className="analysis-summary"><div><span>Moves considered</span><span className="font-mono text-foreground">{analysis?.length ?? "—"}</span></div><div><span>Best clearances</span><span className="font-mono text-foreground">{ranked[0]?.cleared ?? "—"}</span></div></div>
+          <SplitAnalysisResults workbench={game} />
         </aside>
       </main>
       <footer className="workbench-footer"><span className="flex items-center gap-2"><Layers3 className="size-3.5" />Block Engine</span><span>Strategy over chance.</span><span className="font-mono">{COLS} columns · {ROWS} rows · 1–4 wide</span></footer>

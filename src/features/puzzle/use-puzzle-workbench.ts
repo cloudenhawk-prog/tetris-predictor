@@ -16,7 +16,7 @@ export const ROWS_PER_SECOND = 3;
 // Danger can't be judged without simulated futures, whatever the Think time setting.
 const SPLIT_MIN_THINK_MS = 2000;
 // Wait for the board and Next Row to stop changing before checking for danger.
-const SPLIT_CHECK_DELAY_MS = 700;
+const SPLIT_CHECK_DELAY_MS = 2000;
 
 type Tool = "draw" | "erase" | "bomb" | "split";
 type DragState = {
