@@ -56,6 +56,8 @@ export interface RecordedTurn {
   /** Blocks destroyed this turn by width (1–4). */
   blocksDestroyed: WidthCounts;
   boardAfter: RecordedBlock[];
+  /** The bot's search of the played move: its value and how many simulated futures lost. */
+  search?: { value: number; samples: number; losses: number };
   /**
    * True when `boardAfter` (and the clears) are the engine's prediction rather than
    * what was seen: the bot's last turn when the game ended before the board could be read.

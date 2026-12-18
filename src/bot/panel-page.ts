@@ -59,7 +59,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
   .chip.very { background: var(--accent); color: var(--bg, #fff); }
   .stat .label { color: var(--muted); font-size: 12px; }
   .stat .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .danger { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); }
+  div.danger { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); }
   .danger.watch { background: var(--warn-soft); } .danger.high { background: var(--danger-soft); }
   .danger .level { font-weight: 700; font-size: 15px; color: var(--accent); min-width: 70px; }
   .danger.watch .level { color: var(--warn); } .danger.high .level { color: var(--danger); }
@@ -140,7 +140,6 @@ export const PANEL_HTML = String.raw`<!doctype html>
         <button class="primary" id="pauseBtn">Pause</button>
         <button class="danger" id="stopBtn">Stop bot</button>
       </div>
-      <div class="hint" id="controlHint">Pause holds before the next move. Stop finishes the move, saves the recording and exits; continue later with <code>--resume</code>.</div>
     </div>
   </div>
   <div class="col">
@@ -365,6 +364,7 @@ function renderChart(history) {
   const line = pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + yh(p.height).toFixed(1)).join(" ");
   const grid = [0, 5, 10].map((h) => '<line x1="24" x2="' + W + '" y1="' + yh(h) + '" y2="' + yh(h) + '" stroke="var(--line)"/><text x="4" y="' + (yh(h) + 3) + '">' + h + '</text>').join("");
   svg.innerHTML = grid + bars + '<path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="2"/>' +
+    '<text x="24" y="' + (H + 10) + '">turn ' + pts[0].turn + '</text>' +
     '<text x="' + (W - 4) + '" y="' + (H + 10) + '" text-anchor="end">turn ' + pts[pts.length - 1].turn + '</text>';
 }
 

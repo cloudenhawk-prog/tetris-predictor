@@ -535,6 +535,16 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     turn = recording.nextTurn;
     log(`Continuing ${recording.path} at turn ${turn}`);
     control.update({ recording: recording.path });
+    // The history chart picks up where the recording is (risk only for turns that saved their search).
+    for (const t of recording.session.turns.slice(-400)) {
+      if (t.kind !== "player") continue;
+      control.addHistory({
+        turn: t.turn + 1 + (t.refillPushes ?? 0),
+        score: t.scoreAfter ?? null,
+        height: t.boardAfter.length ? 10 - Math.min(...t.boardAfter.map((b) => b[0])) : 0,
+        risk: t.search && t.search.samples ? t.search.losses / t.search.samples : null,
+      });
+    }
   }
   let score = await readScore(reading.frame, pad(turn));
   if (!recording && !args["dry-run"] && !args["no-record"]) {
@@ -701,7 +711,15 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
 
     // What the engine expects (bombs in the pushed row are unknown, so it can differ: then the board read wins).
     const expected = resolvePlayerMove(blocks, move.move, next, refillRowSource(seed, 0, turn + 1, DEFAULT_PLANNER_OPTIONS.rowGeneration));
-    const played = { turn, board: blocks, block, move: move.move, next, refillPushes: expected.steps.length - 1 };
+    const played = {
+      turn,
+      board: blocks,
+      block,
+      move: move.move,
+      next,
+      refillPushes: expected.steps.length - 1,
+      search: { value: Math.round(move.value * 100) / 100, samples: move.samples, losses: move.losses },
+    };
     let after: Reading;
     try {
       after = await readSettled();
