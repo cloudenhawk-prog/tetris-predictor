@@ -18,6 +18,8 @@ export const LAYOUT = {
   /** The "i" (Information) button top left; tapping outside the popup it opens (the scenery above it) closes it. */
   infoButton: { x: 38, y: 112 },
   infoOutside: { x: 540, y: 200 },
+  /** The Little Bell power-up (splits a block into 1-wide blocks), top right above the board. */
+  littleBell: { x: 753, y: 320 },
   /** Board + Next Row: where moves and their fallout happen. */
   playArea: { x0: 20, y0: 420, x1: 1060, y1: 1760 },
 } as const;

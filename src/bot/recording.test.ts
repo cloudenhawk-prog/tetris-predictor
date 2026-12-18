@@ -42,4 +42,19 @@ describe("bot recording", () => {
     expect(saved.events.at(-1)).toMatchObject({ type: "stopped", reason: "Left the mini game board" });
     expect(saved.endedAt).toBeDefined();
   });
+
+  it("records a Little Bell split as a block-split event and counts it on the next turn", () => {
+    const dir = mkdtempSync(join(tmpdir(), "bot-rec-"));
+    dirs.push(dir);
+    const rec = new BotRecording(dir, false, 5, 100);
+    const board = [block(1, 9, 0, 3), block(2, 8, 1, 3)];
+    // Split the upper 3-wide block: the piece over the free col 3 falls to row 9.
+    const afterSplit = [block(1, 9, 0, 3), block(3, 8, 1, 1), block(4, 8, 2, 1), block(5, 9, 3, 1)];
+    rec.addSplit(5, board, board[1]!, afterSplit);
+    const next: RowCell[] = [{ id: 10, col: 0, w: 2 }];
+    rec.addTurn({ turn: 5, board: afterSplit, block: afterSplit[1]!, move: { blockId: 3, delta: 3 }, next, boardAfter: null, lost: false, scoreAfter: 100, refillPushes: 0 });
+    const saved = JSON.parse(readFileSync(rec.path, "utf8")) as RecordingSession;
+    expect(saved.events[1]).toMatchObject({ type: "block-split", turn: 5, turnsRecorded: 0, block: [8, 1, 3, 0], source: "advised" });
+    expect(saved.turns[0]).toMatchObject({ splits: 1, boardEdited: false });
+  });
 });

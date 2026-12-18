@@ -6,7 +6,12 @@
  *   npm run bot -- --dry-run             # read the board and print the move, don't touch anything
  *   npm run bot -- --turn 40             # joining a game in progress: rows pushed so far
  *   npm run bot -- --no-record           # don't write a recording
- *   npm run bot -- --no-split            # never stop for a split: play the best move and let the game end
+ *   npm run bot -- --on-split ask        # when only a split survives: ask (default), split, play or stop
+ *
+ * --on-split: "ask" shows a dialog (split with the Little Bell / play the best move
+ * anyway / stop); "split" uses the Little Bell without asking; "play" never splits and
+ * plays on until the real game over (--no-split is the same); "stop" stops so you can
+ * split by hand, then `npm run bot -- --resume`.
  *
  * Every game is recorded to recordings/<id>.json in the workbench's recording
  * format (see `bot/recording.ts`), with the "This Round" score read by OCR.
@@ -16,7 +21,7 @@
  * (it names the block; split it yourself, then run the bot again), or when the
  * board can't be read. Screenshots of every stop go to bot-logs/<session>/.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -61,10 +66,14 @@ const { values: args } = parseArgs({
     "no-record": { type: "boolean", default: false },
     resume: { type: "boolean", default: false },
     "no-split": { type: "boolean", default: false },
+    "on-split": { type: "string", default: "ask" },
   },
 });
 
 const THINK_MS = Number(args.think);
+type OnSplit = "ask" | "split" | "play" | "stop";
+const ON_SPLIT: OnSplit = args["no-split"] ? "play" : (args["on-split"] as OnSplit);
+if (!["ask", "split", "play", "stop"].includes(ON_SPLIT)) throw new Error(`--on-split must be ask, split, play or stop (got ${ON_SPLIT})`);
 const DRAG_MS = Number(args["drag-ms"]);
 const MAX_MOVES = args.moves === undefined ? Infinity : Number(args.moves);
 /** Consecutive screenshots that aren't the mini game before giving up (popups during effects are brief). */
@@ -115,6 +124,50 @@ function stop(reason: string, frame?: Frame, kind: StopKind = "other"): never {
   const shot = frame ? ` (screenshot: ${saveFrame(frame, "stop")})` : "";
   log(`STOP: ${reason}${shot}`);
   throw new Stop(reason, kind);
+}
+
+/**
+ * Asks the person at the PC (blocking) what to do when only a split survives:
+ * "split" (Yes), "play" (No) or "stop" (Cancel, or when no dialog can be shown).
+ */
+function askOnSplit(block: Block, turn: number): "split" | "play" | "stop" {
+  if (process.platform !== "win32") return "stop";
+  const message =
+    `Turn ${turn}: no move survives the Next Row without a split.\n\n` +
+    `Split ${describeBlock(block)}.\n\n` +
+    "Yes = split it with the Little Bell and keep playing\n" +
+    "No = don't split, play the best move (likely game over)\n" +
+    "Cancel = stop the bot (split by hand, then: npm run bot -- --resume)";
+  const quote = (text: string) => `'${text.replace(/'/g, "''")}'`;
+  const script =
+    "Add-Type -AssemblyName System.Windows.Forms; [System.Media.SystemSounds]::Exclamation.Play(); " +
+    "$f = New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; " +
+    `[System.Windows.Forms.MessageBox]::Show($f, ${quote(message)}, 'Fluffy Ranch bot: split?', 'YesNoCancel', 'Question')`;
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", script], { encoding: "utf8" });
+  const answer = (result.stdout ?? "").trim();
+  return answer === "Yes" ? "split" : answer === "No" ? "play" : "stop";
+}
+
+/**
+ * Splits `block` with the Little Bell: tap the bell, then the block. Returns the board
+ * read afterwards; stops when the block is still there (the bell didn't work as expected).
+ */
+async function splitWithBell(block: Block, before: Reading, turn: number): Promise<Reading> {
+  log(`Splitting ${describeBlock(block)} with the Little Bell`);
+  await device.tap(LAYOUT.littleBell.x, LAYOUT.littleBell.y);
+  await sleep(1200);
+  saveFrame(await device.screenshot(), `bell-${pad(turn)}`);
+  const { x, y } = { x: blockCentreX(block.col, block.w), y: cellCentre(block.row, 0).y };
+  await device.tap(x, y);
+  await sleep(800);
+  const after = await readSettled();
+  const stillThere = after.blocks.some((b) => b.row === block.row && b.col === block.col && b.w === block.w);
+  if (stillThere || layoutKey(after.blocks) === layoutKey(before.blocks)) {
+    stop(`The Little Bell didn't split ${describeBlock(block)} (screenshots bell-${pad(turn)}.png and stop.png). Split it by hand, then: npm run bot -- --resume`, after.frame, "split");
+  }
+  recording?.addSplit(turn, before.blocks, block, after.blocks);
+  log(`Split done\n${renderBoard(after.blocks, after.next)}`);
+  return after;
 }
 
 /**
@@ -387,6 +440,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     log(`Recording to ${recording.path}${trialMode === null ? " (joined a running game)" : trialMode ? " (Trial Mode)" : ""}`);
   }
   let stuck = 0;
+  let splitsThisTurn = 0;
   for (let moveNo = 1; moveNo <= MAX_MOVES; moveNo++) {
     const { frame, blocks, next, options } = reading;
     if (args["save-frames"]) saveFrame(frame, `turn-${pad(turn)}`);
@@ -397,17 +451,26 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       options.length > 1
         ? decideAmong(blocks, options, turn, model, { thinkMs: THINK_MS, seed: seed++ })
         : decide(blocks, next, turn, model, { thinkMs: THINK_MS, seed: seed++ });
-    if (decision.kind !== "move" && args["no-split"] && decision.fallback) {
-      log(`No move survives the Next Row${decision.kind === "split" ? " without a split" : ""}; --no-split: playing the best move anyway`);
-    } else if (decision.kind === "split") {
-      stop(
-        `No move survives the Next Row without the split power-up. Split ${describeBlock(decision.block)}, then run the bot again (--turn ${turn}).`,
-        frame,
-        "split",
-      );
+    if (decision.kind === "split") {
+      const choice = splitsThisTurn >= 2 ? "stop" : ON_SPLIT === "ask" ? askOnSplit(decision.block, turn) : ON_SPLIT;
+      log(`No move survives without splitting ${describeBlock(decision.block)}: ${choice === "split" ? "splitting it" : choice === "play" ? "playing the best move without splitting" : "stopping"}${ON_SPLIT === "ask" ? " (your choice)" : ` (--on-split ${ON_SPLIT})`}`);
+      if (choice === "split") {
+        splitsThisTurn++;
+        reading = await splitWithBell(decision.block, reading, turn);
+        moveNo--;
+        continue;
+      }
+      if (choice === "stop" || !decision.fallback) {
+        stop(
+          `No move survives the Next Row without the split power-up. Split ${describeBlock(decision.block)}, then run the bot again: npm run bot -- --resume`,
+          frame,
+          "split",
+        );
+      }
     }
-    if (decision.kind === "lost" && !(args["no-split"] && decision.fallback)) {
-      stop("No move survives the Next Row, even with a split: the game is lost.", frame, "lost");
+    if (decision.kind === "lost") {
+      if (ON_SPLIT === "stop" || !decision.fallback) stop("No move survives the Next Row, even with a split: the game is lost.", frame, "lost");
+      log("No move survives the Next Row, even with a split: playing the best move (likely game over)");
     }
 
     const { block, move } = decision.kind === "move" ? decision : decision.fallback!;
@@ -435,6 +498,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       continue;
     }
     stuck = 0;
+    splitsThisTurn = 0;
 
     // What the engine expects (bombs in the pushed row are unknown, so it can differ: then the board read wins).
     const expected = resolvePlayerMove(blocks, move.move, next, refillRowSource(seed, 0, turn + 1, DEFAULT_PLANNER_OPTIONS.rowGeneration));

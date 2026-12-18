@@ -8,10 +8,12 @@ import {
   applyMove,
   pushUp,
   settleWithPhases,
+  splitBlock,
 } from "@/domain/puzzle/engine";
 import { summarizeClears } from "@/domain/puzzle/clear-summary";
 import {
   RECORDING_VERSION,
+  type RecordedBlock,
   type RecordedMove,
   type RecordedTurn,
   type RecordingSession,
@@ -80,6 +82,10 @@ export class BotRecording {
   readonly session: RecordingSession;
   readonly path: string;
   private rowsDestroyed = 0;
+  /** Splits since the last recorded turn (the next turn's `splits`). */
+  private pendingSplits = 0;
+  /** The board the next turn should start from: the last turn's, or the last split's, `boardAfter`. */
+  private lastBoardAfter: RecordedBlock[] | null = null;
 
   /**
    * Continues the newest recording in `dir` (after the bot stopped mid-game, e.g. for a
@@ -133,7 +139,7 @@ export class BotRecording {
   }
 
   addTurn(t: BotTurn): RecordedTurn {
-    const previous = this.session.turns[this.session.turns.length - 1];
+    const previousAfter = this.lastBoardAfter ?? this.session.turns.at(-1)?.boardAfter ?? null;
     const board = toRecordedBlocks(t.board);
     const pushed = t.boardAfter ? revealBombs(t.next, t.boardAfter) : t.next;
     const sim = simulateClears(t.board, t.move, pushed);
@@ -146,7 +152,8 @@ export class BotRecording {
       at: new Date().toISOString(),
       kind: "player",
       board,
-      boardEdited: previous ? !sameRecordedBoard(previous.boardAfter, board) : false,
+      boardEdited: previousAfter ? !sameRecordedBoard(previousAfter, board) : false,
+      ...(this.pendingSplits > 0 ? { splits: this.pendingSplits } : {}),
       move,
       moveSource: "bot",
       analysisRank: 1,
@@ -167,8 +174,35 @@ export class BotRecording {
       scoreAfter: t.scoreAfter,
     };
     this.session.turns.push(turn);
+    this.pendingSplits = 0;
+    this.lastBoardAfter = null;
     this.save();
     return turn;
+  }
+
+  /**
+   * The bot split `block` with the Little Bell before the move of turn `turn`; `boardAfter`
+   * is the board read once it settled (the clears are the engine's).
+   */
+  addSplit(turn: number, board: Block[], block: Block, boardAfter: Block[]): void {
+    const settled = settleWithPhases(splitBlock(board, block.id));
+    const clears = summarizeClears(settled.phases);
+    this.rowsDestroyed += clears.reduce((n, c) => n + c.rows, 0);
+    const [recorded] = toRecordedBlocks([block]);
+    this.session.events.push({
+      type: "block-split",
+      at: new Date().toISOString(),
+      turn,
+      turnsRecorded: this.session.turns.length,
+      block: recorded!,
+      source: "advised",
+      clears,
+      boardAfter: toRecordedBlocks(boardAfter),
+      rowsDestroyedCounter: this.rowsDestroyed,
+    });
+    this.pendingSplits++;
+    this.lastBoardAfter = toRecordedBlocks(boardAfter);
+    this.save();
   }
 
   stop(reason: string): void {
