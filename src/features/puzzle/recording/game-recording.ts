@@ -126,6 +126,8 @@ export interface RecordingSession {
   source?: "workbench" | "bot";
   /** Bot recordings: whether it was a Trial Mode game (null when the bot joined a game already running). */
   trialMode?: boolean | null;
+  /** Bot recordings: the ADB device played on (e.g. 127.0.0.1:5595), so --resume picks the right game. */
+  device?: string;
   startedAt: string;
   updatedAt: string;
   endedAt?: string;

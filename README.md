@@ -195,6 +195,11 @@ npm run bot -- --think 3000    # search time per move in ms (default 1500)
 npm run bot -- --save-frames   # keep a screenshot of every board in bot-logs/
 ```
 
+**Pausing:** `npm run bot:pause` (or Ctrl+C in the terminal running the bot) lets the bot finish
+and record its current move, then exit. The game waits (rows only come after a move). Continue
+with `npm run bot -- --resume` (plus the same `--instance`): it picks up the newest unfinished
+recording from that instance. A second Ctrl+C quits at once.
+
 **Another BlueStacks instance:** `npm run bot -- --instance "<name>"`, with the name shown in
 the Multi-Instance Manager (or its id, like `Pie64_5`). The ADB port is looked up in BlueStacks'
 own `bluestacks.conf`, so a cloned instance needs no config. Its display must be 1080x1920

@@ -4,6 +4,7 @@
  *   npm run bot                          # from the mini game's start page, Herd page or a running game
  *   npm run bot -- --trial               # tick Trial Mode first (no tickets used, nothing saved)
  *   npm run bot -- --instance "Wuwa 2"   # another BlueStacks instance, by its name in the Multi-Instance Manager
+ *   npm run bot:pause                    # pause a running bot after its current move (or Ctrl+C in its terminal)
  *   npm run bot -- --dry-run             # read the board and print the move, don't touch anything
  *   npm run bot -- --turn 40             # joining a game in progress: rows pushed so far
  *   npm run bot -- --no-record           # don't write a recording
@@ -23,7 +24,7 @@
  * board can't be read. Screenshots of every stop go to bot-logs/<session>/.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { type Block, type RowCell, resolvePlayerMove, settle } from "@/domain/puzzle/engine";
@@ -195,6 +196,20 @@ function notify(title: string, message: string): void {
 const SERIAL =
   args.serial ?? (args.instance ? serialForInstance(parseBlueStacksConf(readFileSync(BLUESTACKS_CONF, "utf8")), args.instance) : "127.0.0.1:5585");
 const device = new Device(args.adb, SERIAL);
+
+/**
+ * Ctrl+C pauses: the move in progress is finished and recorded, then the bot exits
+ * (continue with --resume). A second Ctrl+C quits at once.
+ */
+let pauseRequested = false;
+/** `npm run bot:pause` creates this file; the bot pauses before its next move (and removes it). */
+const PAUSE_FILE = join("bot-logs", "PAUSE");
+rmSync(PAUSE_FILE, { force: true });
+process.on("SIGINT", () => {
+  if (pauseRequested) process.exit(130);
+  pauseRequested = true;
+  console.log("\nPausing after the current move (Ctrl+C again to quit now)...");
+});
 const model = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync(args.weights, "utf8")) as ValueNetworkFile);
 const isBomb = isDog;
 const scores = new ScoreReader();
@@ -434,19 +449,28 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     if (shown) log(`The board still shows the previous game's score (${shown}): counting it as 0 until the first rows are destroyed`);
   }
   if (args.resume && !args["dry-run"] && !args["no-record"]) {
-    recording = BotRecording.resumeLatest(RECORDINGS_DIR, turn);
-    if (!recording) stop(`--resume: no recording in ${RECORDINGS_DIR} to continue.`);
+    recording = BotRecording.resumeLatest(RECORDINGS_DIR, turn, SERIAL);
+    if (!recording) stop(`--resume: no unfinished recording from ${SERIAL} in ${RECORDINGS_DIR} to continue.`);
     turn = recording.nextTurn;
     log(`Continuing ${recording.path} at turn ${turn}`);
   }
   let score = await readScore(reading.frame, pad(turn));
   if (!recording && !args["dry-run"] && !args["no-record"]) {
-    recording = new BotRecording(RECORDINGS_DIR, trialMode, turn, score);
+    recording = new BotRecording(RECORDINGS_DIR, trialMode, turn, score, undefined, SERIAL);
     log(`Recording to ${recording.path}${trialMode === null ? " (joined a running game)" : trialMode ? " (Trial Mode)" : ""}`);
   }
   let stuck = 0;
   let splitsThisTurn = 0;
   for (let moveNo = 1; moveNo <= MAX_MOVES; moveNo++) {
+    if (existsSync(PAUSE_FILE)) {
+      rmSync(PAUSE_FILE, { force: true });
+      pauseRequested = true;
+    }
+    if (pauseRequested) {
+      log(`Paused at turn ${turn}. Continue with: npm run bot -- ${args.instance ? `--instance "${args.instance}" ` : ""}--resume`);
+      recording?.stop("paused (Ctrl+C)");
+      return;
+    }
     const { frame, blocks, next, options } = reading;
     if (args["save-frames"]) saveFrame(frame, `turn-${pad(turn)}`);
     log(`Turn ${turn}, score ${score ?? "?"}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
@@ -544,6 +568,7 @@ async function main(): Promise<number> {
     }
     const { state, trialMode } = args["dry-run"] ? { state: "running", trialMode: null } : await enterGame();
     await play(state === "new" ? 0 : Number(args.turn), trialMode);
+    if (pauseRequested) return 0;
     recording?.stop("moves limit (--moves)");
     if (!args["dry-run"]) notify("Fluffy Ranch bot finished", `Played ${MAX_MOVES} moves as asked.`);
     return 0;

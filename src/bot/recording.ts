@@ -91,17 +91,19 @@ export class BotRecording {
    * Continues the newest recording in `dir` (after the bot stopped mid-game, e.g. for a
    * split): appends a "resumed" event. Null when there's none or it ended with a lost game.
    */
-  static resumeLatest(dir: string, turn: number): BotRecording | null {
+  static resumeLatest(dir: string, turn: number, device?: string): BotRecording | null {
     let files: string[];
     try {
       files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
     } catch {
       return null;
     }
-    const file = files[files.length - 1];
-    if (!file) return null;
-    const session = JSON.parse(readFileSync(join(dir, file), "utf8")) as RecordingSession;
-    if (session.turns.at(-1)?.lost) return null;
+    // The newest recording from the same device (recordings from before `device` was saved match any).
+    const session = files
+      .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as RecordingSession)
+      .filter((r) => r.source === "bot" && (!device || !r.device || r.device === device))
+      .at(-1);
+    if (!session || session.turns.at(-1)?.lost) return null;
     return new BotRecording(dir, null, turn, null, session);
   }
 
@@ -111,7 +113,14 @@ export class BotRecording {
     return last ? last.turn + 1 + (last.refillPushes ?? 0) : 0;
   }
 
-  constructor(dir: string, trialMode: boolean | null, turn: number, score: number | null, resumed?: RecordingSession) {
+  constructor(
+    dir: string,
+    trialMode: boolean | null,
+    turn: number,
+    score: number | null,
+    resumed?: RecordingSession,
+    device?: string,
+  ) {
     if (resumed) {
       this.session = resumed;
       this.path = join(dir, `${resumed.id}.json`);
@@ -130,6 +139,7 @@ export class BotRecording {
       id,
       source: "bot",
       trialMode,
+      ...(device ? { device } : {}),
       startedAt: now.toISOString(),
       updatedAt: now.toISOString(),
       turns: [],
