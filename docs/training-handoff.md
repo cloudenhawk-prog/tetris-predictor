@@ -5,15 +5,16 @@ The game's rules as we know them are in [game-findings.md](game-findings.md); ho
 
 ## The goal
 
-**Reach 56,000 points in one round (about 1,180 turns), using at most 10 Little Bells and 3 rounds in
-total.** Otherwise the best single round counts, not the total. A Little Bell splits a block and can save
-a lost board.
+**Get the highest possible score in a single round, with at most 3 rounds and 10 Little Bells in total.**
+The target is 56,000 (about 1,180 turns), but falling short still counts by how high the best round is.
+The Total doesn't matter. A Little Bell splits a block and can save a lost board.
 
-With the current model the chance is **roughly 8%**: a simulated 56k game needs about 16 bells (14 games,
-8 to 35). Rules for when to give up a round hardly help. Needing bells half as often would give about 80%.
-**So judge a model by `npm run evaluate-bells`, not by mean turns.** These numbers predate the dog
-timing below, so measure the current model again before comparing. Real rounds also give a few free
-bells; when is not known yet, so they aren't counted.
+**So judge a model by `npm run evaluate-bells`** (its best round and chance of 56,000), not by mean turns.
+
+**We have no reliable number for the current model yet.** Older simulations said 8% for 56,000 and about
+11,000 points without bells, but real games last longer: 5 of 6 passed turn 375 without a bell, against 2 of
+54 simulated ones. Those simulations had dogs at random times. With today's generator 11 of 30 passed it, so
+part of the gap remains. Step 0 looks for the rest. Free bells aren't counted.
 
 ## Where we are
 
@@ -30,7 +31,7 @@ bells; when is not known yet, so they aren't counted.
 ## What the real games show
 
 See [game-findings.md](game-findings.md): each finding, how sure we are, and the generator setting it
-drives. The generator matches all of them. Read it before changing the generator, and update it when
+drives. The generator matches them closely, not perfectly. Read it before changing the generator, and update it when
 new recordings disagree.
 
 ## What to improve
@@ -45,30 +46,34 @@ model has the same bias. Both changes should help; neither is tested yet.
 
 ## Steps
 
-0. **Let the model see dogs coming.** Give the network one new input, rows until the next dog, with its
+0. **Check the simulation against the real games first.** `evaluate-bells` searches with `rescueSplits: true`
+   (it assumes a bell will save it), while the bot doesn't for its normal moves, so it may play riskier than
+   the bot. Run it both ways on the same seeds, keep what the bot does, and measure the current model again.
+1. **Let the model see dogs coming.** Give the network one new input, rows until the next dog, with its
    weights starting at zero so the current model can be kept. In planning and search, mark the dog in
    the incoming row when one is due (`BombClock` and `bombCell` in `row-generator.ts`). In real games
    the timing can be off by a row and dogs can go unseen, so train with some error in that input. The
    bot should count from the last dog it saw.
-1. **Refit the rows on all recordings:** `npm run calibrate-rows`, paste the result into
-   `DEFAULT_ROW_GENERATION`, update [game-findings.md](game-findings.md) if something changed, check with `npm run compare-rows`. Expect small changes.
-2. **Practise the late game more:** in `src/training/train.ts`, start more episodes past turn 257
+2. **Refit the rows on all recordings:** `npm run calibrate-rows`, paste the result into
+   `DEFAULT_ROW_GENERATION`, update [game-findings.md](game-findings.md) if something changed, check with `npm run compare-rows`. In turns 100-300 the generator has too
+   few 1-wide and too many 3-wide blocks (24% 3-wide against 19%), which makes it a little too hard.
+3. **Practise the late game more:** in `src/training/train.ts`, start more episodes past turn 257
    until about half of the practised turns are there. Raising `maxStartTurn` alone isn't enough
    (600 gives 21%); raise `randomStartChance` too. Keep full games from turn 0 in the mix.
-3. **Evaluate the late game too:** add a start turn to `playGame` and `npm run evaluate`, and
+4. **Evaluate the late game too:** add a start turn to `playGame` and `npm run evaluate`, and
    pick the best network on both full games and games starting at turn 300.
-4. **Train into a separate file,** continuing from the current model:
+5. **Train into a separate file,** continuing from the current model:
 
    ```
    npm run train -- --minutes 120 --from src/infrastructure/puzzle/value-network/weights.json --out src/infrastructure/puzzle/value-network/weights-candidate.json
    ```
 
-5. **Compare** `weights.json` and the candidate with `npm run evaluate-bells`, same seeds, 28+ games (run
-   `calibrate-safety` for the candidate first). Switch only if it clearly needs fewer bells.
-6. **If it wins:** back up `weights.json`, replace it, and run `npm run calibrate-safety` (the
+6. **Compare** `weights.json` and the candidate with `npm run evaluate-bells`, same seeds, 28+ games (run
+   `calibrate-safety` for the candidate first). Switch only if its best round is clearly higher.
+7. **If it wins:** back up `weights.json`, replace it, and run `npm run calibrate-safety` (the
    bot's danger levels depend on it). Either way, update the numbers here, commit and push.
 
-If time allows, also run the same training without step 2, to see whether the extra late practice
+If time allows, also run the same training without step 3, to see whether the extra late practice
 is what helped.
 
 ## Later: train for score
