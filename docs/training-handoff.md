@@ -29,6 +29,28 @@ The training computer does all training and long tests; the main computer writes
 6. **Write the results under this list and push them** with the new weights and thresholds, even if they're bad.
 
 If `evaluate-bells` with `--restarts 5:-1` from the last handoff is already done, add its results too. If not, skip it.
+
+**Progress on the training computer (25 December, 21:30): the long run has started.**
+- Steps 1-3 are done. All 110 tests passed.
+- Of the two 20-minute trials, `priced-late` was healthy and `priced-fresh` wasn't:
+
+  | Last evaluation | `priced-late` | `priced-fresh` |
+  | --- | --- | --- |
+  | Score | **+126 ± 37** | −756 ± 55 |
+  | Turns, rounds to 56,000 | 1,155 | 1,108 |
+  | Rounds lost | 5% | 15% |
+  | Restarts per round | 78 | 139 |
+  | "Expected … too much" | **+28** | +74 |
+  | 300 turns from real boards | +30 (299 turns) | −253 |
+  | "Nothing to spend" turns | **249** | 213 |
+
+  `priced-late`'s score rose at every evaluation, from −1053. "Too much" fell from +116 and stayed below +30.
+  "Nothing to spend" ended above its start (226), though it peaked at 262.
+- Step 4, the 420-minute run from `priced-late`, started at 21:29 with the command above. It ends around 04:30
+  and writes `weights-candidate-priced.json`.
+- Step 5 is queued behind it: `calibrate-safety` for `late` and `priced`, then `evaluate-bells --games 44` for all
+  three models. Results and push expected around 07:00 on 26 December.
+- The `--restarts 5:-1` evaluation was never run, so it's skipped.
 That option is gone: `--rules bot` now follows the bot's current rules.
 
 ## What changed in the code
