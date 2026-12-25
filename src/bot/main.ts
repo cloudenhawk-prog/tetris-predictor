@@ -275,32 +275,41 @@ const splitMode = (): OnSplit => {
   return mode !== "stop" && (bellsOut || bellsLeft === 0 || control.state.bells.length >= maxBells) ? "play" : mode;
 };
 
+/** How long the game may take to react to a tap: with a busy PC it has taken over 6 s. */
+const BELL_PATIENCE_MS = 15_000;
+
 /**
  * Splits `block` with the Little Bell: tap the bell, wait for the game to ask for a block,
- * then tap the block. Returns the board read afterwards. Without that prompt nothing more is
- * tapped (it could be a shop): returns null when the board is still there (no bells left),
- * else stops. Also stops when the board didn't change (the bell didn't work as expected).
+ * then tap the block. Returns the board read afterwards, or null when the game's counter
+ * shows no bells left. In any other doubt (no prompt, another page, an unchanged board) it
+ * stops with the board as it is: a losing move must never follow from a slow prompt.
  */
 async function splitWithBell(block: Block, before: Reading, turn: number): Promise<Reading | null> {
   log(`Splitting ${describeBlock(block)} with the Little Bell`);
   await device.tap(LAYOUT.littleBell.x, LAYOUT.littleBell.y);
   await sleep(1200);
+  const promptBy = Date.now() + BELL_PATIENCE_MS;
   let shot = await device.screenshot();
-  for (let i = 0; i < 3 && !isBellPrompt(shot); i++) {
-    await sleep(600);
+  while (!isBellPrompt(shot) && Date.now() < promptBy) {
+    if (classifyPage(shot) === "playing" && readBells(shot) === 0) break;
+    await sleep(400);
     shot = await device.screenshot();
   }
   saveFrame(shot, `bell-${pad(turn)}`);
   if (!isBellPrompt(shot)) {
-    if (classifyPage(shot) !== "playing") stop("The Little Bell opened something else (no bells left?). Close it by hand, then: npm run bot -- --resume", shot, "split");
-    bellsOut = true;
-    log("The game didn't ask for a block to split: no Little Bells left. Playing on without splitting");
-    return null;
+    if (classifyPage(shot) === "playing" && readBells(shot) === 0) {
+      bellsOut = true;
+      log("No Little Bells left, by the game's counter. Playing on without splitting");
+      return null;
+    }
+    stop("The game didn't ask which block to split after the Little Bell was tapped. The board is as it was. Continue with: npm run bot -- --resume", shot, "split");
   }
   const { x, y } = { x: blockCentreX(block.col, block.w), y: cellCentre(block.row, 0).y };
   await device.tap(x, y);
   await sleep(800);
-  const after = await readSettled();
+  const splitBy = Date.now() + BELL_PATIENCE_MS;
+  let after = await readSettled();
+  while (layoutKey(after.blocks) === layoutKey(before.blocks) && Date.now() < splitBy) after = await readSettled();
   // Only an unchanged board means the bell failed: a same-sized block can be where the split
   // one was when a piece completed a row and the blocks above fell into its place.
   if (layoutKey(after.blocks) === layoutKey(before.blocks)) {

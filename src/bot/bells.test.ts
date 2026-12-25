@@ -10,6 +10,8 @@ describe("readBells", () => {
   it.each([
     ["bells-42", 42],
     ["bells-0", 0],
+    // The bell was tapped, but a busy PC hadn't shown the prompt yet: bells are left.
+    ["bell-late", 3],
     ["board-1", 5],
     ["bell-prompt", null],
     ["start", null],
