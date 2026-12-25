@@ -48,6 +48,30 @@ export function targetReached(target: number, score: number | null, previous: nu
   return target > 0 && score !== null && score >= target && previous !== null && previous >= target - 2000;
 }
 
+/**
+ * A deadlock: a board that isn't lost yet, but that no Next Row can save any more. It can only be
+ * avoided a turn earlier, so the bot never moves into one while another move or row avoids it.
+ * Checked by trying every move against many rows, not by a rule about block sizes: a clear of an
+ * older row, or a block falling through a gap, can save a board without small blocks at the bottom.
+ */
+export const isDeadlock = (blocks: Block[], turn: number, seed: number): boolean => chanceNewRowHelps(blocks, turn, seed) === 0;
+
+/** Share of random Next Rows with a move that survives and doesn't end in a deadlock. */
+export function chanceToAvoidDeadlock(blocks: Block[], turn: number, seed: number, rows = 40): number {
+  const rng = createRng(seed);
+  const moves = legalMoves(blocks);
+  let safe = 0;
+  for (let i = 0; i < rows; i++) {
+    const row = generateRow(rng, turn, undefined, false);
+    const found = moves.some((move) => {
+      const result = resolvePlayerMove(blocks, move, row, () => row);
+      return !result.lost && chanceNewRowHelps(result.blocks, turn + 1, seed + i, 25) > 0;
+    });
+    if (found) safe++;
+  }
+  return safe / rows;
+}
+
 /** Restarts the planning counts on per lost board: enough to stand for "no limit", and quick to simulate. */
 export const PLANNED_REDRAWS = 8;
 /** Share of a move's futures that are lost from which another Next Row is worth a look. */

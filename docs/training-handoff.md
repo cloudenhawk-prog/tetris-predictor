@@ -76,6 +76,8 @@ model has the same bias. Both changes should help; neither is tested yet.
    - Learn board values from games played this way, so a board that a good row can still save is worth more than
      one that no row can save. That teaches the model to stay out of the second kind. No extra output is needed.
    - Cap it at 5-10 restarts per lost or dangerous board, and count on bells only in games that have some left.
+   - Count a board that no row can save as lost already (`isDeadlock` in `src/bot/reload.ts`): the decision to avoid it
+     has to come a turn earlier.
    - Don't hard-code which blocks make a board recoverable. A 1- or 2-wide block in the bottom row was tested as a
      rule on 112 real boards near the top, and it didn't predict it: 85-89% of random rows were survivable with
      one, 95% without. Test with `chanceNewRowHelps`, which tries every move, clears of older rows included.

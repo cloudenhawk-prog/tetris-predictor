@@ -64,9 +64,10 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
-import { MAX_EARLY_RESTARTS, MIN_SAFER, PLANNED_REDRAWS, RISKY, chanceNewRowHelps, newRowSafety, shouldRestart, targetReached } from "@/bot/reload";
+import { MAX_EARLY_RESTARTS, MIN_SAFER, PLANNED_REDRAWS, RISKY, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock, newRowSafety, shouldRestart, targetReached } from "@/bot/reload";
 import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
+import { restartInstance } from "@/bot/instance";
 
 const { values: args } = parseArgs({
   options: {
@@ -611,19 +612,48 @@ let recoveries = 0;
 /** When the last ones were: something that keeps failing needs a person. */
 const recentRecoveries: number[] = [];
 const MAX_RECOVERIES_PER_HOUR = 6;
-const REOPEN_TRIES = 3;
+const REOPEN_TRIES = 6;
 
-/** Reopens the game until its board shows (three tries). Stops when the round is gone. */
+const instance = args.instance ? parseBlueStacksConf(readFileSync(BLUESTACKS_CONF, "utf8")).find((i) => i.name === args.instance || i.id === args.instance) : undefined;
+/** When BlueStacks itself was restarted: more than a few times an hour doesn't help. */
+const instanceRestarts: number[] = [];
+let reviving = false;
+
+/** Restarts this BlueStacks instance, at most three times an hour. False when it can't. */
+async function reviveInstance(reason: string): Promise<boolean> {
+  if (!instance || reviving || instanceRestarts.filter((at) => at > Date.now() - 3_600_000).length >= 3) return false;
+  reviving = true;
+  instanceRestarts.push(Date.now());
+  log(`PROBLEM: ${reason}`);
+  const folder = await report("instance", reason, device.recentShots().at(-1)?.frame);
+  try {
+    await restartInstance(instance, device, log);
+    noteOutcome(folder, "BlueStacks was restarted and answers again");
+    return true;
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    log(why);
+    noteOutcome(folder, `restarting BlueStacks failed: ${why}`);
+    return false;
+  } finally {
+    reviving = false;
+  }
+}
+device.revive = () => (args["dry-run"] ? Promise.resolve(false) : reviveInstance("BlueStacks no longer answers."));
+
+/** Reopens the game until its board shows (six tries: it sometimes crashes while loading). Stops when the round is gone. */
 async function reopenGame(): Promise<void> {
   for (let tries = 1; ; tries++) {
     try {
       return await restartGame(device, false, log);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      const shot = await device.screenshot();
+      const shot = await device.screenshot().catch(() => undefined);
       if (error instanceof RoundGone) stop(`The round is over: ${why}`, shot, "left");
       await report("restart-failed", `Reopening the game failed (try ${tries} of ${REOPEN_TRIES}): ${why}`, shot, error);
       if (tries >= REOPEN_TRIES) stop(`Reopening the game failed: ${why} Go back to the board, then: npm run bot -- --resume`, shot);
+      // Twice in a row: the instance itself may be the problem.
+      if (tries % 2 === 0) await reviveInstance(`Reopening the game failed ${tries} times in a row.`);
     }
   }
 }
@@ -922,11 +952,26 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
   const restartEarly = async (blocks: Block[], next: RowCell[], move: SearchedMove): Promise<boolean> => {
     const redraws = plannedRedraws();
     const risk = move.samples > 0 ? move.losses / move.samples : 0;
-    if (redraws === 0 || risk < RISKY) return false;
+    const deadlock = !bellAllowed() && isDeadlock(move.result.blocks, turn + move.result.steps.length, seed++);
+    if (redraws === 0 || (risk < RISKY && !deadlock)) return false;
     const key = `${turn} ${layoutKey(blocks)}`;
     if (lostBoard.key !== key) Object.assign(lostBoard, { key, tried: recording?.reloadsAt(turn) ?? 0 });
     const { restartsFirst: first, restartsAfter: after } = control.settings;
-    const limit = Math.min(MAX_EARLY_RESTARTS, bellAllowed() ? first : after < 0 ? Infinity : first + after);
+    const allowed = bellAllowed() ? first : after < 0 ? Infinity : first + after;
+    if (deadlock) {
+      // As final as a lost board, one turn earlier: the same restarts, for as long as any row avoids it.
+      const out = chanceToAvoidDeadlock(blocks, turn, seed++);
+      const why = `Every move leads to a board that no Next Row can save; ${Math.round(100 * out)}% of new Next Rows avoid that`;
+      if (out === 0 || lostBoard.tried >= allowed) {
+        log(`${why}: playing on after ${lostBoard.tried} restarts`);
+        return false;
+      }
+      lostBoard.tried++;
+      log(`${why}: restarting the game (${lostBoard.tried} of ${allowed === Infinity ? "no limit" : allowed})`);
+      await reopenOnBoard(blocks, next);
+      return true;
+    }
+    const limit = Math.min(MAX_EARLY_RESTARTS, allowed);
     const depth = Math.min(5, control.settings.depth[1]);
     const found = lostBoard.tried < limit ? newRowSafety(blocks, next, turn, model, seed++, { bells: bellAllowed(), redraws, depth }) : { risk, share: 0 };
     const safer = found.share;
@@ -1039,6 +1084,19 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     if ((reloadNow || decision.kind === "lost" || (decision.kind === "split" && !decision.early)) && options.length === 1 && (await reloadForNewRow(blocks, next, decision.kind === "split"))) {
       moveNo--;
       continue;
+    }
+    // Never into a deadlock while another move avoids it.
+    if (decision.kind === "move" && !bellAllowed()) {
+      const after = (m: SearchedMove) => chanceNewRowHelps(m.result.blocks, turn + m.result.steps.length, seed);
+      if (after(decision.move) === 0) {
+        const others = decision.ranking.filter((m) => !m.result.lost).map((m) => ({ m, chance: after(m) }));
+        const way = others.reduce<(typeof others)[number] | null>((a, b) => (b.chance > (a?.chance ?? 0) ? b : a), null);
+        const block = way && blocks.find((b) => b.id === way.m.move.blockId);
+        if (way && block) {
+          log(`The best move leads to a board that no Next Row can save: playing another one (${Math.round(100 * way.chance)}% of rows can save that)`);
+          decision = { ...decision, block, move: way.m };
+        }
+      }
     }
     if (decision.kind === "move" && options.length === 1 && (await restartEarly(blocks, next, decision.move))) {
       moveNo--;

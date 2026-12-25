@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { newId, type Block } from "@/domain/puzzle/engine";
 import { decodePng } from "@/bot/frame";
-import { UNLIMITED, chanceNewRowHelps, shouldRestart, targetReached } from "@/bot/reload";
+import { UNLIMITED, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock, shouldRestart, targetReached } from "@/bot/reload";
 import { classifyPage } from "@/bot/vision";
-import { findScreen, miniGamePage } from "@/bot/restart";
+import type { Device } from "@/bot/device";
+import { findScreen, miniGamePage, restartGame } from "@/bot/restart";
 
 const fixture = (name: string) => decodePng(readFileSync(join(__dirname, "fixtures", `${name}.png`)));
 const block = (row: number, col: number, w: number): Block => ({ id: newId(), row, col, w });
@@ -47,6 +48,41 @@ describe("miniGamePage", () => {
     for (const page of ["herd", "start"]) expect(miniGamePage(fixture(page))).toBe(page);
     expect(miniGamePage(fixture("board-1"))).toBe("playing");
   });
+});
+
+describe("isDeadlock", () => {
+  const parse = (rows: string[]): Block[] => rows.flatMap((line, i) => [...line.matchAll(/([a-z])\1*/g)].map((m) => block(10 - rows.length + i, m.index, m[0].length)));
+
+  it("knows the board that lost Beta's game, a turn before it was lost", () => {
+    // Turn 622: a 1-wide block in the second row, and still no Next Row could save it.
+    const lost = parse(["aaaa....", "bbb..ccc", ".ddd.eee", "fffggg..", "hh.iijjj", "kkk.llll", "mmm..nnn", "oppqqqq.", "rrrssss."]);
+    expect(isDeadlock(lost, 622, 1)).toBe(true);
+    // Turn 621, with another row there was still a way out.
+    const before = parse(["aaaa....", "bbb.....", "ccc.....", ".ddd.eee", "fffggg..", "hh.iijjj", "kkk.llll", "mmm..nnn", "oppqqqq."]);
+    expect(isDeadlock(before, 621, 1)).toBe(false);
+    expect(chanceToAvoidDeadlock(before, 621, 1)).toBeGreaterThan(0);
+  });
+
+  it("isn't about small blocks at the bottom", () => {
+    expect(isDeadlock([block(9, 0, 4), block(9, 4, 3)], 300, 1)).toBe(false);
+  });
+});
+
+describe("restartGame", () => {
+  it("gives up soon when the game closes itself while loading", async () => {
+    vi.useFakeTimers();
+    try {
+      const launcher = { width: 1080, height: 1920, data: new Uint8Array(1080 * 1920 * 4) };
+      const device = { stopApp: async () => {}, startApp: async () => {}, screenshot: async () => launcher, isInFront: async () => false };
+      const started = Date.now();
+      const failed = restartGame(device as unknown as Device, false, () => {}).catch((error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(await Promise.race([failed, "still waiting"])).toContain("closed itself while loading");
+      expect(Date.now() - started).toBeLessThan(60_000);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 60_000);
 });
 
 describe("findScreen", () => {

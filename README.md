@@ -244,7 +244,8 @@ starts a new round. `--reload-now` restarts once at the start. From `--target-sc
 restarts and plays until the game is lost.
 
 **Problems.** When the game crashes or something covers the board, the bot reopens the game and plays on (at most
-6 times an hour). It never starts a new round for that, and leaves a real game over alone. Every problem gets a
+6 times an hour). If that fails twice in a row, or BlueStacks no longer answers, it restarts that BlueStacks
+instance, at most 3 times an hour. So pause the bot before closing the game or BlueStacks yourself. It never starts a new round for that, and leaves a real game over alone. Every problem gets a
 folder in `bot-logs/problems/` with `report.md` (what happened, board, settings, last taps, Android's crash log,
 the bot's log) and the last screenshots; `index.md` lists them all with how they ended.
 

@@ -59,6 +59,10 @@ export function miniGamePage(frame: Frame): Page {
 /** Screenshots in a row that must show Herd before the round counts as gone. */
 const HERD_READINGS = 3;
 
+/** The game closed itself while loading: checked this often, and believed after this many times in a row. */
+const FRONT_CHECK_MS = 5000;
+const GONE_CHECKS = 3;
+
 /** The running round isn't there any more. */
 export class RoundGone extends Error {}
 
@@ -75,6 +79,8 @@ export async function restartGame(device: Device, trialMode: boolean, log: (msg:
   const deadline = Date.now() + timeoutMs;
   let last = "";
   let herd = 0;
+  let gone = 0;
+  let checkedAt = Date.now();
   let previous: Page = "unknown";
   const seen = (what: string) => {
     if (what !== last) log(`Reopening the game: ${what}`);
@@ -116,10 +122,16 @@ export async function restartGame(device: Device, trialMode: boolean, log: (msg:
     }
     const found = findScreen(frame);
     if (!found) {
+      if (Date.now() - checkedAt >= FRONT_CHECK_MS) {
+        checkedAt = Date.now();
+        gone = (await device.isInFront(GAME_PACKAGE)) === false ? gone + 1 : 0;
+        if (gone >= GONE_CHECKS) throw new Error(`The game closed itself while loading (last seen: ${last || "nothing"}).`);
+      }
       seen("waiting for it to load");
       await sleep(700);
       continue;
     }
+    gone = 0;
     let { screen, at } = found;
     seen(screen);
     if (POPUPS.includes(screen) || screen === "ranch" || screen === "allEvents") {

@@ -93,6 +93,19 @@ export class Device {
     if (state !== "device") throw new Error(`ADB device ${this.serial} is not ready (state: ${state || "none"})`);
   }
 
+  /** Whether Android has started and answers. */
+  async isBooted(): Promise<boolean> {
+    try {
+      await this.connect();
+      return (await this.exec(["-s", this.serial, "shell", "getprop", "sys.boot_completed"], 1)).toString().trim() === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  /** Called when the instance no longer answers; resolves to true when it does again. */
+  revive: (() => Promise<boolean>) | null = null;
+
   async screenshot(): Promise<Frame> {
     // Copying the raw RGBA (8 MB) is the slow part: compressed it takes about a third less time.
     // A busy PC sometimes gives an empty or cut-off screenshot: try again before giving up.
@@ -101,7 +114,11 @@ export class Device {
         return this.keep(decodeRawScreencap(gunzipSync(await this.exec(["-s", this.serial, "exec-out", "screencap | gzip -1"]))));
       } catch (error) {
         // About a minute in all: an instance that hangs for a moment comes back.
-        if (tries >= 15) throw error;
+        if (tries >= 15) {
+          if (!(await this.revive?.())) throw error;
+          tries = 0;
+          continue;
+        }
         await new Promise((done) => setTimeout(done, Math.min(5000, 500 * tries)));
         // The connection to the instance may have dropped.
         await this.connect().catch(() => {});
