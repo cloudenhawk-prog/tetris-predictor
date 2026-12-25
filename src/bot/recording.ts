@@ -211,6 +211,16 @@ export class BotRecording {
     this.save();
   }
 
+  /** Restarts already tried on this turn's board (a split makes it another board). */
+  reloadsAt(turn: number): number {
+    let tried = 0;
+    for (const e of this.session.events) {
+      if (e.type === "block-split" && e.turn === turn) tried = 0;
+      if (e.type === "reload" && e.turn === turn) tried++;
+    }
+    return tried;
+  }
+
   addReload(turn: number, from: RowCell[], to: RowCell[]): void {
     this.session.events.push({ type: "reload", at: new Date().toISOString(), turn, from: toRecordedCells(from), to: toRecordedCells(to) });
     this.save();

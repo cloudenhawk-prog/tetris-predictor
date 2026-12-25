@@ -240,6 +240,11 @@ by default and count anew for every lost board. It stops if the board isn't the 
 starts a new round. `--reload-now` restarts once at the start. From `--target-score N` on (0 = none), it uses no more bells or
 restarts and plays until the game is lost.
 
+**Problems.** When the game crashes or something covers the board, the bot reopens the game and plays on (at most
+6 times an hour). It never starts a new round for that, and leaves a real game over alone. Every problem gets a
+folder in `bot-logs/problems/` with `report.md` (what happened, board, settings, last taps, Android's crash log,
+the bot's log) and the last screenshots; `index.md` lists them all with how they ended.
+
 **Early splits.** Besides splitting when nothing else survives, the bot weighs splitting early
 when the stack is high (under 5 free rows) and the chosen move looks weak: rated Watch or
 worse, or 30% of its futures lose or need a last-resort split. It then compares

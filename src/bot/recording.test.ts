@@ -50,11 +50,15 @@ describe("bot recording", () => {
     const board = [block(1, 9, 0, 3), block(2, 8, 1, 3)];
     // Split the upper 3-wide block: the piece over the free col 3 falls to row 9.
     const afterSplit = [block(1, 9, 0, 3), block(3, 8, 1, 1), block(4, 8, 2, 1), block(5, 9, 3, 1)];
+    rec.addReload(5, [{ id: 8, col: 0, w: 2 }], [{ id: 9, col: 1, w: 2 }]);
+    expect([rec.reloadsAt(5), rec.reloadsAt(4)]).toEqual([1, 0]);
     rec.addSplit(5, board, board[1]!, afterSplit);
+    // The split board is a new one.
+    expect(rec.reloadsAt(5)).toBe(0);
     const next: RowCell[] = [{ id: 10, col: 0, w: 2 }];
     rec.addTurn({ turn: 5, board: afterSplit, block: afterSplit[1]!, move: { blockId: 3, delta: 3 }, next, boardAfter: null, lost: false, scoreAfter: 100, refillPushes: 0 });
     const saved = JSON.parse(readFileSync(rec.path, "utf8")) as RecordingSession;
-    expect(saved.events[1]).toMatchObject({ type: "block-split", turn: 5, turnsRecorded: 0, block: [8, 1, 3, 0], source: "advised" });
+    expect(saved.events.find((e) => e.type === "block-split")).toMatchObject({ type: "block-split", turn: 5, turnsRecorded: 0, block: [8, 1, 3, 0], source: "advised" });
     expect(saved.turns[0]).toMatchObject({ splits: 1, boardEdited: false });
   });
 });

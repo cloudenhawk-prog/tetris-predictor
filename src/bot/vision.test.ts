@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { darkest, decodePng, encodePng } from "@/bot/frame";
 import { isDog } from "@/bot/bombs";
-import { classifyPage, isBellPrompt, isTrialTicked, playAreaDiff, readBoard, readNextRow, readNextRowFrom } from "@/bot/vision";
+import { classifyPage, isBellPrompt, isGameOver, isTrialTicked, playAreaDiff, readBoard, readNextRow, readNextRowFrom } from "@/bot/vision";
 
 const fixture = (name: string) => decodePng(readFileSync(join(__dirname, "fixtures", `${name}.png`)));
 const layout = (blocks: { row: number; col: number; w: number }[]) =>
@@ -23,6 +23,13 @@ describe("pages", () => {
     ["app-popup", "unknown"],
   ])("%s is %s", (name, page) => {
     expect(classifyPage(fixture(name))).toBe(page);
+  });
+
+  it("tells a lost round from a crash or a popup", () => {
+    for (const name of ["game-over", "lost-notice"]) expect(isGameOver(fixture(name)), name).toBe(true);
+    for (const name of ["start", "trial-notice", "herd", "board-1", "board-danger", "bell-prompt", "info", "app-home", "app-popup"]) {
+      expect(isGameOver(fixture(name)), name).toBe(false);
+    }
   });
 
   it("sees the Little Bell's prompt, and nothing else as one", () => {

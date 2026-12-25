@@ -128,6 +128,18 @@ export function isBellPrompt(frame: Frame): boolean {
   return colourDistance(banner, [102, 113, 107]) <= PAGE_TOLERANCE && text > 0.07;
 }
 
+/**
+ * Whether the round was lost: "Some sheep have escaped" (End / Use Items) or "Game Over" (Over /
+ * Try Again). Both are a red button left and a green one right, over the darkened board.
+ */
+export function isGameOver(frame: Frame): boolean {
+  if (frame.width !== LAYOUT.width || frame.height !== LAYOUT.height || classifyPage(frame) !== "unknown") return false;
+  const red = share(frame, { x0: 200, y0: 1160, x1: 440, y1: 1190 }, ([r, g, b]) => r > 110 && r > 1.7 * g && r > 1.5 * b);
+  const green = share(frame, { x0: 650, y0: 1160, x1: 880, y1: 1190 }, ([r, g, b]) => g > 80 && g > 1.3 * r && g > 1.1 * b);
+  const dark = Math.max(...meanRgb(frame, { x0: 60, y0: 1500, x1: 1020, y1: 1660 }, 6)) < 90;
+  return red > 0.4 && green > 0.4 && dark;
+}
+
 /** Whether Trial Mode is ticked on the start page (green tick vs empty brown box). */
 export function isTrialTicked(frame: Frame): boolean {
   const { x, y } = LAYOUT.trialCheckbox;

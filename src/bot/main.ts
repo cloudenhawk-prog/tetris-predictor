@@ -19,8 +19,10 @@
  * Every game is recorded to recordings/<id>.json in the workbench's recording
  * format (see `bot/recording.ts`), with the "This Round" score read by OCR.
  *
- * It stops (exit code 2) when the screen is no longer the mini game (game over,
- * a popup, another page), when the only way to survive is the split power-up
+ * When the game crashes, or something else than a game over covers the board, it reopens the
+ * game and plays on. Every problem gets a folder in bot-logs/problems/ (see `problems.ts`).
+ *
+ * It stops (exit code 2) at game over, when it can't get back to the board, when the only way to survive is the split power-up
  * (it names the block; split it yourself, then run the bot again), or when the
  * board can't be read. Screenshots of every stop go to bot-logs/<session>/.
  */
@@ -54,6 +56,7 @@ import {
   cellCentre,
   classifyPage,
   isBellPrompt,
+  isGameOver,
   isTrialTicked,
   playAreaDiff,
   readBoard,
@@ -62,7 +65,8 @@ import {
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
 import { chanceNewRowHelps, shouldRestart, targetReached } from "@/bot/reload";
-import { RoundGone, restartGame } from "@/bot/restart";
+import { GAME_PACKAGE, RoundGone, restartGame } from "@/bot/restart";
+import { noteOutcome, reportProblem } from "@/bot/problems";
 
 const { values: args } = parseArgs({
   options: {
@@ -171,7 +175,9 @@ const FRESH_MS = 3500;
 const sessionDir = join("bot-logs", new Date().toISOString().replace(/[:.]/g, "-"));
 mkdirSync(sessionDir, { recursive: true });
 const logLines: string[] = [];
+let lastLogAt = Date.now();
 const log = (msg: string) => {
+  lastLogAt = Date.now();
   const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
   console.log(line);
   logLines.push(line);
@@ -187,13 +193,14 @@ function saveFrame(frame: Frame, name: string): string {
   return path;
 }
 
-/** Why the bot stopped: "left" = the screen left the board (game over, popup), "split" = only a split survives. */
-type StopKind = "left" | "split" | "lost" | "other";
+/** Why the bot stopped: "asked" = by the user, "left" = the round is over, "split" = only a split survives. */
+type StopKind = "asked" | "left" | "split" | "lost" | "other";
 
 class Stop extends Error {
   constructor(
     message: string,
     readonly kind: StopKind,
+    readonly frame?: Frame,
   ) {
     super(message);
   }
@@ -202,7 +209,7 @@ class Stop extends Error {
 function stop(reason: string, frame?: Frame, kind: StopKind = "other"): never {
   const shot = frame ? ` (screenshot: ${saveFrame(frame, "stop")})` : "";
   log(`STOP: ${reason}${shot}`);
-  throw new Stop(reason, kind);
+  throw new Stop(reason, kind, frame);
 }
 
 /**
@@ -333,7 +340,9 @@ async function splitWithBell(block: Block, before: Reading, turn: number): Promi
       log("No Little Bells left, by the game's counter. Playing on without splitting");
       return null;
     }
-    stop("The game didn't ask which block to split after the Little Bell was tapped. The board is as it was. Continue with: npm run bot -- --resume", shot, "split");
+    // Nothing was split yet. Reopening the game closes a prompt that comes late, and the board is decided again.
+    await recover("no-split-prompt", "The game didn't ask which block to split after the Little Bell was tapped.", shot);
+    return readSettled();
   }
   const { x, y } = { x: blockCentreX(block.col, block.w), y: cellCentre(block.row, 0).y };
   await device.tap(x, y);
@@ -344,7 +353,10 @@ async function splitWithBell(block: Block, before: Reading, turn: number): Promi
   // Only an unchanged board means the bell failed: a same-sized block can be where the split
   // one was when a piece completed a row and the blocks above fell into its place.
   if (layoutKey(after.blocks) === layoutKey(before.blocks)) {
-    stop(`The Little Bell didn't split ${describeBlock(block)} (screenshots bell-${pad(turn)}.png and stop.png). Split it by hand, then: npm run bot -- --resume`, after.frame, "split");
+    await recover("no-split", `The Little Bell didn't split ${describeBlock(block)}.`, after.frame);
+    const again = await readSettled();
+    if (layoutKey(again.blocks) === layoutKey(before.blocks)) return again;
+    after = again;
   }
   recording?.addSplit(turn, before.blocks, block, after.blocks);
   control.addBell(turn);
@@ -496,13 +508,22 @@ async function enterGame(): Promise<{ state: "new" | "running"; trialMode: boole
         await sleep(1500);
         break;
       case "herd":
+        // Continuing a game must never use up an attempt on a new one.
+        if (args.resume) stop("The round to continue is over: the game offers a new one (Herd).", frame, "left");
         log("Pressing Herd");
         await device.tap(LAYOUT.centreButton.x, LAYOUT.centreButton.y);
         started = true;
         await sleep(2500);
         break;
       case "unknown":
-        if (++unknown >= UNKNOWN_LIMIT) stop("This isn't the Fluffy Ranch mini game (start page, Herd button or board).", frame);
+        if (isGameOver(frame)) stop("Game over: the round was lost.", frame, "left");
+        if (++unknown >= UNKNOWN_LIMIT && args.resume && !args.trial) {
+          log("The game isn't on the board: reopening it");
+          await reopenGame();
+          unknown = 0;
+          break;
+        }
+        if (unknown >= UNKNOWN_LIMIT) stop("This isn't the Fluffy Ranch mini game (start page, Herd button or board).", frame);
         await sleep(1000);
         break;
     }
@@ -552,6 +573,102 @@ function readingProblem(blocks: Block[], warnings: string[], next: RowCell[]): s
   return null;
 }
 
+/** Saves a problem with all its context; the log says where. */
+async function report(kind: string, reason: string, frame?: Frame, error?: unknown): Promise<string | null> {
+  const { state } = control;
+  const last = recording?.session.turns.at(-1);
+  const folder = await reportProblem(
+    {
+      kind,
+      reason,
+      instance: args.instance ?? SERIAL.replace(/\W/g, "-"),
+      frame,
+      error,
+      logLines,
+      context: {
+        Game: [
+          `turn ${state.turn}, score ${state.score}, Little Bells ${bellsLeft ?? "unknown"}, status ${state.status} (${state.statusText})`,
+          `page on the screenshot: ${frame ? (isGameOver(frame) ? "game over" : classifyPage(frame)) : "no screenshot"}`,
+          `recording ${recording?.path ?? "none"}${last ? `, last recorded turn ${last.turn}` : ""}`,
+          `model ${MODEL_FILE} (${MODEL_ID}), session ${sessionDir}`,
+        ].join("\n"),
+        "Board the bot had": renderBoard(
+          state.board.map(([row, col, w, bomb], id) => ({ id, row, col, w, bomb: bomb === 1 })),
+          state.next.map(([col, w], id) => ({ id, col, w })),
+        ),
+        Move: state.move ? `${state.move.text} (value ${state.move.value}, ${state.move.losses} of ${state.move.samples} futures lost)` : "none",
+        Settings: JSON.stringify(control.settings),
+      },
+    },
+    device,
+  );
+  if (folder) log(`Problem report: ${folder}`);
+  return folder;
+}
+
+/** Recoveries so far, to know when a board read may be one move back. */
+let recoveries = 0;
+/** When the last ones were: something that keeps failing needs a person. */
+const recentRecoveries: number[] = [];
+const MAX_RECOVERIES_PER_HOUR = 6;
+const REOPEN_TRIES = 3;
+
+/** Reopens the game until its board shows (three tries). Stops when the round is gone. */
+async function reopenGame(): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await restartGame(device, false, log);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      const shot = await device.screenshot();
+      if (error instanceof RoundGone) stop(`The round is over: ${why}`, shot, "left");
+      await report("restart-failed", `Reopening the game failed (try ${tries} of ${REOPEN_TRIES}): ${why}`, shot, error);
+      if (tries >= REOPEN_TRIES) stop(`Reopening the game failed: ${why} Go back to the board, then: npm run bot -- --resume`, shot);
+    }
+  }
+}
+
+/** Writes the problem down and gets back to the board by reopening the game. Never starts a new round. */
+async function recover(kind: string, reason: string, frame: Frame): Promise<void> {
+  log(`PROBLEM: ${reason}`);
+  const folder = await report(kind, reason, frame);
+  const hourAgo = Date.now() - 3_600_000;
+  const recent = recentRecoveries.filter((at) => at > hourAgo).length;
+  if (args["dry-run"] || (recording?.session.trialMode ?? args.trial) || recent >= MAX_RECOVERIES_PER_HOUR) {
+    noteOutcome(folder, "not recovered: stopped");
+    stop(recent >= MAX_RECOVERIES_PER_HOUR ? `${reason} Already recovered ${recent} times in the last hour.` : reason, frame);
+  }
+  recentRecoveries.push(Date.now());
+  control.setStatus("reading", "Something went wrong: reopening the game (about 2 minutes)");
+  try {
+    await reopenGame();
+  } catch (error) {
+    noteOutcome(folder, `not recovered: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
+  }
+  recoveries++;
+  noteOutcome(folder, "back on the board after reopening the game");
+  log("Recovered: back on the board");
+}
+
+/** How long another page of the game may cover the board (a slow popup, or someone looking around). */
+const AWAY_MS = 45_000;
+
+/** The board is gone: returns once it's back, reopening the game if needed, or stops when the round was lost. */
+async function backToBoard(shot: Frame): Promise<void> {
+  const until = Date.now() + AWAY_MS;
+  let frame = shot;
+  for (;;) {
+    if (classifyPage(frame) === "playing" || control.pausing) return;
+    if (isGameOver(frame)) stop("Game over: the round was lost.", frame, "left");
+    const crashed = (await device.isInFront(GAME_PACKAGE)) === false;
+    if (crashed) return recover("game-crashed", "The game closed itself.", frame);
+    if (Date.now() > until) return recover("left-board", `The board has been gone for ${AWAY_MS / 1000} s (a popup or another page).`, frame);
+    await sleep(1500);
+    frame = await device.screenshot();
+  }
+}
+
 /**
  * Waits for the fallout to end and returns the board.
  *
@@ -582,8 +699,9 @@ async function readSettled(timeoutMs = 20_000): Promise<Reading> {
   let hiddenSince = 0;
   let dismissed = 0;
   let unknown = 0;
+  let recovered = false;
   let problem = "";
-  const report = (found: string) => {
+  const unreadable = (found: string) => {
     if (found !== problem) log(`Board not readable yet (${found}), looking again`);
     problem = found;
   };
@@ -610,7 +728,12 @@ async function readSettled(timeoutMs = 20_000): Promise<Reading> {
       continue;
     }
     if (page !== "playing") {
-      if (++unknown >= UNKNOWN_LIMIT) stop("Left the mini game board (game over, a popup or another page).", shot, "left");
+      if (++unknown >= UNKNOWN_LIMIT) {
+        await backToBoard(shot);
+        deadline = Date.now() + timeoutMs;
+        lastSensible = null;
+        unknown = 0;
+      }
       previousKey = "";
       shots = [];
       await sleep(500);
@@ -626,10 +749,10 @@ async function readSettled(timeoutMs = 20_000): Promise<Reading> {
       const board = layoutKey(blocks);
       const key = found || hidden ? "" : `${board} | ${next.map((c) => `${c.col}:${c.w}`).join(" ")}`;
       if (found) {
-        report(found);
+        unreadable(found);
         hiddenSince = 0;
       } else if (hidden) {
-        report("the hint hand hides part of the Next Row");
+        unreadable("the hint hand hides part of the Next Row");
         if (board !== previousBoard || !hiddenSince) hiddenSince = Date.now();
         else if (Date.now() - hiddenSince > HAND_PATIENCE_MS) {
           if (dismissed < 2) {
@@ -657,7 +780,13 @@ async function readSettled(timeoutMs = 20_000): Promise<Reading> {
         log(`Readings didn't agree within ${timeoutMs / 1000} s; going on with the latest sensible one`);
         return lastSensible;
       }
-      stop(`The board didn't settle into a readable state in ${timeoutMs / 1000} s${problem ? ` (${problem})` : ""}.`, shot);
+      const reason = `The board didn't settle into a readable state in ${timeoutMs / 1000} s${problem ? ` (${problem})` : ""}.`;
+      if (recovered) stop(reason, shot);
+      recovered = true;
+      await recover("unreadable-board", reason, shot);
+      deadline = Date.now() + timeoutMs;
+      previousKey = "";
+      shots = [];
     }
   }
 }
@@ -729,8 +858,15 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     if (stillAsRead(reading, shot)) return true;
     log(`The board changed after it was read (lag, or touched): reading it again (screenshot ${saveFrame(shot, `changed-${pad(turn)}`)})`);
     const before = reading;
+    const recoveriesBefore = recoveries;
     try {
       reading = await readSettled();
+      if (recoveries > recoveriesBefore && pending && layoutKey(reading.blocks) === layoutKey(pending.played.board)) {
+        log("The last move was undone by the crash: making it again");
+        turn = pending.played.turn;
+        pending = null;
+        return false;
+      }
     } catch (error) {
       // The game ended after all: the last move still has to be recorded.
       if (error instanceof Stop && pending) {
@@ -761,7 +897,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const asked = reloadNow;
     if (!asked && ((first <= 0 && after === 0) || done())) return false;
     const key = `${turn} ${layoutKey(blocks)}`;
-    if (lostBoard.key !== key) Object.assign(lostBoard, { key, tried: 0 });
+    if (lostBoard.key !== key) Object.assign(lostBoard, { key, tried: recording?.reloadsAt(turn) ?? 0 });
     const bell = bellHelps && bellAllowed();
     const chance = chanceNewRowHelps(blocks, turn, seed++);
     if (!asked && !shouldRestart({ first, after }, lostBoard.tried, bell, chance)) {
@@ -773,19 +909,17 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const limit = bell ? first : after < 0 ? "no limit" : first + after;
     log(`${asked ? "As asked" : "No move survives"}: restarting the game for a new Next Row (${lostBoard.tried} of ${asked ? 1 : limit}; helps ${Math.round(100 * chance)}% of the time)`);
     control.setStatus("reading", "Restarting the game for a new Next Row (about 2 minutes)");
-    try {
-      // One more try: loading can hang. Not when the round is gone.
-      await restartGame(device, false, log).catch(async (error: unknown) => {
-        if (error instanceof RoundGone) throw error;
-        log(`${error instanceof Error ? error.message : String(error)} Trying once more`);
-        await restartGame(device, false, log);
-      });
-    } catch (error) {
-      stop(`Restarting the game failed: ${error instanceof Error ? error.message : String(error)} Go back to the board, then: npm run bot -- --resume`, await device.screenshot());
-    }
+    await reopenGame();
     reading = await readSettled();
+    if (layoutKey(reading.blocks) !== layoutKey(blocks)) reading = await readSettled();
     if (layoutKey(reading.blocks) !== layoutKey(blocks)) {
-      stop("The board isn't the same after restarting the game. Check it, then: npm run bot -- --resume", reading.frame);
+      const shown = await readScore(reading.frame, `reopened-${pad(turn)}`);
+      const folder = await report("board-changed", `The board isn't the same after restarting the game (score ${score}, now ${shown}).`, reading.frame);
+      if (shown === null || shown !== score) {
+        noteOutcome(folder, "stopped: the score isn't the same either");
+        stop("The board and score aren't the same after restarting the game. Check it, then: npm run bot -- --resume", reading.frame);
+      }
+      noteOutcome(folder, "same score, so the same round: went on with the board as it is now");
     }
     recording?.addReload(turn, next, reading.next);
     log(rowKey(reading.next) === rowKey(next) ? "The same Next Row came back" : "The board is the same, with a new Next Row");
@@ -915,7 +1049,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
         moveNo--;
         continue;
       }
-      if (choice === "stop") stop(`Stopped at your request before an early split of ${describeBlock(decision.block)}. Continue with: npm run bot -- --resume`, frame, "split");
+      if (choice === "stop") stop(`Stopped at your request before an early split of ${describeBlock(decision.block)}. Continue with: npm run bot -- --resume`, frame, "asked");
       playOn = true;
     } else if (decision.kind === "split") {
       const mode = splitMode();
@@ -972,7 +1106,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const x2 = x1 + move.move.delta * CELL_W;
     let changed = false;
     for (let tries = 0; tries < 2 && !changed; tries++) {
-      await device.drag(x1, y, x2, y, DRAG_MS);
+      await device.drag(x1, y, x2, y, DRAG_MS).catch((error: unknown) => log(`The drag failed (${error instanceof Error ? error.message.split("\n")[0] : String(error)}): checking whether it was made`));
       // Patient: with lag, dragging again too soon would make two moves.
       const until = Date.now() + DRAG_PATIENCE_MS;
       while (!changed && Date.now() < until) changed = playAreaDiff(frame, await device.screenshot()) > 2;
@@ -980,8 +1114,10 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     }
     if (!changed) {
       // Most likely a misread (e.g. a block caught mid-fall): read the board afresh and decide again.
-      if (++stuck >= 3) stop("The drag didn't move anything, three times in a row.", await device.screenshot());
-      log(`Nothing moved: reading the board again (screenshot ${saveFrame(await device.screenshot(), `stuck-${pad(turn)}`)})`);
+      const now = await device.screenshot();
+      if (++stuck >= 6) stop("The drag didn't move anything, six times in a row.", now);
+      if (stuck === 3) await recover("stuck", "The drag didn't move anything, three times in a row.", now);
+      else log(`Nothing moved: reading the board again (screenshot ${saveFrame(now, `stuck-${pad(turn)}`)})`);
       reading = await readSettled();
       moveNo--;
       continue;
@@ -1001,6 +1137,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       search: { value: Math.round(move.value * 100) / 100, samples: move.samples, losses: move.losses },
     };
     let after: Reading;
+    const recoveriesBefore = recoveries;
     try {
       after = await readSettled();
       // Not what was expected: a bomb in the row usually, but it can be a pause in the fallout.
@@ -1017,6 +1154,16 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
         if (finalScore !== null) log(`Final score ${finalScore}`);
       }
       throw error;
+    }
+    if (recoveries > recoveriesBefore && layoutKey(after.blocks) === layoutKey(blocks)) {
+      log("The move was undone by the crash: deciding again");
+      reading = after;
+      moveNo--;
+      continue;
+    }
+    // A dog in the pushed row explains a different board; anything else is a misread or an unknown rule.
+    if (expected.steps.length === 1 && layoutKey(after.blocks) !== layoutKey(expected.blocks) && !after.blocks.some((b) => b.bomb) && !blocks.some((b) => b.bomb)) {
+      await report("unexpected-board", `Turn ${turn} gave another board than expected, without a dog in sight (it may have gone off at once).\nExpected:\n${renderBoard(expected.blocks)}\nRead:\n${renderBoard(after.blocks)}`, after.frame);
     }
     turn += expected.steps.length;
     // The settled board right away; the score follows with the next look at the board.
@@ -1077,6 +1224,13 @@ async function main(): Promise<number> {
     return 0;
   } catch (error) {
     recording?.stop(error instanceof Error ? error.message : String(error));
+    if (error instanceof Stop) {
+      if (error.kind !== "asked") await report(error.kind === "left" ? "game-over" : "stopped", error.message, error.frame);
+    } else {
+      // Only when the instance still answers; the error itself matters most.
+      const shot = await Promise.race([device.screenshot().catch(() => undefined), sleep(15_000).then(() => undefined)]);
+      await report("crash", error instanceof Error ? error.message : String(error), shot, error);
+    }
     control.setStatus("stopped", `Stopped: ${error instanceof Error ? error.message : String(error)}`);
     if (recording) log(`Recording saved: ${recording.path} (${recording.session.turns.length} turns)`);
     const turns = recording ? `\n\nRecorded turns: ${recording.session.turns.length}` : "";
@@ -1094,6 +1248,18 @@ async function main(): Promise<number> {
     control.close();
   }
 }
+
+/** Nothing logged for this long, while nobody was asked anything: something hangs. */
+const SILENCE_MS = 10 * 60_000;
+let reportedSilence = "";
+setInterval(() => {
+  const last = logLines.at(-1) ?? "";
+  const busy = control.state.status !== "paused" && control.state.status !== "asking" && control.state.status !== "stopped";
+  if (busy && Date.now() - lastLogAt > SILENCE_MS && reportedSilence !== last) {
+    reportedSilence = last;
+    void report("silence", `Nothing happened for ${SILENCE_MS / 60_000} minutes (${control.state.statusText}).`, device.recentShots().at(-1)?.frame);
+  }
+}, 60_000).unref();
 
 // Exit explicitly: an open panel tab keeps a connection (and so the process) alive otherwise.
 process.exit(await main());

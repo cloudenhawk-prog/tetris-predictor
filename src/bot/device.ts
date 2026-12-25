@@ -18,8 +18,60 @@ export class Device {
     readonly serial: string,
   ) {}
 
+  /** The last things done to the game, and the last screenshots, for problem reports. */
+  readonly actions: Array<{ at: number; what: string }> = [];
+  private readonly recent: Array<{ at: number; frame: Frame }> = [];
+
+  private did(what: string): void {
+    this.actions.push({ at: Date.now(), what });
+    if (this.actions.length > 30) this.actions.shift();
+  }
+
+  /** Keeps the last three screenshots, at least a second apart (8 MB each). */
+  private keep(frame: Frame): Frame {
+    const last = this.recent.at(-1);
+    const shot = { at: Date.now(), frame };
+    const older = this.recent.at(-2);
+    if (last && older && last.at - older.at < 1000) this.recent[this.recent.length - 1] = shot;
+    else this.recent.push(shot);
+    if (this.recent.length > 4) this.recent.shift();
+    return frame;
+  }
+
+  recentShots(): ReadonlyArray<{ at: number; frame: Frame }> {
+    return [...this.recent];
+  }
+
+  /** Which app is in front, and the last crash, as far as the instance answers. */
+  async diagnostics(): Promise<string> {
+    const ask = async (title: string, command: string) => {
+      try {
+        const { stdout } = await run(this.adb, ["-s", this.serial, "shell", command], { windowsHide: true, timeout: 5000 });
+        return `${title}: ${stdout.trim() || "nothing"}`;
+      } catch (error) {
+        return `${title}: no answer (${error instanceof Error ? error.message.split("\n")[0] : String(error)})`;
+      }
+    };
+    const answers = await Promise.all([
+      ask("In front", "dumpsys window | grep -E mCurrentFocus"),
+      ask("Memory", "head -n 3 /proc/meminfo"),
+      ask("Last crashes", "logcat -b crash -d -t 40"),
+    ]);
+    return answers.join("\n");
+  }
+
+  /** Whether this app is in front; null when the instance doesn't answer. */
+  async isInFront(name: string): Promise<boolean | null> {
+    try {
+      const focus = (await this.exec(["-s", this.serial, "shell", "dumpsys window | grep -E mCurrentFocus"])).toString();
+      return focus.trim() ? focus.includes(name) : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Runs one ADB command. A call that hangs is killed after 10 s and tried once more. */
-  private async exec(args: string[]): Promise<Buffer> {
+  private async exec(args: string[], attempts = 2): Promise<Buffer> {
     for (let attempt = 1; ; attempt++) {
       try {
         const { stdout } = await run(this.adb, args, {
@@ -30,7 +82,7 @@ export class Device {
         });
         return stdout;
       } catch (error) {
-        if (attempt >= 2) throw error;
+        if (attempt >= attempts) throw error;
       }
     }
   }
@@ -46,10 +98,11 @@ export class Device {
     // A busy PC sometimes gives an empty or cut-off screenshot: try again before giving up.
     for (let tries = 1; ; tries++) {
       try {
-        return decodeRawScreencap(gunzipSync(await this.exec(["-s", this.serial, "exec-out", "screencap | gzip -1"])));
+        return this.keep(decodeRawScreencap(gunzipSync(await this.exec(["-s", this.serial, "exec-out", "screencap | gzip -1"]))));
       } catch (error) {
-        if (tries >= 5) throw error;
-        await new Promise((done) => setTimeout(done, 500 * tries));
+        // About a minute in all: an instance that hangs for a moment comes back.
+        if (tries >= 15) throw error;
+        await new Promise((done) => setTimeout(done, Math.min(5000, 500 * tries)));
         // The connection to the instance may have dropped.
         await this.connect().catch(() => {});
       }
@@ -75,7 +128,7 @@ export class Device {
         child.on("error", fail);
         child.on("close", (code) => (code === 0 ? done() : fail(new Error(`screencap failed (${code})`))));
       });
-      return decodeRawScreencap(gunzipSync(readFileSync(path)));
+      return this.keep(decodeRawScreencap(gunzipSync(readFileSync(path))));
     } catch {
       return this.screenshot();
     } finally {
@@ -84,19 +137,24 @@ export class Device {
   }
 
   async stopApp(name: string): Promise<void> {
+    this.did(`close ${name}`);
     await this.exec(["-s", this.serial, "shell", "am", "force-stop", name]);
   }
 
   async startApp(name: string): Promise<void> {
+    this.did(`open ${name}`);
     await this.exec(["-s", this.serial, "shell", "monkey", "-p", name, "1"]);
   }
 
   async tap(x: number, y: number): Promise<void> {
+    this.did(`tap ${Math.round(x)},${Math.round(y)}`);
     await this.exec(["-s", this.serial, "shell", "input", "tap", `${Math.round(x)}`, `${Math.round(y)}`]);
   }
 
   /** Press at (x1, y1), move to (x2, y2) over `ms`, release: a click-hold drag. */
   async drag(x1: number, y1: number, x2: number, y2: number, ms: number): Promise<void> {
+    this.did(`drag ${Math.round(x1)},${Math.round(y1)} -> ${Math.round(x2)},${Math.round(y2)} in ${ms} ms`);
+    // Once: a drag that hung may have been made, and a second one would be another move.
     await this.exec([
       "-s",
       this.serial,
@@ -105,7 +163,7 @@ export class Device {
       "swipe",
       ...[x1, y1, x2, y2].map((v) => `${Math.round(v)}`),
       `${ms}`,
-    ]);
+    ], 1);
   }
 }
 
