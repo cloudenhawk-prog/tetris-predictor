@@ -18,6 +18,22 @@ Check them against all recordings with `npm run compare-rows`. Last checked 25 D
 | Rows don't depend on the board (height, filled cells, number of blocks). | Good: 966 late rows, two games | None needed |
 | Closing the game **on the board** and reopening it keeps the board, score and bells, but draws a new Next Row. Leaving with Back first keeps the row. | Good: new row 4 of 4 times on the board, same row 3 of 3 times after Back | Not in the simulation yet (see the handoff) |
 
+## Playing and training well
+
+What this means for using a model and training the next one (steps in [training-handoff.md](training-handoff.md)).
+No model has been trained with these yet; the bot already follows those on restarts and bells.
+
+| Finding | Evidence | Use |
+| --- | --- | --- |
+| **Too many 3- and 4-wide blocks is the real warning sign**, more than height. At height 5-6, the third of boards with the fewest 1-2 wide blocks got to 9 rows or more within 20 turns 50% of the time, the third with the most 7%. The current model undervalues this. | Good: 1,064 boards from turn 260 on, but only 6 games | Give the model the mix of block sizes |
+| **Act two rows from the top, not one.** With one row left, some boards can't be saved by any Next Row. | Fair: 6 of 80 boards 9 rows high, 0 of 91 boards 8 rows high | Restart early; count such boards as lost in training |
+| **A restart costs about 13 turns of time** (136 s, against about 12 s a turn on Recoil). | Good: 31 restarts | Count work in turns; restart when it saves more than it costs |
+| **Bells are the last resort**: when no move survives and restarts would cost more than about 10. | A choice, not a measurement | `BELL_WORTH`; never let the search count on a bell as free |
+| **On a bad board, use a bell with a decent Next Row.** The next 12 turns took 3.4 restarts after a bell on a poor row, 2.1 on a middling and 1.4 on a good one. On most other stuck boards the row made no difference. | Weak: 8 simulated boards | Leave a poor row, don't wait for the best |
+
+Still open: how early restarting pays off on calm boards, and whether giving up a bad round can be worth one of the
+three attempts.
+
 **Not known yet**
 
 - Whether a restart moves the dog or gift schedule.
