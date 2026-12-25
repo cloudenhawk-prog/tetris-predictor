@@ -8,24 +8,21 @@ import { searchMovesFor } from "@/application/puzzle/planning/move-search";
  * about two minutes, so it's only for boards where no move survives the row that's coming.
  */
 
-/** As a number of restarts: no limit. */
-export const UNLIMITED = -1;
-/** With a bell to fall back on, a restart must help at least this often to be worth its time. */
-export const MIN_HELP = 0.1;
-/** Without one it's a restart or a lost game: only not when a new row (nearly) never helps. */
+/** Restarts a Little Bell is worth by default (about 25 minutes): bells are the last resort. */
+export const BELL_WORTH = 10;
+/** Without a bell it's a restart or a lost game: only not when a new row (nearly) never helps. */
 export const MIN_HELP_NO_BELL = 0.01;
+/** Restarts of the last this many turns count towards a bell: a board that keeps needing them is a bad one. */
+export const RECENT_TURNS = 10;
 
-export interface RestartRules {
-  /** Restarts to try on a lost board before a Little Bell. */
-  first: number;
-  /** More restarts when no bell may be used (`UNLIMITED`: until a row fits). */
-  after: number;
-}
-
-/** Whether to restart (again) on a board that no move survives; otherwise it's the bell's turn, or over. */
-export function shouldRestart({ first, after }: RestartRules, tried: number, bellAllowed: boolean, chance: number): boolean {
-  const limit = bellAllowed ? first : after === UNLIMITED ? Infinity : first + after;
-  return tried < limit && chance >= (bellAllowed ? MIN_HELP : MIN_HELP_NO_BELL);
+/**
+ * Whether to restart (again) on a board that no move survives; otherwise it's the bell's turn, or over.
+ * A bell is only used when restarts would cost more than it's worth: those of the last turns, plus the
+ * expected number until a row fits. Without a bell there is no limit.
+ */
+export function shouldRestart(o: { bellWorth: number; recent: number; chance: number; bellAllowed: boolean }): boolean {
+  if (o.bellWorth <= 0 || o.chance < MIN_HELP_NO_BELL) return false;
+  return !o.bellAllowed || o.recent + 1 / o.chance <= o.bellWorth;
 }
 
 /** Share of random Next Rows for this turn that at least one move survives. */
@@ -70,6 +67,42 @@ export function chanceToAvoidDeadlock(blocks: Block[], turn: number, seed: numbe
     if (found) safe++;
   }
   return safe / rows;
+}
+
+/** Expected restarts of a board that (nearly) no row can save. */
+export const HOPELESS = 200;
+
+/** Restarts to expect on this board until a Next Row lets a move survive (0: any row does). */
+export function restartsNeeded(blocks: Block[], turn: number, seed: number, rows = 200): number {
+  const chance = chanceNewRowHelps(blocks, turn, seed, rows);
+  return chance > 0 ? Math.min(HOPELESS, 1 / chance - 1) : HOPELESS;
+}
+
+/**
+ * Restart now, or play on and restart next turn? Playing on is expected to take `needed` restarts next
+ * turn. A restart now costs one for every row that's no better, plus what a better row still needs.
+ * `better`: share of new rows with a move that at least halves `needed`. This keeps a board from ever
+ * getting to where no row can save it, which takes acting a turn earlier.
+ */
+export function restartNow(blocks: Block[], turn: number, needed: number, seed: number, rows = 40): { restart: boolean; better: number; cost: number } {
+  const rng = createRng(seed);
+  const moves = legalMoves(blocks);
+  let better = 0;
+  let sum = 0;
+  for (let i = 0; i < rows; i++) {
+    const row = generateRow(rng, turn, undefined, false);
+    let least = Infinity;
+    for (const move of moves) {
+      const result = resolvePlayerMove(blocks, move, row, () => row);
+      if (!result.lost) least = Math.min(least, restartsNeeded(result.blocks, turn + result.steps.length, seed + i, 25));
+      if (least < 0.5) break;
+    }
+    if (least > needed / 2) continue;
+    better++;
+    sum += least;
+  }
+  const cost = better > 0 ? rows / better + sum / better : Infinity;
+  return { restart: cost + 1 <= needed, better: better / rows, cost };
 }
 
 /** Restarts the planning counts on per lost board: enough to stand for "no limit", and quick to simulate. */

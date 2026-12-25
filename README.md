@@ -233,13 +233,11 @@ a block only after the game asks for one. It plays on without splitting only whe
 shows no bells it may use; if the prompt doesn't come, it stops with the board untouched. `--keep-bells N`
 (or the panel) keeps automatic splits from going below N; with "Ask me" you can still choose to.
 
-**Restarts.** On a board where no move survives, the bot can restart the game: the same board comes back with
-a new Next Row, in about 2 minutes. The order, in the panel or by flag: up to `--restarts-first N` restarts, then
-a Little Bell, and when no bell may be used, up to `--restarts-after N` more (`=-1`: no limit). Both are 0 (off)
-by default and count anew for every lost board. It also restarts
-before a board is lost, when the best move loses in 20% or more of its futures and another row is likely to halve that:
-a restart changes the row, not the board, so it can come too late. The futures count on a bell or a restart only
-when the settings allow one. It stops if the board isn't the same afterwards, and never
+**Restarts.** Restarting the game brings the same board back with a new Next Row, in about 2 minutes. The bot decides
+per board: it restarts when no move survives, and earlier when that is expected to save restarts next turn or another
+row is likely to halve the risk. A Little Bell is the last resort: only when no move survives and restarts would take
+more than `--bell-worth N` (or the panel; 0 = never restart), counting those of the last 10 turns. When no bell may
+be used, restarts have no limit. It stops if the board isn't the same afterwards, and never
 starts a new round. `--reload-now` restarts once at the start. From `--target-score N` on (0 = none), it uses no more bells or
 restarts and plays until the game is lost.
 

@@ -26,9 +26,8 @@ export interface Settings {
   /** Best moves by the network the search compares. */
   candidates: Range;
   onSplit: OnSplit;
-  /** Restarts for a new Next Row on a lost board: before a bell, and once no bell may be used (-1: no limit); see `reload.ts`. */
-  restartsFirst: number;
-  restartsAfter: number;
+  /** Restarts for a new Next Row that a Little Bell is worth (0: never restart); see `reload.ts`. */
+  bellWorth: number;
   /** Little Bells that are never used without asking. */
   keepBells: number;
   /** From this score on, no bells and no restarts: the game ends when it ends (0 = no target). */
@@ -40,7 +39,7 @@ export const SETTING_LIMITS = {
   depth: [1, 6],
   candidates: [2, 12],
 } as const;
-const COUNT_LIMITS = { restartsFirst: [0, 99], restartsAfter: [-1, 99], keepBells: [0, 99], targetScore: [0, 999_999] } as const;
+const COUNT_LIMITS = { bellWorth: [0, 99], keepBells: [0, 99], targetScore: [0, 999_999] } as const;
 
 /** A block on the board: [row, col, width, bomb]. Row 0 is the top. */
 export type PanelBlock = [row: number, col: number, w: number, bomb: 0 | 1];
@@ -255,7 +254,7 @@ export class Control {
     if (typeof input.onSplit === "string" && ["ask", "split", "rescue", "play", "stop"].includes(input.onSplit)) {
       s.onSplit = input.onSplit as OnSplit;
     }
-    for (const key of ["restartsFirst", "restartsAfter", "keepBells", "targetScore"] as const) {
+    for (const key of ["bellWorth", "keepBells", "targetScore"] as const) {
       const n = typeof input[key] === "number" ? Math.round(input[key]) : NaN;
       if (Number.isFinite(n)) s[key] = Math.min(COUNT_LIMITS[key][1], Math.max(COUNT_LIMITS[key][0], n));
     }

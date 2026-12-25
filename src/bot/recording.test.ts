@@ -63,6 +63,7 @@ describe("bot recording", () => {
     const afterSplit = [block(1, 9, 0, 3), block(3, 8, 1, 1), block(4, 8, 2, 1), block(5, 9, 3, 1)];
     rec.addReload(5, [{ id: 8, col: 0, w: 2 }], [{ id: 9, col: 1, w: 2 }]);
     expect([rec.reloadsAt(5), rec.reloadsAt(4)]).toEqual([1, 0]);
+    expect([rec.reloadsAt(9, 0), rec.reloadsAt(9, 6)]).toEqual([1, 0]);
     rec.addSplit(5, board, board[1]!, afterSplit);
     // The split board is a new one.
     expect(rec.reloadsAt(5)).toBe(0);

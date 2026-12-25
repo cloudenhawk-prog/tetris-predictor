@@ -64,7 +64,7 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
-import { MAX_EARLY_RESTARTS, MIN_SAFER, PLANNED_REDRAWS, RISKY, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock, newRowSafety, shouldRestart, targetReached } from "@/bot/reload";
+import { BELL_WORTH, HOPELESS, MAX_EARLY_RESTARTS, MIN_SAFER, PLANNED_REDRAWS, RECENT_TURNS, RISKY, chanceNewRowHelps, newRowSafety, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
 import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
 import { restartInstance } from "@/bot/instance";
@@ -92,13 +92,12 @@ const { values: args } = parseArgs({
     "on-split": { type: "string", default: "ask" },
     /** Most Little Bells to use in a game. Default: the 5 free ones in Trial Mode, else no limit. */
     "max-bells": { type: "string" },
-    /** Little Bells never used without asking, and restarts for a new Next Row before and after them (also in the panel). */
+    /** Little Bells never used without asking (also in the panel). */
     "keep-bells": { type: "string", default: "0" },
     /** From this score on, no bells and no restarts (0: no target). */
     "target-score": { type: "string", default: "0" },
-    "restarts-first": { type: "string", default: "0" },
-    /** -1: no limit. */
-    "restarts-after": { type: "string", default: "0" },
+    /** Restarts for a new Next Row that a Little Bell is worth (0: never restart). */
+    "bell-worth": { type: "string", default: "0" },
     /** Restart the game for a new Next Row once, before the first move (to test it). */
     "reload-now": { type: "boolean", default: false },
     /** Lookahead rows and compared moves of the search (also adjustable in the panel). */
@@ -121,7 +120,7 @@ if (!["ask", "split", "rescue", "play", "stop"].includes(ON_SPLIT)) throw new Er
  * The search settings and the split mode are read from here before every move.
  */
 const control = new Control(
-  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, restartsFirst: Number(args["restarts-first"]) || 0, restartsAfter: Number(args["restarts-after"]) || 0, keepBells: Number(args["keep-bells"]) || 0, targetScore: Number(args["target-score"]) || 0 },
+  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, bellWorth: Number(args["bell-worth"]) || 0, keepBells: Number(args["keep-bells"]) || 0, targetScore: Number(args["target-score"]) || 0 },
   { instance: args.instance ?? "Wuwa", device: "" },
 );
 // The panel's settings survive restarts (per instance): saved on every change, restored at start.
@@ -135,8 +134,9 @@ const SETTINGS_FILE = join("bot-logs", `settings-${(args.instance ?? "Wuwa").rep
     if (given("depth")) delete saved.depth;
     if (given("candidates")) delete saved.candidates;
     if (given("on-split") || given("no-split")) delete saved.onSplit;
-    if (given("restarts-first")) delete saved.restartsFirst;
-    if (given("restarts-after")) delete saved.restartsAfter;
+    // Settings from before restarts and bells were weighed against each other.
+    if (saved.bellWorth === undefined && (saved.restartsFirst || saved.restartsAfter)) saved.bellWorth = BELL_WORTH;
+    if (given("bell-worth")) delete saved.bellWorth;
     if (given("target-score")) delete saved.targetScore;
     if (given("keep-bells")) delete saved.keepBells;
     control.restoreSettings(saved);
@@ -912,8 +912,9 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     return readingKey(reading) === readingKey(before);
   };
   let reloadNow = args["reload-now"];
-  /** Restarts tried on the current lost board. */
-  const lostBoard = { key: "", tried: 0 };
+  /** Restarts on this turn, and in the last turns (since the last bell). */
+  const triedNow = () => recording?.reloadsAt(turn) ?? 0;
+  const triedLately = () => recording?.reloadsAt(turn, turn - RECENT_TURNS + 1) ?? 0;
   /** Whether a Little Bell may still be used here ("Ask me" counts, until the bells to keep are reached). */
   const bellAllowed = () => {
     const mode = splitMode();
@@ -938,13 +939,10 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     recording?.addReload(turn, next, reading.next);
     log(rowKey(reading.next) === rowKey(next) ? "The same Next Row came back" : "The board is the same, with a new Next Row");
   };
-  /** Restarts the settings allow on one lost board, as far as the planning looks. */
-  const plannedRedraws = () => {
-    if (recording?.session.trialMode === true || done()) return 0;
-    const { restartsFirst: first, restartsAfter: after } = control.settings;
-    const all = bellAllowed() ? first : after < 0 ? PLANNED_REDRAWS : first + after;
-    return Math.min(PLANNED_REDRAWS, all);
-  };
+  /** Restarts the planning may count on per lost board. */
+  const plannedRedraws = () => (recording?.session.trialMode === true || done() || control.settings.bellWorth <= 0 ? 0 : PLANNED_REDRAWS);
+  /** Bells the planning may count on: none while restarts come first, or it would treat a bell as free. */
+  const plannedBells = () => bellAllowed() && plannedRedraws() === 0;
   /**
    * Not lost yet, but the best move often loses: restarts while another row can still save the
    * board. Once nothing survives, it may be too late for any row.
@@ -952,57 +950,51 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
   const restartEarly = async (blocks: Block[], next: RowCell[], move: SearchedMove): Promise<boolean> => {
     const redraws = plannedRedraws();
     const risk = move.samples > 0 ? move.losses / move.samples : 0;
-    const deadlock = !bellAllowed() && isDeadlock(move.result.blocks, turn + move.result.steps.length, seed++);
-    if (redraws === 0 || (risk < RISKY && !deadlock)) return false;
-    const key = `${turn} ${layoutKey(blocks)}`;
-    if (lostBoard.key !== key) Object.assign(lostBoard, { key, tried: recording?.reloadsAt(turn) ?? 0 });
-    const { restartsFirst: first, restartsAfter: after } = control.settings;
-    const allowed = bellAllowed() ? first : after < 0 ? Infinity : first + after;
-    if (deadlock) {
-      // As final as a lost board, one turn earlier: the same restarts, for as long as any row avoids it.
-      const out = chanceToAvoidDeadlock(blocks, turn, seed++);
-      const why = `Every move leads to a board that no Next Row can save; ${Math.round(100 * out)}% of new Next Rows avoid that`;
-      if (out === 0 || lostBoard.tried >= allowed) {
-        log(`${why}: playing on after ${lostBoard.tried} restarts`);
-        return false;
+    if (redraws === 0) return false;
+    const percent = (share: number) => `${Math.round(100 * share)}%`;
+    const { bellWorth } = control.settings;
+    // Once restarts cost more than a bell, the bell gets its turn when the board needs it.
+    const bell = bellAllowed();
+    const allowed = !bell || triedLately() < bellWorth;
+    const needed = Math.min(bell ? bellWorth : HOPELESS, restartsNeeded(move.result.blocks, turn + move.result.steps.length, seed++));
+    if (needed >= 2) {
+      const now = restartNow(blocks, turn, needed, seed++);
+      const why = `After the best move, the next turn should take ${needed >= HOPELESS ? "endless" : `about ${needed.toFixed(1)}`} restarts${bell && needed === bellWorth ? " or a bell" : ""}; ${percent(now.better)} of new Next Rows at least halve that`;
+      if (now.restart && allowed) {
+        log(`${why}: restarting the game now (${triedNow() + 1} this turn, ${triedLately() + 1} lately)`);
+        await reopenOnBoard(blocks, next);
+        return true;
       }
-      lostBoard.tried++;
-      log(`${why}: restarting the game (${lostBoard.tried} of ${allowed === Infinity ? "no limit" : allowed})`);
-      await reopenOnBoard(blocks, next);
-      return true;
+      log(`${why}: not restarting for that`);
     }
-    const limit = Math.min(MAX_EARLY_RESTARTS, allowed);
+    if (risk < RISKY) return false;
     const depth = Math.min(5, control.settings.depth[1]);
-    const found = lostBoard.tried < limit ? newRowSafety(blocks, next, turn, model, seed++, { bells: bellAllowed(), redraws, depth }) : { risk, share: 0 };
+    const found = allowed && triedNow() < MAX_EARLY_RESTARTS ? newRowSafety(blocks, next, turn, model, seed++, { bells: plannedBells(), redraws, depth }) : { risk, share: 0 };
     const safer = found.share;
     const why = `The best move loses in ${Math.round(100 * risk)}% of its futures; ${Math.round(100 * safer)}% of new Next Rows halve that (compared equally: ${Math.round(100 * found.risk)}%)`;
     if (safer < MIN_SAFER) {
-      log(`${why}: playing on after ${lostBoard.tried} restarts`);
+      log(`${why}: playing on after ${triedNow()} restarts`);
       return false;
     }
-    lostBoard.tried++;
-    log(`${why}: restarting the game early (${lostBoard.tried} of at most ${limit})`);
+    log(`${why}: restarting the game early (${triedNow() + 1} of at most ${MAX_EARLY_RESTARTS})`);
     await reopenOnBoard(blocks, next);
     return true;
   };
   /** Reopens the game for a new Next Row when the settings allow it and it can help; true when it did. */
   const reloadForNewRow = async (blocks: Block[], next: RowCell[], bellHelps: boolean): Promise<boolean> => {
     if (recording?.session.trialMode === true) return false;
-    const { restartsFirst: first, restartsAfter: after } = control.settings;
     const asked = reloadNow;
-    if (!asked && ((first <= 0 && after === 0) || done())) return false;
-    const key = `${turn} ${layoutKey(blocks)}`;
-    if (lostBoard.key !== key) Object.assign(lostBoard, { key, tried: recording?.reloadsAt(turn) ?? 0 });
+    if (!asked && plannedRedraws() === 0) return false;
     const bell = bellHelps && bellAllowed();
     const chance = chanceNewRowHelps(blocks, turn, seed++);
-    if (!asked && !shouldRestart({ first, after }, lostBoard.tried, bell, chance)) {
-      log(`No move survives; no (more) restarts after ${lostBoard.tried} (a new row helps ${Math.round(100 * chance)}% of the time)${bell ? ": a Little Bell is next" : ""}`);
+    const recent = triedLately();
+    const outlook = `a new row helps ${Math.round(100 * chance)}% of the time, ${recent} restarts in the last ${RECENT_TURNS} turns`;
+    if (!asked && !shouldRestart({ bellWorth: control.settings.bellWorth, recent, chance, bellAllowed: bell })) {
+      log(`No move survives, and restarting isn't worth it (${outlook})${bell ? ": a Little Bell is next" : ""}`);
       return false;
     }
     reloadNow = false;
-    lostBoard.tried++;
-    const limit = bell ? first : after < 0 ? "no limit" : first + after;
-    log(`${asked ? "As asked" : "No move survives"}: restarting the game for a new Next Row (${lostBoard.tried} of ${asked ? 1 : limit}; helps ${Math.round(100 * chance)}% of the time)`);
+    log(`${asked ? "As asked" : "No move survives"}: restarting the game for a new Next Row (${outlook})`);
     await reopenOnBoard(blocks, next);
     return true;
   };
@@ -1064,7 +1056,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const started = Date.now();
     // Early splits: only when the setting may split, and within the bells-per-turn limit.
     const earlySplits = (splitMode() === "ask" || splitMode() === "split") && splitsThisTurn < MAX_SPLITS_PER_TURN;
-    const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, bells: bellAllowed(), redraws: plannedRedraws(), lowValue: thresholds.watch };
+    const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, bells: plannedBells(), redraws: plannedRedraws(), lowValue: thresholds.watch };
     let decision =
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
     const shot = await look;
@@ -1085,15 +1077,18 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       moveNo--;
       continue;
     }
-    // Never into a deadlock while another move avoids it.
-    if (decision.kind === "move" && !bellAllowed()) {
-      const after = (m: SearchedMove) => chanceNewRowHelps(m.result.blocks, turn + m.result.steps.length, seed);
-      if (after(decision.move) === 0) {
-        const others = decision.ranking.filter((m) => !m.result.lost).map((m) => ({ m, chance: after(m) }));
-        const way = others.reduce<(typeof others)[number] | null>((a, b) => (b.chance > (a?.chance ?? 0) ? b : a), null);
+    // Not into a board that hardly any row can save, while another move avoids it.
+    if (decision.kind === "move") {
+      const after = (m: SearchedMove) => restartsNeeded(m.result.blocks, turn + m.result.steps.length, seed);
+      const needed = after(decision.move);
+      if (needed >= 4) {
+        const others = decision.ranking.filter((m) => !m.result.lost).map((m) => ({ m, needed: after(m) }));
+        const least = Math.min(...others.map((o) => o.needed));
+        // The ranking's best of those that are about as good.
+        const way = least <= needed / 2 ? others.find((o) => o.needed <= least + 1) : undefined;
         const block = way && blocks.find((b) => b.id === way.m.move.blockId);
         if (way && block) {
-          log(`The best move leads to a board that no Next Row can save: playing another one (${Math.round(100 * way.chance)}% of rows can save that)`);
+          log(`After the best move, only ${Math.round(100 / (needed + 1))}% of Next Rows can be survived: playing another one (${Math.round(100 / (way.needed + 1))}%)`);
           decision = { ...decision, block, move: way.m };
         }
       }

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { newId, type Block } from "@/domain/puzzle/engine";
 import { decodePng } from "@/bot/frame";
-import { UNLIMITED, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock, shouldRestart, targetReached } from "@/bot/reload";
+import { HOPELESS, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
 import { classifyPage } from "@/bot/vision";
 import type { Device } from "@/bot/device";
 import { findScreen, miniGamePage, restartGame } from "@/bot/restart";
@@ -12,21 +12,19 @@ const fixture = (name: string) => decodePng(readFileSync(join(__dirname, "fixtur
 const block = (row: number, col: number, w: number): Block => ({ id: newId(), row, col, w });
 
 describe("shouldRestart", () => {
-  it("restarts X times, leaves it to the bell, and goes on only without one", () => {
-    const rules = { first: 3, after: 2 };
-    expect(shouldRestart(rules, 2, true, 0.5)).toBe(true);
-    expect(shouldRestart(rules, 3, true, 0.5)).toBe(false);
-    expect(shouldRestart(rules, 3, false, 0.5)).toBe(true);
-    expect(shouldRestart(rules, 5, false, 0.5)).toBe(false);
-    expect(shouldRestart({ first: 0, after: UNLIMITED }, 500, false, 0.5)).toBe(true);
-    expect(shouldRestart({ first: 0, after: 0 }, 0, false, 0.5)).toBe(false);
+  const rules = { bellWorth: 10, recent: 0, chance: 0.5, bellAllowed: true };
+  it("prefers restarts and uses a bell only when they would take too long", () => {
+    expect(shouldRestart(rules)).toBe(true);
+    expect(shouldRestart({ ...rules, chance: 0.08 })).toBe(false);
+    // A board that keeps needing restarts.
+    expect(shouldRestart({ ...rules, recent: 8 })).toBe(true);
+    expect(shouldRestart({ ...rules, recent: 9 })).toBe(false);
   });
 
-  it("doesn't waste time when a new row rarely helps", () => {
-    const rules = { first: 3, after: UNLIMITED };
-    expect(shouldRestart(rules, 0, true, 0.05)).toBe(false);
-    expect(shouldRestart(rules, 0, false, 0.05)).toBe(true);
-    expect(shouldRestart(rules, 0, false, 0)).toBe(false);
+  it("has no limit without a bell, unless no row helps", () => {
+    expect(shouldRestart({ ...rules, bellAllowed: false, recent: 500, chance: 0.05 })).toBe(true);
+    expect(shouldRestart({ ...rules, bellAllowed: false, chance: 0 })).toBe(false);
+    expect(shouldRestart({ ...rules, bellAllowed: false, bellWorth: 0 })).toBe(false);
   });
 });
 
@@ -61,7 +59,11 @@ describe("isDeadlock", () => {
     const before = parse(["aaaa....", "bbb.....", "ccc.....", ".ddd.eee", "fffggg..", "hh.iijjj", "kkk.llll", "mmm..nnn", "oppqqqq."]);
     expect(isDeadlock(before, 621, 1)).toBe(false);
     expect(chanceToAvoidDeadlock(before, 621, 1)).toBeGreaterThan(0);
-  });
+    // So that is the turn to restart, not the next one.
+    expect(restartsNeeded(lost, 622, 1)).toBe(HOPELESS);
+    expect(restartNow(before, 621, HOPELESS, 1).restart).toBe(true);
+    expect(restartNow(before, 621, 0, 1, 10).restart).toBe(false);
+  }, 30_000);
 
   it("isn't about small blocks at the bottom", () => {
     expect(isDeadlock([block(9, 0, 4), block(9, 4, 3)], 300, 1)).toBe(false);

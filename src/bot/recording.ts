@@ -227,11 +227,11 @@ export class BotRecording {
   }
 
   /** Restarts already tried on this turn's board (a split makes it another board). */
-  reloadsAt(turn: number): number {
+  reloadsAt(turn: number, from = turn): number {
     let tried = 0;
     for (const e of this.session.events) {
-      if (e.type === "block-split" && e.turn === turn) tried = 0;
-      if (e.type === "reload" && e.turn === turn) tried++;
+      if ((e.type !== "block-split" && e.type !== "reload") || e.turn < from || e.turn > turn) continue;
+      tried = e.type === "reload" ? tried + 1 : 0;
     }
     return tried;
   }

@@ -54,8 +54,12 @@ model has the same bias. Both changes should help; neither is tested yet.
    `evaluate-bells`: `rescueSplits` only while bells are left. Then measure the current model again.
    **Add restarts too:** the bot can now reopen the game to replace a Next Row that no move survives (same board,
    new random row, about 2 minutes). Use its own rules in `src/bot/reload.ts`
-   (`chanceNewRowHelps`, `shouldRestart`, `targetReached`): some restarts, then a bell, then more restarts once no
-   bell is left, also early (`newRowSafety`) while a row can still save the board, and nothing more from 56,000 on. There is no limit per game, so show what 0, 5 and unlimited
+   (`shouldRestart`, `restartsNeeded`, `restartNow`, `newRowSafety`, `targetReached`). *Changed 25 December, 19:20:* there
+   are no fixed steps any more, and `shouldRestart` takes other arguments. Restarts come first, also early; a bell is
+   the last resort, when no move survives and restarts would cost more than `BELL_WORTH` (10). Plan without counting
+   on bells. Acting two rows from the top is early enough: 0 of 91 real boards 8 rows high were beyond saving, against
+   6 of 80 boards 9 rows high. Nothing more is used from 56,000 on.
+   There is no limit per game, so show what 0, 5 and unlimited
    restarts each give. Report bells and restarts used.
 1. **Let the model see dogs coming.** Give the network one new input, rows until the next dog, with its
    weights starting at zero so the current model can be kept. In planning and search, mark the dog in
