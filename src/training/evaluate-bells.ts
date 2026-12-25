@@ -27,11 +27,8 @@ import {
   MIN_SAFER,
   PLANNED_REDRAWS,
   RISKY,
-  type RestartRules,
-  UNLIMITED,
   chanceNewRowHelps,
   newRowSafety,
-  shouldRestart,
 } from "@/bot/reload";
 import { refillUntilPlayable } from "@/training/game-simulation";
 import { NeuralBoardValueModel, type ValueNetworkFile } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
@@ -54,6 +51,22 @@ const { values: args } = parseArgs({
     jobs: { type: "string" },
   },
 });
+
+/**
+ * The bot's restart rules as of 25 December, 18:20 (kept here: the bot has since moved to a per-board
+ * choice between a restart and a bell, `restartNow` / `bellRow` in reload.ts, which this doesn't follow yet).
+ */
+const UNLIMITED = -1;
+const MIN_HELP = 0.1;
+const MIN_HELP_NO_BELL = 0.01;
+interface RestartRules {
+  first: number;
+  after: number;
+}
+function shouldRestart({ first, after }: RestartRules, tried: number, bellAllowed: boolean, chance: number): boolean {
+  const limit = bellAllowed ? first : after === UNLIMITED ? Infinity : first + after;
+  return tried < limit && chance >= (bellAllowed ? MIN_HELP : MIN_HELP_NO_BELL);
+}
 
 /** Real games score about 47.4 points per turn (45,476 in 959 turns). */
 const POINTS_PER_TURN = 47.4;

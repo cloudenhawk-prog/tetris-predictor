@@ -20,7 +20,9 @@ Paused here on purpose, to hear the other computer's new insight before going on
   restarts more, and restarts early on risky boards (`newRowSafety`). Nothing is spent from 56,000 on. `--restarts
   0:0,0:5,5:5,5:-1` compares settings and reports bells and restarts used. The search runs 4-20 rounds per move
   (`--min-rounds`, `--rounds`): the old 0-6 was far weaker than the bot, which always thinks at least 1.5 s.
-  **Not run yet under these rules.** Every earlier `evaluate-bells` number is void.
+  **Not run yet under these rules.** Every earlier `evaluate-bells` number is void. **Out of date already:** it follows
+  the bot's restart rules as of 18:20 (kept in the file itself). The bot has since moved to a per-board choice between a
+  restart and a bell (`restartNow`, `bellRow` in `reload.ts`). Bring it in line with that before trusting its numbers.
 - **Steps 3-4 in `train.ts`:**
   - `--late-start 0.6 --random-start 0.3` puts about half the practised turns past turn 257.
   - The best network is now picked on full games **plus** games from turn 300 (`playGame` takes a start turn).
