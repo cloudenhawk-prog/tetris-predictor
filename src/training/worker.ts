@@ -2,7 +2,9 @@ import { parentPort } from "node:worker_threads";
 import { createRng } from "@/domain/puzzle/row-generator";
 import { NeuralBoardValueModel } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 import { WeightedLinearScoringModel } from "@/infrastructure/puzzle/weighted-linear-scoring-model";
+import { playPriced } from "@/training/priced-play";
 import { SelfPlayGenerator, type SelfPlayConfig } from "@/training/self-play";
+import { NO_CONDITIONS } from "@/application/puzzle/planning/prices";
 import { DEFAULT_SEARCH_OPTIONS } from "@/application/puzzle/planning/move-search";
 import { type Policy, heuristicPolicy, playGame, randomPolicy, searchPolicy, valuePolicy } from "@/training/game-simulation";
 import type { EvaluationPolicy, EvaluationSearch, WorkerRequest, WorkerResponse } from "@/training/worker-protocol";
@@ -43,11 +45,18 @@ port.on("message", (message: WorkerRequest) => {
       break;
     }
     case "evaluate": {
+      if (model) model.conditions = NO_CONDITIONS;
       const policy = policyFor(message.policy, message.search);
       const rows = config?.planner.rowGeneration;
       if (!rows) throw new Error("Worker not initialised");
       const results = message.seeds.map((seed) => playGame(policy, createRng(seed), rows, message.maxTurns, message.startTurn));
       post({ type: "evaluated", results });
+      break;
+    }
+    case "evaluate-priced": {
+      if (!model || !config) throw new Error("Worker not initialised");
+      const [m, { planner }] = [model, config];
+      post({ type: "evaluated-priced", results: message.starts.map((start) => playPriced(m, planner, start, message.prices, message.maxTurns)) });
       break;
     }
   }

@@ -4,7 +4,8 @@
  *   npm run train                    # continue improving the app's model (60 min)
  *   npm run train -- --minutes 10    # shorter session
  *   npm run train -- --fresh         # start over from random weights
- *   npm run train -- --late-start 0.6 --restart-cost 2   # more late-game practice; the model restarts for a new row
+ *   npm run train -- --late-start 0.6   # more late-game practice
+ *   npm run train -- --priced --out path/to/new.json   # the new design (docs/next-model.md)
  *
  * Workers play games with the current network (ε-greedy) and produce TD
  * targets; the main thread fits the network on a replay buffer and broadcasts
@@ -18,13 +19,16 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_ROW_GENERATION, createRng } from "@/domain/puzzle/row-generator";
 import { DEFAULT_PLANNER_OPTIONS } from "@/application/puzzle/planning/move-planner";
+import { BELL_PRICE, LOSS_PRICE, type Prices, RESTART_PRICE } from "@/application/puzzle/planning/prices";
 import {
   DEFAULT_HIDDEN_LAYERS,
   NeuralBoardValueModel,
   type ValueNetworkFile,
 } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
-import { AdamTrainer } from "@/infrastructure/puzzle/value-network/mlp";
-import { BOARD_INPUT_SIZE } from "@/infrastructure/puzzle/value-network/board-encoder";
+import { AdamTrainer, Mlp } from "@/infrastructure/puzzle/value-network/mlp";
+import { BOARD_INPUT_SIZE, PRICED_INPUT_SIZE } from "@/infrastructure/puzzle/value-network/board-encoder";
+import { type PricedStart, summarizePriced } from "@/training/priced-play";
+import { loadRealBoards } from "@/training/real-boards";
 import { ReplayBuffer } from "@/training/replay-buffer";
 import type { SelfPlayConfig } from "@/training/self-play";
 import { summarize } from "@/training/game-simulation";
@@ -52,17 +56,21 @@ const { values: args } = parseArgs({
     /** Games starting late (0 = judge on full games only), and their start turn. */
     "eval-late-games": { type: "string", default: "110" },
     "eval-late-turn": { type: "string", default: "300" },
-    /** Share of episodes starting at full difficulty, between the end of the ramp and --late-max-turn. */
-    "late-start": { type: "string", default: "0" },
+    /** Share of episodes starting at full difficulty, between the end of the ramp and --late-max-turn. Default 0 (priced: 0.25). */
+    "late-start": { type: "string" },
     "late-max-turn": { type: "string", default: "1100" },
     /** Share of the other episodes starting at a random early turn. */
     "random-start": { type: "string", default: "0.5" },
-    /** Value a restart for a new Next Row costs (unset: no restarts); see SelfPlayConfig. */
-    "restart-cost": { type: "string" },
-    "restart-rows": { type: "string", default: "4" },
-    "max-restarts-per-board": { type: "string", default: "8" },
-    /** Only boards whose best value is below this are checked for a restart (default: all). */
-    "restart-check-below": { type: "string" },
+    /**
+     * The new design (docs/next-model.md): the model knows and weighs the prices of a restart, a bell and losing.
+     * Continues from an older model by adding the new inputs. Changes the defaults of the options marked (priced).
+     */
+    priced: { type: "boolean", default: false },
+    "loss-price": { type: "string", default: String(LOSS_PRICE) },
+    /** Share of episodes starting on a board from a real game. (priced: 0.33) */
+    "real-start": { type: "string" },
+    /** How far the playing network moves towards the trained one per iteration; 1 is all the way. (priced: 0.2) */
+    average: { type: "string" },
     hidden: { type: "string", default: DEFAULT_HIDDEN_LAYERS.join(",") },
     out: { type: "string", default: DEFAULT_WEIGHTS_PATH },
     checkpoint: { type: "string", default: "training-output/latest.json" },
@@ -80,22 +88,22 @@ const startedAt = Date.now();
 const deadline = startedAt + num("minutes") * 60_000;
 const iterations = num("iterations");
 
+const priced = args.priced;
+/** An option whose default depends on the design. */
+const either = (key: "late-start" | "real-start" | "average", plain: number, withPrices: number) => (args[key] === undefined ? (priced ? withPrices : plain) : Number(args[key]));
+const returnConfig = priced ? { ...DEFAULT_PLANNER_OPTIONS.returnConfig, lossPrice: num("loss-price") } : DEFAULT_PLANNER_OPTIONS.returnConfig;
+
 const config: SelfPlayConfig = {
-  planner: { ...DEFAULT_PLANNER_OPTIONS, rowGeneration: DEFAULT_ROW_GENERATION },
+  planner: { ...DEFAULT_PLANNER_OPTIONS, rowGeneration: DEFAULT_ROW_GENERATION, returnConfig },
   maxEpisodeTurns: 2000,
   randomStartChance: num("random-start"),
   maxStartTurn: DEFAULT_ROW_GENERATION.schedule.rampEndTurn + 50,
   maxRandomStartRows: 4,
-  lateStartChance: num("late-start"),
+  lateStartChance: either("late-start", 0, 0.25),
   lateStartTurns: [DEFAULT_ROW_GENERATION.schedule.rampEndTurn, num("late-max-turn")],
-  ...(args["restart-cost"] === undefined
-    ? {}
-    : {
-        restartCost: num("restart-cost"),
-        restartRows: num("restart-rows"),
-        maxRestartsPerBoard: num("max-restarts-per-board"),
-        ...(args["restart-check-below"] === undefined ? {} : { restartCheckBelow: num("restart-check-below") }),
-      }),
+  priced,
+  realStartChance: either("real-start", 0, 0.33),
+  realBoards: either("real-start", 0, 0.33) > 0 ? loadRealBoards(false) : [],
 };
 
 function loadStartingModel(): NeuralBoardValueModel | null {
@@ -105,7 +113,8 @@ function loadStartingModel(): NeuralBoardValueModel | null {
     const loaded = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync(path, "utf8")) as ValueNetworkFile);
     // Keep the network, but train against the current game config.
     console.log(`Continuing from ${path}`);
-    return new NeuralBoardValueModel(loaded.network, config.planner.returnConfig, config.planner.rowGeneration.schedule);
+    const network = priced && !loaded.priced ? loaded.network.widenInput(PRICED_INPUT_SIZE) : loaded.network;
+    return new NeuralBoardValueModel(network, config.planner.returnConfig, config.planner.rowGeneration.schedule);
   } catch (error) {
     console.log(`Cannot continue from ${path} (${(error as Error).message}); starting fresh`);
     return null;
@@ -114,19 +123,40 @@ function loadStartingModel(): NeuralBoardValueModel | null {
 const continued = loadStartingModel();
 const model =
   continued ??
-  NeuralBoardValueModel.create(args.hidden.split(",").map(Number), rng, config.planner.returnConfig, config.planner.rowGeneration.schedule);
+  NeuralBoardValueModel.create(args.hidden.split(",").map(Number), rng, config.planner.returnConfig, config.planner.rowGeneration.schedule, priced ? PRICED_INPUT_SIZE : BOARD_INPUT_SIZE);
+if (model.priced !== priced) throw new Error(priced ? "The model has no inputs for prices" : "This model was trained with prices: use --priced");
+/** Plays the games, is evaluated and saved: follows the trained network slowly, so its own value estimates can't run away. */
+const player = new NeuralBoardValueModel(new Mlp([...model.network.sizes], model.network.params.slice()), model.returnConfig, model.schedule);
+const averageRate = either("average", 1, 0.2);
 const startLr = args.lr === undefined ? (continued ? 1e-4 : 5e-4) : Number(args.lr);
 
 const trainer = new AdamTrainer(model.network, startLr);
-const buffer = new ReplayBuffer(num("buffer"), BOARD_INPUT_SIZE);
+const buffer = new ReplayBuffer(num("buffer"), model.network.inputSize);
 const pool = await WorkerPool.start(num("workers"), seed, config, model.toFile());
 const evalSeeds = Array.from({ length: num("eval-games") }, (_, i) => 1_000_000 + i);
 const batchIndices = new Uint32Array(num("batch"));
 const lateSeeds = Array.from({ length: num("eval-late-games") }, (_, i) => 2_000_000 + i);
 const evalSettings = { games: evalSeeds.length, maxTurns: num("eval-max-turns"), lateGames: lateSeeds.length, lateTurn: num("eval-late-turn") };
 
+/** Rounds to the goal from an empty board, and the next 300 turns from boards of real games the model never saw. */
+const GOAL_TURNS = 1182;
+const heldOut = priced ? loadRealBoards(true).filter((board) => board.turn >= config.planner.rowGeneration.schedule.rampEndTurn) : [];
+const REAL_PRICES: Prices = { restart: RESTART_PRICE, bell: BELL_PRICE };
+
+/** The three-way choice at the real prices, and with nothing to spend. The score is work saved: see `playPriced`. */
+const evaluatePriced = async (label: string) => {
+  const full: PricedStart[] = evalSeeds.map((s) => ({ seed: s }));
+  const real: PricedStart[] = lateSeeds.map((s, i) => ({ seed: s, board: heldOut[Math.floor(((i + 0.5) * heldOut.length) / lateSeeds.length)]! }));
+  const rounds = summarizePriced(await pool.evaluatePriced(full, REAL_PRICES, GOAL_TURNS));
+  const boards = summarizePriced(await pool.evaluatePriced(real, REAL_PRICES, 300));
+  const bare = summarizePriced(await pool.evaluatePriced(full, { restart: null, bell: null }, GOAL_TURNS));
+  console.log(`  ${label}: ${rounds.text}\n    300 turns from real boards: ${boards.text}\n    nothing to spend: ${bare.text}`);
+  return { rounds, boards, bare, score: rounds.score + boards.score };
+};
+
 /** Full games, and games from the late start turn; the score is the sum of both means. */
-const evaluateNetwork = async (label: string) => {
+const evaluateNetwork = async (label: string): Promise<{ score: number } & Record<string, unknown>> => {
+  if (priced) return evaluatePriced(label);
   const summary = summarize(await pool.evaluate("network", evalSeeds, num("eval-max-turns")));
   const late = lateSeeds.length
     ? summarize(await pool.evaluate("network", lateSeeds, num("eval-max-turns"), undefined, num("eval-late-turn")))
@@ -154,14 +184,14 @@ async function baselineScore(): Promise<number> {
   if (params.length !== model.network.params.length) return -Infinity;
   await pool.setWeights(params);
   const summary = await evaluateNetwork(`baseline ${args.out}`);
-  await pool.setWeights(model.network.params);
+  await pool.setWeights(player.network.params);
   return summary.score;
 }
 let bestScore = await baselineScore();
 
 const save = (path: string, notes: Record<string, unknown>) => {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(model.toFile(notes)));
+  writeFileSync(path, JSON.stringify(player.toFile(notes)));
 };
 
 console.log(`Training with ${pool.size} workers, ${num("decisions")} decisions/iteration, seed ${seed}`);
@@ -178,6 +208,7 @@ for (let it = 1; it <= iterations && Date.now() < deadline; it++) {
   const episodes = generated.flatMap((g) => g.episodes);
   const late = generated.reduce((a, g) => a + g.lateDecisions, 0);
   const restarts = generated.reduce((a, g) => a + g.restarts, 0);
+  const bells = generated.reduce((a, g) => a + g.bells, 0);
   for (const g of generated) {
     buffer.add(g.inputs, g.targets);
     fresh += g.targets.length;
@@ -188,7 +219,9 @@ for (let it = 1; it <= iterations && Date.now() < deadline; it++) {
   for (let s = 0; s < steps; s++) {
     loss += trainer.trainBatch(buffer.inputs, buffer.targets, buffer.sampleIndices(batchIndices.length, rng, batchIndices));
   }
-  await pool.setWeights(model.network.params);
+  const { params } = player.network;
+  for (let i = 0; i < params.length; i++) params[i]! += averageRate * (model.network.params[i]! - params[i]!);
+  await pool.setWeights(params);
   const t2 = Date.now();
 
   const fromStart = episodes.filter((e) => e.startTurn <= 3);
@@ -196,7 +229,7 @@ for (let it = 1; it <= iterations && Date.now() < deadline; it++) {
   console.log(
     `it ${it} | loss ${(loss / steps).toExponential(2)} | ε ${epsilon.toFixed(3)} | lr ${trainer.learningRate.toExponential(1)}` +
       ` | episodes ${episodes.length} (from start: ${fromStart.length}, mean ${meanLen.toFixed(0)} turns)` +
-      ` | late ${((100 * late) / Math.max(1, fresh)).toFixed(0)}%${restarts ? `, ${restarts} restarts (${((1000 * restarts) / Math.max(1, fresh)).toFixed(1)} per 1000 moves)` : ""}` +
+      ` | late ${((100 * late) / Math.max(1, fresh)).toFixed(0)}%${restarts ? `, ${restarts} restarts (${((1000 * restarts) / Math.max(1, fresh)).toFixed(1)} per 1000 moves), ${bells} bells` : ""}` +
       ` | play ${((t1 - t0) / 1000).toFixed(1)}s train ${((t2 - t1) / 1000).toFixed(1)}s`,
   );
 

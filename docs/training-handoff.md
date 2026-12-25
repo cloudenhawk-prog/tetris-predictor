@@ -1,74 +1,58 @@
 # Model training: status and next run
 
-**Status (25 December 2026): ready, start with step 0.** The event ends 27 December at 22:00, so a model is most
-useful before then: if time is short, do steps 0, 2, 3 and 5-7, and leave step 1 for later.
-**After the runs that end around 20:05:** write down and push their results, then wait. The next model gets a new design,
-[next-model.md](next-model.md), which replaces steps 1 and 3.
-The game's rules as we know them are in [game-findings.md](game-findings.md); how the model works is in the README.
+**Status (25 December 2026, evening): the new design is built. Train it tonight, following "Tonight" below.** It
+replaces the older steps 0, 1 and 3 further down. What it is and why: [next-model.md](next-model.md). The game's rules
+as we know them: [game-findings.md](game-findings.md). The event ends 27 December at 22:00.
 
-## Answer to the return note (25 December, 20:25)
+The training computer does all training and long tests; the main computer writes the code and plays. Never replace
+`weights.json`: the main computer switches models after testing. `W` below is `src/infrastructure/puzzle/value-network`.
 
-- **Bug fixed, pull first:** a simulated restart on a dog's turn deleted the dog, in `self-play.ts` and `evaluate-bells`
-  (`BombClock.isDue` moves on when asked, so ask once a turn).
-- **`late` looks like the best model so far**, network alone on the same 64 seeds and today's rows:
+## Tonight
 
-  | Mean turns | Current | late | restarts |
-  | --- | --- | --- | --- |
-  | Full games | 273 ± 14 | **311 ± 15** | 241 ± 14 |
-  | More turns from turn 300 | 81 ± 9 | **110 ± 14** | 102 ± 13 |
+1. **Pull, then `npm test`.** All 110 tests should pass.
+2. **Try both starting points, 20 minutes each**, one after the other:
+   - `npm run train -- --priced --minutes 20 --lr 0.0003 --from W/weights-candidate-late.json --out training-output/priced-late.json --checkpoint training-output/priced-late-latest.json`
+   - `npm run train -- --priced --minutes 20 --fresh --hidden 256,128 --out training-output/priced-fresh.json --checkpoint training-output/priced-fresh-latest.json`
+3. **Check before the long run.** Each evaluation prints three lines: rounds to 56,000, 300 turns from real boards,
+   and rounds with nothing to spend. Healthy means:
+   - the scores rise from one evaluation to the next
+   - "expected … too much" moves towards 0 and stays there (above +30 and rising means the values run away)
+   - "nothing to spend" doesn't get clearly fewer turns: else it became careless
 
-- **Do now:** `calibrate-safety` for `late`, then `evaluate-bells` for `weights.json` and `late` on the same seeds with
-  `--restarts 5:-1`. Its restart rules are older than the bot's, but the same for both, so the comparison is fair.
-  Write the results under this list and push them. Leave `restarts` out. Don't replace `weights.json`.
-- **Then wait, and don't change code:** the main computer is building the new design (encoder, self-play, training,
-  `evaluate-bells`) and will hand over the training run here. All training happens on the training computer.
-- **Don't run the old plan's restart-decision training** (point 3 under Next). A lost game costs it at most 50 turns, so
-  with a restart cost of 10 it would rather lose than restart five times. The new design,
-  [next-model.md](next-model.md), adds a price for losing.
+   If neither is healthy, don't start the long run. Write down the numbers here and push.
+4. **The long run, about 7 hours**, from the one with the higher score. If they're close, take `priced-late`.
+   `npm run train -- --priced --minutes 420 --lr 0.0003 --eval-games 220 --eval-late-games 220 --eval-every 50 --from training-output/priced-late.json --out W/weights-candidate-priced.json`
+5. **Compare** (first `npm run calibrate-safety -- --weights …` for `late` and `priced`), on the same seeds:
+   `npm run evaluate-bells -- --games 44 --weights …` for `weights.json`, `weights-candidate-late.json` and
+   `weights-candidate-priced.json`. It picks the right rules itself: today's bot rules for the older two, the three-way
+   choice for the new one. If it takes over 2 hours, use fewer games, but the same for all.
+6. **Write the results under this list and push them** with the new weights and thresholds, even if they're bad.
 
-## Return note from the training computer (25 December, evening)
+If `evaluate-bells` with `--restarts 5:-1` from the last handoff is already done, add its results too. If not, skip it.
+That option is gone: `--rules bot` now follows the bot's current rules.
 
-Paused here on purpose, to hear the other computer's new insight before going on. `weights.json` is **unchanged**.
+## What changed in the code
 
-**Done**
-- **Step 2, rows refit** on all 10 recordings (3,503 rows). Empty-cell layouts now match exactly. The fitted ramp
-  ended at turn 212, but 257 fits the widths in turns 30-299 better, so the ramp still runs 0-257. Still about
-  4 points too many 3-wide blocks in turns 100-299: a linear ramp can't fix that.
-- **Step 0, `evaluate-bells` rewritten** (after the 18:00 correction). It now plays whole sessions as the bot does:
-  3 rounds sharing 10 bells. The search counts on a bell only while one may be used (`rescueSplits`) and on the
-  restarts the settings allow (`redraws`). It restarts on lost boards (`shouldRestart`), then uses a bell, then
-  restarts more, and restarts early on risky boards (`newRowSafety`). Nothing is spent from 56,000 on. `--restarts
-  0:0,0:5,5:5,5:-1` compares settings and reports bells and restarts used. The search runs 4-20 rounds per move
-  (`--min-rounds`, `--rounds`): the old 0-6 was far weaker than the bot, which always thinks at least 1.5 s.
-  **Not run yet under these rules.** Every earlier `evaluate-bells` number is void. **Out of date already:** it follows
-  the bot's restart rules as of 18:20 (kept in the file itself). The bot has since moved to a per-board choice between a
-  restart and a bell (`restartNow`, `bellRow` in `reload.ts`). Bring it in line with that before trusting its numbers.
-- **Steps 3-4 in `train.ts`:**
-  - `--late-start 0.6 --random-start 0.3` puts about half the practised turns past turn 257.
-  - The best network is now picked on full games **plus** games from turn 300 (`playGame` takes a start turn).
-  - `--restart-cost` adds the new restart decision: at a board whose best value is below
-    `--restart-check-below` (or lost), compare the average best value over 4 random rows, minus the cost, with
-    the row coming. Restart when that's higher (at most 8 times per board), and train the board towards the
-    better value.
-  - Cost 10 with check-below 21.5 (the current model's Watch) gives about 3 restarts per 1,000 moves. Cost 6
-    gives 14, cost 1 gives 170.
-  - Self-play has no bells: the network has no input for bells left.
+- **`--priced`** trains the new design: 10 more inputs (mix of block sizes, next dog, prices of a restart and a bell),
+  and each board's target is the best of playing, restarting and using a bell. Losing costs 400 (`--loss-price`).
+  Prices vary per practice game, and are sometimes "not available".
+- A third of the practice starts on real boards, from all recordings except two long games kept for testing.
+- The network that plays and is saved follows the trained one slowly (`--average`), against values running away.
+- The best model is chosen by score: turns, minus 13 per restart, 130 per bell and 400 for losing.
+- Fixed: a simulated restart on a dog's turn deleted the dog. `--restart-cost` is gone, replaced by `--priced`.
 
-**Trained (under the old plan, 150 min each, from `weights.json`, ended before the restart decision existed)**
-- `weights-candidate-late.json`: late practice, no restarts. This is the comparison without early restarts.
-- `weights-candidate-restarts.json`: late practice, up to 8 restarts per episode, but only once a board is lost.
-- Training's own check (network alone, no search or bells; 110 full games plus 110 from turn 300, the same seeds for
-  both): **late** got 283 mean turns and 104 more from turn 300; **restarts** got 266 and 98. The current model wasn't run
-  on these seeds and today's rows. On the old seeds it gave about 253 and 83, so both candidates look somewhat better,
-  `late` the most.
-- Neither has safety thresholds or an `evaluate-bells` result yet.
+## Results so far
 
-**Next, when we go on**
-1. `calibrate-safety` for both candidates.
-2. `evaluate-bells` for `weights.json` and both candidates, on the same seeds.
-3. Train with the restart decision:
-   `npm run train -- --minutes 150 --late-start 0.6 --random-start 0.3 --restart-cost 10 --restart-check-below 21.5 --from src/infrastructure/puzzle/value-network/weights.json --out src/infrastructure/puzzle/value-network/weights-candidate-restart-decision.json`
-4. Compare all of them, and switch only if the best round is clearly higher.
+Rows are refit on 10 recordings (3,503 rows). Two models were trained for 150 minutes under the old plan. Network
+alone, on the same 64 seeds:
+
+| Mean turns | Current | late | restarts |
+| --- | --- | --- | --- |
+| Full games | 273 ± 14 | **311 ± 15** | 241 ± 14 |
+| More turns from turn 300 | 81 ± 9 | **110 ± 14** | 102 ± 13 |
+
+`late` (more late-game practice) is probably better than the current model. `restarts` (restarts only on lost boards)
+isn't worth continuing. Neither has had a full test yet.
 
 ## The goal
 

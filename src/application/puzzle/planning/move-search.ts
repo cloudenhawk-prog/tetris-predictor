@@ -1,15 +1,18 @@
-import { type Block, HOLD, type RowCell, isRefillRequired, resolvePlayerMove, settle, splitBlock } from "@/domain/puzzle/engine";
-import { createRng, generateRow } from "@/domain/puzzle/row-generator";
+import { type Block, type RowCell, resolvePlayerMove } from "@/domain/puzzle/engine";
+import { createRng, generateRow, rowsUntilDog } from "@/domain/puzzle/row-generator";
 import type { BoardValueModel } from "@/application/puzzle/contracts/move-analysis";
 import {
   DEFAULT_PLANNER_OPTIONS,
   type MovePlannerOptions,
   type PlannedMove,
-  planMove,
   planMoves,
   refillRowSource,
 } from "@/application/puzzle/planning/move-planner";
+import type { Conditions } from "@/application/puzzle/planning/prices";
 import { moveReturn } from "@/application/puzzle/planning/return-model";
+import { bestRescueSplit, chooseThreeWay } from "@/application/puzzle/planning/three-way";
+
+export { bestRescueSplit };
 
 export interface MoveSearchOptions {
   /** How many of the best one-step moves get searched deeper. */
@@ -31,6 +34,11 @@ export interface MoveSearchOptions {
    * restarts the game for that), before a last-resort split.
    */
   redraws?: number;
+  /**
+   * For models trained with prices, instead of the two above: the simulated player chooses between
+   * playing, a restart and a bell at every step, and pays for them. The model must have the same conditions.
+   */
+  conditions?: Conditions;
 }
 
 export const DEFAULT_SEARCH_OPTIONS: MoveSearchOptions = { candidates: 6, depth: 3 };
@@ -44,33 +52,6 @@ export interface SearchedMove extends PlannedMove {
   losses: number;
   /** Simulated futures that needed a last-resort split (with `rescueSplits`). */
   rescues: number;
-}
-
-/**
- * The split that saves a doomed decision point: of every block worth splitting,
- * the one whose settled board has the best surviving move. Null when none saves it.
- * `block` is the block to split, as it was before the split.
- */
-export function bestRescueSplit(
-  blocks: Block[],
-  incoming: RowCell[],
-  turn: number,
-  valueModel: BoardValueModel,
-  seed: number,
-  planner: MovePlannerOptions = DEFAULT_PLANNER_OPTIONS,
-): { block: Block; board: Block[]; planned: PlannedMove } | null {
-  let rescue: { block: Block; board: Block[]; planned: PlannedMove } | null = null;
-  for (const block of blocks) {
-    if (block.w <= 1) continue;
-    const board = settle(splitBlock(blocks, block.id)).blocks;
-    const options = isRefillRequired(board, false)
-      ? [planMove(board, HOLD, incoming, turn, valueModel, seed, planner)]
-      : planMoves(board, incoming, turn, valueModel, seed, planner);
-    for (const planned of options) {
-      if (!planned.result.lost && (!rescue || planned.value > rescue.planned.value)) rescue = { block, board, planned };
-    }
-  }
-  return rescue;
 }
 
 /**
@@ -114,6 +95,8 @@ export function* searchMoves(
 
   const replyPlanner: MovePlannerOptions = { ...planner, refillSamples: 1 };
   const { discount } = planner.returnConfig;
+  const { conditions } = options;
+  const dogAt = (t: number) => (conditions && conditions.nextDog !== null ? rowsUntilDog(conditions.nextDog, t) === 0 : undefined);
   const totals = new Map<SearchedMove, number>();
 
   for (let round = 0; ; round++) {
@@ -126,9 +109,16 @@ export function* searchMoves(
       let factor = 1;
       let rescued = false;
       for (let d = 0; d < options.depth; d++) {
-        let row = generateRow(rows, t, planner.rowGeneration);
+        let row = generateRow(rows, t, planner.rowGeneration, dogAt(t));
+        const choice = conditions ? chooseThreeWay(board, row, t, valueModel, conditions, roundSeed + d, replyPlanner) : null;
+        if (choice && choice.kind !== "play") {
+          // What the board is worth after paying is already in the choice's value.
+          if (choice.kind === "bell") candidate.rescues++;
+          future += factor * choice.value;
+          break;
+        }
         const reply = () => planMoves(board, row, t, valueModel, roundSeed + d, replyPlanner).reduce((a, b) => (b.value > a.value ? b : a));
-        let best = reply();
+        let best = choice?.best ?? reply();
         // From their own sequence: the rows after these stay the same for every candidate.
         const others = best.result.lost && options.redraws ? createRng(roundSeed + 7919 * (d + 1)) : null;
         for (let i = 0; others && best.result.lost && i < options.redraws!; i++) {

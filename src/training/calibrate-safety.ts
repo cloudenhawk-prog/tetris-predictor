@@ -14,7 +14,8 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
-import { planMoves } from "@/application/puzzle/planning/move-planner";
+import { DEFAULT_PLANNER_OPTIONS, planMoves } from "@/application/puzzle/planning/move-planner";
+import { BELL_PRICE, RESTART_PRICE } from "@/application/puzzle/planning/prices";
 import type { Block } from "@/domain/puzzle/engine";
 import { DEFAULT_THRESHOLDS, type SafetyThresholds, type SavedThresholds, THRESHOLDS_FILE, modelId } from "@/bot/safety";
 import type { RecordingSession } from "@/features/puzzle/recording/game-recording";
@@ -61,11 +62,14 @@ if (ordinaryCount < 100) throw new Error(`Only ${ordinaryCount} recorded boards:
 
 function valuesOf(weights: string): { ordinary: number[]; beforeSplit: number[] } {
   const model = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync(weights, "utf8")) as ValueNetworkFile);
+  // Models trained with prices are judged as the bot uses them.
+  model.conditions = { restart: RESTART_PRICE, bell: BELL_PRICE, nextDog: null };
+  const planner = { ...DEFAULT_PLANNER_OPTIONS, returnConfig: model.returnConfig };
   const ordinary: number[] = [];
   const beforeSplit: number[] = [];
   for (const b of boards) {
-    const moves = planMoves(b.blocks, b.next, b.turn, model, 1).filter((m) => !m.result.lost);
-    const value = moves.length ? Math.max(...moves.map((m) => m.value)) : 0;
+    const moves = planMoves(b.blocks, b.next, b.turn, model, 1, planner).filter((m) => !m.result.lost);
+    const value = moves.length ? Math.max(...moves.map((m) => m.value)) : -(model.returnConfig.lossPrice ?? 0);
     (b.beforeSplit ? beforeSplit : ordinary).push(value);
   }
   return { ordinary: ordinary.sort((a, b) => a - b), beforeSplit };

@@ -6,7 +6,8 @@ import {
   type ReturnConfig,
   maxReturn,
 } from "@/application/puzzle/planning/return-model";
-import { BOARD_INPUT_SIZE, encodeBoard } from "@/infrastructure/puzzle/value-network/board-encoder";
+import { type Conditions, NO_CONDITIONS } from "@/application/puzzle/planning/prices";
+import { BOARD_INPUT_SIZE, PRICED_INPUT_SIZE, encodeBoard } from "@/infrastructure/puzzle/value-network/board-encoder";
 import { Mlp, type MlpSnapshot } from "@/infrastructure/puzzle/value-network/mlp";
 
 export const DEFAULT_HIDDEN_LAYERS = [128, 64];
@@ -26,7 +27,9 @@ export interface ValueNetworkFile {
  * of `maxReturn` to keep outputs near [0, 1].
  */
 export class NeuralBoardValueModel implements BoardValueModel {
-  private readonly input = new Float32Array(BOARD_INPUT_SIZE);
+  private readonly input: Float32Array;
+  /** What applies now: prices and the next dog. Set before planning; models without inputs for it ignore it. */
+  conditions: Conditions = NO_CONDITIONS;
   readonly scale: number;
 
   constructor(
@@ -34,9 +37,10 @@ export class NeuralBoardValueModel implements BoardValueModel {
     readonly returnConfig: ReturnConfig = DEFAULT_RETURN_CONFIG,
     readonly schedule: DifficultySchedule = DEFAULT_ROW_GENERATION.schedule,
   ) {
-    if (network.inputSize !== BOARD_INPUT_SIZE) {
-      throw new Error(`Network expects ${network.inputSize} inputs, encoder produces ${BOARD_INPUT_SIZE}`);
+    if (network.inputSize !== BOARD_INPUT_SIZE && network.inputSize !== PRICED_INPUT_SIZE) {
+      throw new Error(`Network expects ${network.inputSize} inputs, encoder produces ${BOARD_INPUT_SIZE} or ${PRICED_INPUT_SIZE}`);
     }
+    this.input = new Float32Array(network.inputSize);
     this.scale = maxReturn(returnConfig);
   }
 
@@ -45,8 +49,9 @@ export class NeuralBoardValueModel implements BoardValueModel {
     rng?: () => number,
     returnConfig?: ReturnConfig,
     schedule?: DifficultySchedule,
+    inputSize = BOARD_INPUT_SIZE,
   ): NeuralBoardValueModel {
-    return new NeuralBoardValueModel(Mlp.random([BOARD_INPUT_SIZE, ...hiddenLayers, 1], rng), returnConfig, schedule);
+    return new NeuralBoardValueModel(Mlp.random([inputSize, ...hiddenLayers, 1], rng), returnConfig, schedule);
   }
 
   static fromFile(file: ValueNetworkFile): NeuralBoardValueModel {
@@ -64,8 +69,13 @@ export class NeuralBoardValueModel implements BoardValueModel {
     };
   }
 
-  encode(blocks: Block[], turn: number, out?: Float32Array): Float32Array {
-    return encodeBoard(blocks, turn, this.schedule, out);
+  /** Whether it was trained with prices, so it can choose between playing, restarting and a bell. */
+  get priced(): boolean {
+    return this.network.inputSize === PRICED_INPUT_SIZE;
+  }
+
+  encode(blocks: Block[], turn: number, out: Float32Array = new Float32Array(this.network.inputSize)): Float32Array {
+    return encodeBoard(blocks, turn, this.schedule, out, this.conditions);
   }
 
   /**

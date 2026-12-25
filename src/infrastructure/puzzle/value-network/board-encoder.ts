@@ -1,5 +1,6 @@
 import { type Block, COLS, ROWS } from "@/domain/puzzle/engine";
-import { type DifficultySchedule, difficultyProgress } from "@/domain/puzzle/row-generator";
+import { DOG_GAP, type DifficultySchedule, difficultyProgress, rowsUntilDog } from "@/domain/puzzle/row-generator";
+import { BELL_PRICE, type Conditions, NO_CONDITIONS, RESTART_PRICE } from "@/application/puzzle/planning/prices";
 
 const CELLS = ROWS * COLS;
 const CELL_CHANNELS = 4; // occupied, bomb, block starts here, block width / 4
@@ -7,17 +8,24 @@ const SUMMARY_FEATURES = COLS + ROWS + 5;
 
 export const BOARD_INPUT_SIZE = CELLS * CELL_CHANNELS + SUMMARY_FEATURES;
 
+/** Share of blocks per width (4), next dog (known, rows until), restart and bell (available, price). */
+const CONDITION_FEATURES = 10;
+/** Inputs of models trained with prices: the board's, then the conditions. Older models have only the board's. */
+export const PRICED_INPUT_SIZE = BOARD_INPUT_SIZE + CONDITION_FEATURES;
+
 /**
  * Turns a decision-point board into the network input. The raw grid carries
  * block identity (edges, widths, bombs) so the network can learn which blocks
  * are movable; a few generic summaries (heights, row fill, gaps) speed up
- * learning without encoding any strategy.
+ * learning without encoding any strategy. With room for them in `out`
+ * (`PRICED_INPUT_SIZE`), the mix of block widths and the conditions follow.
  */
 export function encodeBoard(
   blocks: Block[],
   turn: number,
   schedule: DifficultySchedule,
   out: Float32Array = new Float32Array(BOARD_INPUT_SIZE),
+  conditions: Conditions = NO_CONDITIONS,
 ): Float32Array {
   out.fill(0);
   const rowFill = new Array<number>(ROWS).fill(0);
@@ -64,5 +72,16 @@ export function encodeBoard(
   out[offset++] = maxHeight / ROWS;
   out[offset++] = occupiedRows / ROWS;
   out[offset++] = difficultyProgress(turn, schedule);
+  if (out.length < PRICED_INPUT_SIZE) return out;
+
+  for (const b of blocks) out[offset + b.w - 1] = (out[offset + b.w - 1] ?? 0) + 1 / blocks.length;
+  offset += 4;
+  const { nextDog, restart, bell } = conditions;
+  out[offset++] = nextDog === null ? 0 : 1;
+  out[offset++] = nextDog === null ? 0 : rowsUntilDog(nextDog, turn) / DOG_GAP;
+  out[offset++] = restart === null ? 0 : 1;
+  out[offset++] = restart === null ? 0 : restart / RESTART_PRICE;
+  out[offset++] = bell === null ? 0 : 1;
+  out[offset++] = bell === null ? 0 : bell / BELL_PRICE;
   return out;
 }

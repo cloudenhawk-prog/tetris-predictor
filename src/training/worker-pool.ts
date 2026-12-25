@@ -1,5 +1,7 @@
 import { Worker } from "node:worker_threads";
 import type { GameResult } from "@/training/game-simulation";
+import type { Prices } from "@/application/puzzle/planning/prices";
+import type { PricedResult, PricedStart } from "@/training/priced-play";
 import type { SelfPlayConfig } from "@/training/self-play";
 import type { ValueNetworkFile } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 import type { EvaluationPolicy, EvaluationSearch, WorkerRequest, WorkerResponse } from "@/training/worker-protocol";
@@ -65,6 +67,17 @@ export class WorkerPool {
       maxTurns,
       startTurn,
       ...(search ? { search } : {}),
+    }));
+    return responses.flatMap((response) => response.results);
+  }
+
+  /** Rounds with the three-way choice, by the network alone. */
+  async evaluatePriced(starts: PricedStart[], prices: Prices, maxTurns: number): Promise<PricedResult[]> {
+    const responses = await this.each<Extract<WorkerResponse, { type: "evaluated-priced" }>>((_, i) => ({
+      type: "evaluate-priced",
+      starts: starts.filter((_, k) => k % this.workers.length === i),
+      prices,
+      maxTurns,
     }));
     return responses.flatMap((response) => response.results);
   }

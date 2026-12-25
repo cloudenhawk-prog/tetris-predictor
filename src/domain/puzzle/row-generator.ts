@@ -162,13 +162,25 @@ export class BombClock {
     return this.config.bombGaps[pickWeighted(this.rng, this.config.bombGaps.map(([, weight]) => weight))]![0];
   }
 
-  /** Whether the row pushed at `turn` has a bomb. */
+  /** The turn whose row has the next bomb. */
+  get nextTurn(): number {
+    return this.next;
+  }
+
+  /** Whether the row pushed at `turn` has a bomb. Ask once a turn: a yes moves on to the next bomb. */
   isDue(turn: number): boolean {
     if (turn < this.next) return false;
     this.next = turn + this.gap();
     return true;
   }
 }
+
+/** Rows between two dogs, nearly always. */
+export const DOG_GAP = 24;
+
+/** Next Rows until the one with the dog (0: the coming one). A dog that has passed counts to the one after it. */
+export const rowsUntilDog = (nextDog: number, turn: number): number =>
+  nextDog >= turn ? nextDog - turn : (DOG_GAP - ((turn - nextDog) % DOG_GAP)) % DOG_GAP;
 
 /** The block of a row that is the bomb when the row has one: the leftmost of the narrowest. */
 export const bombCell = (row: RowCell[]): RowCell | undefined =>

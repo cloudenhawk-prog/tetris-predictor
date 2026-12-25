@@ -1,8 +1,8 @@
 # The next model: design
 
-**Status (25 December 2026, 19:50): a design, nothing built or tested yet.** Don't start before the results of the
-runs that end around 20:05 are in; they decide the open choices at the bottom. Once started, this replaces steps
-1 and 3 of [training-handoff.md](training-handoff.md). The evidence is in [game-findings.md](game-findings.md).
+**Status (25 December 2026, evening): built, not trained yet.** Training follows
+[training-handoff.md](training-handoff.md). The bot doesn't use the three-way choice yet (step 5 of the order of work).
+The evidence is in [game-findings.md](game-findings.md).
 
 **Aim:** settle what the model sees, what it is rewarded for and how the bot uses it, so that later training only
 adds data and time. It should know by itself when a board is going bad, when to restart and when a bell is worth it.
@@ -51,12 +51,13 @@ Keep these checks as a safety net, and log when they disagree with the model. Of
 - When a board is lost and no bell may be used, keep restarting while any row helps, whatever the model says.
 
 **Compare equally:** value the row on screen and the unknown row with the same search effort. The bot once restarted
-far too often because it didn't.
+far too often because it didn't. For now the network alone makes the three-way choice, and the search only picks the
+move. Letting the search weigh all three is worth trying once a model is trained.
 
 ## New inputs
 
 1. Share of blocks that are 1, 2, 3 and 4 wide.
-2. Rows until the next dog, and whether that is known. Train with some error in it.
+2. Rows until the next dog, and whether that is known (known in 80% of practice games).
 3. Price of a restart and of a bell, with a clear value for "not available".
 
 Add them all at once, since every change of inputs means new training. Also try a larger network (256, 128): the

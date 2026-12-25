@@ -1,9 +1,12 @@
-import { type Block, legalMoves, playTurn, resolvePlayerMove } from "@/domain/puzzle/engine";
+import { type Block, type RowCell, legalMoves, playTurn, resolvePlayerMove } from "@/domain/puzzle/engine";
 import { BombClock, type Rng, generateRow } from "@/domain/puzzle/row-generator";
-import { type MovePlannerOptions, planMoves } from "@/application/puzzle/planning/move-planner";
+import type { MovePlannerOptions } from "@/application/puzzle/planning/move-planner";
+import { type Conditions, NO_CONDITIONS, type Prices } from "@/application/puzzle/planning/prices";
+import { chooseThreeWay } from "@/application/puzzle/planning/three-way";
 import type { NeuralBoardValueModel } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
-import { BOARD_INPUT_SIZE } from "@/infrastructure/puzzle/value-network/board-encoder";
 import { pickBest, refillUntilPlayable } from "@/training/game-simulation";
+import { MAX_RESTARTS_PER_BOARD, randomPrices } from "@/training/priced-play";
+import { type RealBoard, toBlocks } from "@/training/real-boards";
 
 export interface SelfPlayConfig {
   planner: MovePlannerOptions;
@@ -23,17 +26,14 @@ export interface SelfPlayConfig {
    */
   lateStartChance?: number;
   lateStartTurns?: [number, number];
+  /** Share of episodes that start on a board from a real game (`realBoards`). Taken before the others. */
+  realStartChance?: number;
+  realBoards?: RealBoard[];
   /**
-   * Restarts for a new Next Row (same board), decided at every decision point: when the average
-   * best value over `restartRows` random rows, minus `restartCost`, beats the best value with the
-   * row coming, the episode restarts (at most `maxRestartsPerBoard` times on one board), and the
-   * board is trained towards that better value. Off when undefined. Only boards whose best value
-   * is below `restartCheckBelow` (or lost) are checked, to save time.
+   * Play with restarts and bells at prices that vary per episode (docs/next-model.md): each board is trained
+   * towards the best of playing, restarting and using a bell. The model needs inputs for the prices.
    */
-  restartCost?: number;
-  restartRows?: number;
-  maxRestartsPerBoard?: number;
-  restartCheckBelow?: number;
+  priced?: boolean;
 }
 
 export interface EpisodeStats {
@@ -46,16 +46,24 @@ export interface EpisodeStats {
 export interface GeneratedBatch {
   /** Decision points at full difficulty (from the end of the ramp). */
   lateDecisions: number;
-  /** New Next Rows drawn on boards that no move survived. */
+  /** New Next Rows drawn, and Little Bells used. */
   restarts: number;
-  /** `count × BOARD_INPUT_SIZE` encoded decision-point boards. */
+  bells: number;
+  /** `count ×` the network's input size: encoded decision-point boards. */
   inputs: Float32Array;
   /** TD targets, scaled to the network's output range. */
   targets: Float32Array;
   episodes: EpisodeStats[];
 }
 
+/** Share of priced episodes in which the model knows when the next dog comes. */
+const DOG_KNOWN = 0.8;
+
 interface Episode {
+  prices: Prices;
+  dogKnown: boolean;
+  /** The turn being decided: what the model knows, whether its row has a dog, and the restarts so far. */
+  decision: { conditions: Conditions; bombDue: boolean; restarts: number } | null;
   /** When this game's bombs come. */
   bombs: BombClock;
   blocks: Block[];
@@ -67,7 +75,8 @@ interface Episode {
 /**
  * Generates TD(0) training targets by self-play. At every decision point the
  * previous decision point's board gets the target
- *   max over moves [ discounted rewards + γ^k · V(next decision point) ],
+ *   max over moves [ discounted rewards + γ^k · V(next decision point) ]
+ * (with prices also over a restart and a bell, see `chooseThreeWay`),
  * i.e. value iteration on afterstates with sampled incoming rows.
  */
 export class SelfPlayGenerator {
@@ -81,53 +90,46 @@ export class SelfPlayGenerator {
   ) {}
 
   generate(count: number, epsilon: number): GeneratedBatch {
-    const inputs = new Float32Array(count * BOARD_INPUT_SIZE);
+    const inputSize = this.model.network.inputSize;
+    const inputs = new Float32Array(count * inputSize);
     const targets = new Float32Array(count);
     const rows = this.config.planner.rowGeneration;
     const lateTurn = rows.schedule.rampEndTurn;
     let lateDecisions = 0;
     let restarts = 0;
+    let bells = 0;
 
     for (let n = 0; n < count; ) {
       const episode = (this.episode ??= this.startEpisode());
-      // Asked once a turn: asking moves the clock on, and a restart must not lose the dog.
-      const bombDue = episode.bombs.isDue(episode.turn);
-      let incoming = generateRow(this.rng, episode.turn, rows, bombDue);
-      let seed = Math.floor(this.rng() * 2 ** 32);
+      const decision = (episode.decision ??= this.startDecision(episode));
+      this.model.conditions = decision.conditions;
+      const incoming: RowCell[] = generateRow(this.rng, episode.turn, rows, decision.bombDue);
+      const seed = Math.floor(this.rng() * 2 ** 32);
       // Planning (and so the target) can't see bombs in the incoming row.
-      let planned = planMoves(episode.blocks, incoming, episode.turn, this.model, seed, this.config.planner);
-      let best = pickBest(planned, this.rng);
-      // The board's value counts on the restart rule: a new row on the same board, when that's better.
-      let target = best?.value ?? 0;
-      const cost = this.config.restartCost;
-      for (let tried = 0; best && cost !== undefined && tried < (this.config.maxRestartsPerBoard ?? 8); tried++) {
-        if (!best.result.lost && best.value >= (this.config.restartCheckBelow ?? Infinity)) break;
-        const others = Array.from({ length: this.config.restartRows ?? 4 }, () => {
-          const row = generateRow(this.rng, episode.turn, rows, bombDue);
-          const rowSeed = Math.floor(this.rng() * 2 ** 32);
-          const options = planMoves(episode.blocks, row, episode.turn, this.model, rowSeed, this.config.planner);
-          return { row, options, best: pickBest(options, this.rng) };
-        });
-        const restartValue = others.reduce((a, o) => a + (o.best?.value ?? 0), 0) / others.length - cost;
-        if (restartValue <= best.value) break;
-        if (tried === 0) target = restartValue;
-        restarts++;
-        const [next] = others;
-        incoming = next!.row;
-        planned = next!.options;
-        best = next!.best;
-      }
-      if (!best) {
+      const choice = chooseThreeWay(episode.blocks, incoming, episode.turn, this.model, episode.prices, seed, this.config.planner, (moves) => pickBest(moves, this.rng));
+      if (!choice) {
         this.endEpisode(episode, false);
         continue;
       }
 
-      this.model.encode(episode.blocks, episode.turn, inputs.subarray(n * BOARD_INPUT_SIZE, (n + 1) * BOARD_INPUT_SIZE));
-      targets[n] = target / this.model.scale;
+      this.model.encode(episode.blocks, episode.turn, inputs.subarray(n * inputSize, (n + 1) * inputSize));
+      targets[n] = choice.value / this.model.scale;
       n++;
       if (episode.turn >= lateTurn) lateDecisions++;
 
-      const chosen = this.rng() < epsilon ? planned[Math.floor(this.rng() * planned.length)] ?? best : best;
+      // The same board again with another row, which is another sample of what it's worth.
+      if (choice.kind === "restart" && decision.restarts < MAX_RESTARTS_PER_BOARD) {
+        decision.restarts++;
+        restarts++;
+        continue;
+      }
+      episode.decision = null;
+      const explore = choice.kind === "play" && this.rng() < epsilon;
+      const chosen = (explore ? choice.planned[Math.floor(this.rng() * choice.planned.length)] : undefined) ?? choice.best;
+      if (choice.kind === "bell") {
+        bells++;
+        episode.blocks = choice.board;
+      }
       // The real row reveals its bombs once pushed, and real refill rows follow this game's bombs.
       const firstRefill = episode.turn + 1;
       const result =
@@ -143,7 +145,15 @@ export class SelfPlayGenerator {
       else if (episode.turn - episode.startTurn >= this.config.maxEpisodeTurns) this.endEpisode(episode, false);
     }
 
-    return { inputs, targets, episodes: this.finished.splice(0), lateDecisions, restarts };
+    return { inputs, targets, episodes: this.finished.splice(0), lateDecisions, restarts, bells };
+  }
+
+  private startDecision(episode: Episode): NonNullable<Episode["decision"]> {
+    const conditions = this.config.priced
+      ? { ...episode.prices, nextDog: episode.dogKnown ? episode.bombs.nextTurn : null }
+      : NO_CONDITIONS;
+    // Asked once a turn: asking moves the clock on, and a restart must not lose the dog.
+    return { conditions, bombDue: episode.bombs.isDue(episode.turn), restarts: 0 };
   }
 
   private endEpisode(episode: Episode, lost: boolean): void {
@@ -158,6 +168,17 @@ export class SelfPlayGenerator {
 
   private startEpisode(): Episode {
     const rows = this.config.planner.rowGeneration;
+    const player = {
+      prices: this.config.priced ? randomPrices(this.rng) : { restart: null, bell: null },
+      dogKnown: this.rng() < DOG_KNOWN,
+      decision: null,
+      cleared: 0,
+    };
+    const { realBoards = [], realStartChance = 0 } = this.config;
+    if (realBoards.length && this.rng() < realStartChance) {
+      const board = realBoards[Math.floor(this.rng() * realBoards.length)]!;
+      return { ...player, bombs: new BombClock(this.rng, rows, board.turn), blocks: toBlocks(board), turn: board.turn, startTurn: board.turn };
+    }
     for (;;) {
       const [lateFrom, lateTo] = this.config.lateStartTurns ?? [0, 0];
       const lateStart = this.rng() < (this.config.lateStartChance ?? 0);
@@ -182,7 +203,7 @@ export class SelfPlayGenerator {
           if (!lost) ({ blocks, turn, lost } = refillUntilPlayable(blocks, turn, this.rng, rows, bombs));
         }
       }
-      if (!lost) return { bombs, blocks, turn, startTurn: turn, cleared: 0 };
+      if (!lost) return { ...player, bombs, blocks, turn, startTurn: turn };
     }
   }
 }

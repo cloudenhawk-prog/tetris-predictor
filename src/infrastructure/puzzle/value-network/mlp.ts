@@ -78,6 +78,15 @@ export class Mlp {
     return mlp;
   }
 
+  /** The same network with extra inputs at the end that don't count yet (zero weights). */
+  widenInput(inputSize: number): Mlp {
+    const [from = 0, first = 0] = this.sizes;
+    const wide = new Mlp([inputSize, ...this.sizes.slice(1)]);
+    for (let o = 0; o < first; o++) wide.params.set(this.params.subarray(o * from, (o + 1) * from), o * inputSize);
+    wide.params.set(this.params.subarray(from * first), inputSize * first);
+    return wide;
+  }
+
   static fromSnapshot(snapshot: MlpSnapshot): Mlp {
     return new Mlp(snapshot.sizes, decodeFloat32(snapshot.params));
   }

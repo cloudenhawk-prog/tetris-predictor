@@ -8,6 +8,8 @@ export interface ReturnConfig {
   discount: number;
   survivalReward: number;
   clearReward: number;
+  /** What losing costs on top of the turns that are missed (0 or left out in older models). */
+  lossPrice?: number;
 }
 
 export const DEFAULT_RETURN_CONFIG: ReturnConfig = {
@@ -22,13 +24,13 @@ export const maxReturn = (config: ReturnConfig): number =>
 
 /**
  * Discounted return of one player move, bootstrapped with `valueAfter`, the
- * estimated value of the decision point it ends on (ignored when the move loses).
+ * estimated value of the decision point it ends on (ignored when the move loses, which costs `lossPrice`).
  */
 export function moveReturn(result: PlayerMoveResult, valueAfter: number, config: ReturnConfig): number {
   let total = 0;
   let factor = 1;
   for (const step of result.steps) {
-    if (step.lost) return total;
+    if (step.lost) return total - factor * (config.lossPrice ?? 0);
     total += factor * (config.survivalReward + config.clearReward * step.cleared);
     factor *= config.discount;
   }
