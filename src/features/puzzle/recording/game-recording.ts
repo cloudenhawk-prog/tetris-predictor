@@ -80,6 +80,8 @@ export interface RecordedTurn {
    * when the game gives a free one. Absent when it couldn't be read.
    */
   bellsAfter?: number;
+  /** Bot recordings: cells [row, col] of `boardAfter` that showed a gift box. Absent when none. */
+  gifts?: Array<[row: number, col: number]>;
   lost: boolean;
   /** The "Rows destroyed" counter after this turn (resets on reload unless re-entered). */
   rowsDestroyedCounter: number;

@@ -20,8 +20,9 @@ Check them against all recordings with `npm run compare-rows`. Last checked 25 D
 **Not known yet**
 
 - Whether anything changes after turn 600 or so.
-- What gives a free Little Bell in a real round, and whether Trial Mode gives any. Every turn now
-  records the count (`bellsAfter`).
+- What gives a free Little Bell. Likely the red gift boxes on some 1-wide blocks: one was there shortly
+  before 4 of the 6 seen so far, but several gifts gave no bell. None seen in Trial Mode. Every turn
+  now records the bell count and the gifts (`bellsAfter`, `gifts`).
 - Whether Trial Mode and real rounds have the same rows. They look alike so far.
 
 Dogs on turns marked `unexplained` don't count as evidence: some are old dogs that fell to the

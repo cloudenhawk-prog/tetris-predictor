@@ -60,7 +60,7 @@ import {
   readNextRowFrom,
   renderBoard,
 } from "@/bot/vision";
-import { readBells } from "@/bot/bells";
+import { readBells, readGifts } from "@/bot/bells";
 
 const { values: args } = parseArgs({
   options: {
@@ -855,7 +855,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     });
     score = await readScore(after.frame, pad(turn));
     control.update({ score });
-    recording?.addTurn({ ...played, boardAfter: after.blocks, scoreAfter: score, bellsAfter: noteBells(after.frame, turn, score) });
+    recording?.addTurn({ ...played, boardAfter: after.blocks, scoreAfter: score, bellsAfter: noteBells(after.frame, turn, score), gifts: readGifts(after.frame) });
     control.addHistory({
       turn,
       score,

@@ -1,4 +1,5 @@
-import { type Frame, type Rect, rgbAt } from "@/bot/frame";
+import { type Frame, type Rect, rgbAt, share } from "@/bot/frame";
+import { cellCentre } from "@/bot/vision";
 
 /** The red badge with the number of Little Bells left (white digits). */
 const BADGE: Rect = { x0: 772, y0: 254, x1: 814, y1: 286 };
@@ -129,4 +130,18 @@ export function readBells(frame: Frame): number | null {
     text += best.digit;
   }
   return Number(text);
+}
+
+/** Cells [row, col] that show a red gift box: likely where free Little Bells come from (real rounds only). */
+export function readGifts(frame: Frame): Array<[row: number, col: number]> {
+  const gifts: Array<[number, number]> = [];
+  for (let row = 0; row < 10; row++) {
+    for (let col = 0; col < 8; col++) {
+      const { x, y } = cellCentre(row, col);
+      const rect = { x0: Math.round(x - 42), y0: Math.round(y - 47), x1: Math.round(x + 42), y1: Math.round(y + 32) };
+      // A gift covers about a third of it in this red, anything else none of it.
+      if (share(frame, rect, ([r, g, b]) => r > 140 && r - g > 90 && r - b > 90 && g < 90, 3) > 0.16) gifts.push([row, col]);
+    }
+  }
+  return gifts;
 }

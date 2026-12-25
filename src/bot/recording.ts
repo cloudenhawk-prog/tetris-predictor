@@ -73,6 +73,8 @@ export interface BotTurn {
   scoreAfter: number | null;
   /** Little Bells left after the turn, or null when unread. */
   bellsAfter?: number | null;
+  /** Gift boxes seen after the turn. */
+  gifts?: Array<[row: number, col: number]>;
   /** The search of the played move (value, simulated futures, how many lost). */
   search?: { value: number; samples: number; losses: number };
 }
@@ -180,6 +182,7 @@ export class BotRecording {
       boardAfter: toRecordedBlocks(t.boardAfter ?? sim.blocks),
       ...(t.search ? { search: t.search } : {}),
       ...(t.bellsAfter != null ? { bellsAfter: t.bellsAfter } : {}),
+      ...(t.gifts?.length ? { gifts: t.gifts } : {}),
       ...(t.boardAfter ? {} : { boardAfterPredicted: true }),
       ...(t.refillPushes > 0 ? { refillPushes: t.refillPushes } : {}),
       ...(t.boardAfter && t.refillPushes === 0 && !sameRecordedBoard(toRecordedBlocks(sim.blocks), toRecordedBlocks(t.boardAfter))
