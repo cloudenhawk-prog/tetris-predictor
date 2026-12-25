@@ -64,7 +64,7 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
-import { MAX_EARLY_RESTARTS, MIN_HELP, PLANNED_REDRAWS, RISKY, chanceNewRowHelps, chanceNewRowIsSafer, shouldRestart, targetReached } from "@/bot/reload";
+import { MAX_EARLY_RESTARTS, MIN_SAFER, PLANNED_REDRAWS, RISKY, chanceNewRowHelps, newRowSafety, shouldRestart, targetReached } from "@/bot/reload";
 import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
 
@@ -927,9 +927,11 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     if (lostBoard.key !== key) Object.assign(lostBoard, { key, tried: recording?.reloadsAt(turn) ?? 0 });
     const { restartsFirst: first, restartsAfter: after } = control.settings;
     const limit = Math.min(MAX_EARLY_RESTARTS, bellAllowed() ? first : after < 0 ? Infinity : first + after);
-    const safer = lostBoard.tried < limit ? chanceNewRowIsSafer(blocks, turn, risk, model, seed++, { bells: bellAllowed(), redraws }) : 0;
-    const why = `The best move loses in ${Math.round(100 * risk)}% of its futures; ${Math.round(100 * safer)}% of new Next Rows halve that`;
-    if (safer < MIN_HELP) {
+    const depth = Math.min(5, control.settings.depth[1]);
+    const found = lostBoard.tried < limit ? newRowSafety(blocks, next, turn, model, seed++, { bells: bellAllowed(), redraws, depth }) : { risk, share: 0 };
+    const safer = found.share;
+    const why = `The best move loses in ${Math.round(100 * risk)}% of its futures; ${Math.round(100 * safer)}% of new Next Rows halve that (compared equally: ${Math.round(100 * found.risk)}%)`;
+    if (safer < MIN_SAFER) {
       log(`${why}: playing on after ${lostBoard.tried} restarts`);
       return false;
     }

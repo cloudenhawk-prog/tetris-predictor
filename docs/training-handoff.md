@@ -55,7 +55,7 @@ model has the same bias. Both changes should help; neither is tested yet.
    **Add restarts too:** the bot can now reopen the game to replace a Next Row that no move survives (same board,
    new random row, about 2 minutes). Use its own rules in `src/bot/reload.ts`
    (`chanceNewRowHelps`, `shouldRestart`, `targetReached`): some restarts, then a bell, then more restarts once no
-   bell is left, also early (`chanceNewRowIsSafer`) while a row can still save the board, and nothing more from 56,000 on. There is no limit per game, so show what 0, 5 and unlimited
+   bell is left, also early (`newRowSafety`) while a row can still save the board, and nothing more from 56,000 on. There is no limit per game, so show what 0, 5 and unlimited
    restarts each give. Report bells and restarts used.
 1. **Let the model see dogs coming.** Give the network one new input, rows until the next dog, with its
    weights starting at zero so the current model can be kept. In planning and search, mark the dog in
