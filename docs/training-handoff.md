@@ -68,9 +68,19 @@ model has the same bias. Both changes should help; neither is tested yet.
 3. **Practise the late game more:** in `src/training/train.ts`, start more episodes past turn 257
    until about half of the practised turns are there. Raising `maxStartTurn` alone isn't enough
    (600 gives 21%); raise `randomStartChance` too. Keep full games from turn 0 in the mix.
-   **Practise with restarts, in a limited way:** when a board is lost, let it draw a new row a few times per game
-   (5-10 in all, not until one fits), so the model learns which boards a new row can still save. Also train once
-   without this and keep the better model: it could just as well make the model careless.
+   **Let the model decide when to restart for a new row** (*new, 25 December, 18:20*). A restart changes the Next Row,
+   never the board, so waiting until a board is lost is often too late: Beta's last game had no row left that could
+   save it. In self-play, at every decision:
+   - Compare the best move's value with the current row to the average best value over some random rows, minus a
+     cost for the restart (2 minutes; tune it so a game uses few restarts). Restart when that is higher.
+   - Learn board values from games played this way, so a board that a good row can still save is worth more than
+     one that no row can save. That teaches the model to stay out of the second kind. No extra output is needed.
+   - Cap it at 5-10 restarts per lost or dangerous board, and count on bells only in games that have some left.
+   - Don't hard-code which blocks make a board recoverable. A 1- or 2-wide block in the bottom row was tested as a
+     rule on 112 real boards near the top, and it didn't predict it: 85-89% of random rows were survivable with
+     one, 95% without. Test with `chanceNewRowHelps`, which tries every move, clears of older rows included.
+
+   Also train once without restarts and keep the better model: they could just as well make it careless.
 4. **Evaluate the late game too:** add a start turn to `playGame` and `npm run evaluate`, and
    pick the best network on both full games and games starting at turn 300.
 5. **Train into a separate file,** continuing from the current model:
