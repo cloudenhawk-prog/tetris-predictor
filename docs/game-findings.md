@@ -16,6 +16,7 @@ Check them against all recordings with `npm run compare-rows`. Last checked 25 D
 | The gap varies by a row now and then (23 or 25). | Unsure: about 1 in 6, and our turn count may have slipped instead | `bombGaps` |
 | The dog is the leftmost of the row's narrowest blocks. | Strong: 114 of 114 | `bombCell` |
 | Rows don't depend on the board (height, filled cells, number of blocks). | Good: 966 late rows, two games | None needed |
+| **A nearly empty board is topped up to three rows.** After the first turns, a push that leaves fewer than three rows is followed by extra rows until there are three. | Strong: 90 of 91 (the exception is probably a misread). In the first two turns the board stayed at two rows (5 of 5) | **Engine is wrong here:** `isRefillRequired` only tops up from one row. Fix before the next training run; it also makes our turn count slip by a row |
 | Closing the game **on the board** and reopening it keeps the board, score and bells, but draws a new Next Row. Leaving with Back first keeps the row. | Good: new row 4 of 4 times on the board, same row 3 of 3 times after Back | Not in the simulation yet (see the handoff) |
 
 ## Playing and training well
