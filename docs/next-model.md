@@ -101,6 +101,7 @@ older model with today's rules.
 
 - Continue from the best of them (new inputs at zero weight) or start fresh? The meaning of the values changes, so
   try both for 15 minutes.
-- Did the late practice help? If so keep its share, if not find out why first.
+- Did the late practice help? **Yes, it seems:** 311 ± 15 mean turns against 273 ± 14, and 110 against 81 from turn 300
+  (64 games each, network alone). Keep about half of the practice late. Restarts only on lost boards didn't help (241).
 - How good is the simulation now, against real games? If it's still too hard, fix that before anything else.
 - Giving up a bad round: only as advice, once the evaluation can compare it.

@@ -121,7 +121,10 @@ function playSession(setting: string, seed: number, model: NeuralBoardValueModel
     };
 
     while (!lost && turn < GOAL_TURNS) {
-      let incoming: RowCell[] = nextRow(turn);
+      // Asked once a turn: asking moves the clock on, and a restart must not lose the dog.
+      const bombDue = bombs.isDue(turn);
+      const redraw = () => generateRow(rng, turn, rows, bombDue);
+      let incoming: RowCell[] = redraw();
       let splits = 0;
       let move: SearchedMove | null = null;
       for (;;) {
@@ -148,7 +151,7 @@ function playSession(setting: string, seed: number, model: NeuralBoardValueModel
               if (share >= MIN_SAFER) {
                 board.tried++;
                 session.early++;
-                incoming = nextRow(turn);
+                incoming = redraw();
                 continue;
               }
             }
@@ -162,7 +165,7 @@ function playSession(setting: string, seed: number, model: NeuralBoardValueModel
         if (triedHere(blocks) < MAX_RESTARTS_PER_BOARD && shouldRestart(rules, board.tried, rescue !== null, chance)) {
           board.tried++;
           session.restarts++;
-          incoming = nextRow(turn);
+          incoming = redraw();
           continue;
         }
         if (!rescue) {

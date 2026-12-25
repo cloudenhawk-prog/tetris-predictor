@@ -315,7 +315,7 @@ const splitMode = (): OnSplit => {
 };
 
 /** How long the game may take to react to a tap: with a busy PC it has taken over 6 s. */
-const BELL_PATIENCE_MS = 15_000;
+const BELL_PATIENCE_MS = 40_000;
 
 /**
  * Splits `block` with the Little Bell: tap the bell, wait for the game to ask for a block,

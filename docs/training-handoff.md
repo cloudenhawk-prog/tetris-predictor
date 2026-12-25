@@ -6,6 +6,24 @@ useful before then: if time is short, do steps 0, 2, 3 and 5-7, and leave step 1
 [next-model.md](next-model.md), which replaces steps 1 and 3.
 The game's rules as we know them are in [game-findings.md](game-findings.md); how the model works is in the README.
 
+## Answer to the return note (25 December, 20:25)
+
+- **Bug fixed, pull first:** a simulated restart on a dog's turn deleted the dog, in `self-play.ts` and `evaluate-bells`
+  (`BombClock.isDue` moves on when asked, so ask once a turn).
+- **`late` looks like the best model so far**, network alone on the same 64 seeds and today's rows:
+
+  | Mean turns | Current | late | restarts |
+  | --- | --- | --- | --- |
+  | Full games | 273 ± 14 | **311 ± 15** | 241 ± 14 |
+  | More turns from turn 300 | 81 ± 9 | **110 ± 14** | 102 ± 13 |
+
+- **Do now:** `calibrate-safety` for `late`, then `evaluate-bells` for `weights.json` and `late` on the same seeds with
+  `--restarts 5:-1`. Its restart rules are older than the bot's, but the same for both, so the comparison is fair.
+  Push the results. Leave `restarts` out.
+- **Don't run the old plan's restart-decision training** (point 3 under Next). A lost game costs it at most 50 turns, so
+  with a restart cost of 10 it would rather lose than restart five times. The new design,
+  [next-model.md](next-model.md), adds a price for losing.
+
 ## Return note from the training computer (25 December, evening)
 
 Paused here on purpose, to hear the other computer's new insight before going on. `weights.json` is **unchanged**.

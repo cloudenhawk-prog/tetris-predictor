@@ -90,7 +90,9 @@ export class SelfPlayGenerator {
 
     for (let n = 0; n < count; ) {
       const episode = (this.episode ??= this.startEpisode());
-      let incoming = generateRow(this.rng, episode.turn, rows, episode.bombs.isDue(episode.turn));
+      // Asked once a turn: asking moves the clock on, and a restart must not lose the dog.
+      const bombDue = episode.bombs.isDue(episode.turn);
+      let incoming = generateRow(this.rng, episode.turn, rows, bombDue);
       let seed = Math.floor(this.rng() * 2 ** 32);
       // Planning (and so the target) can't see bombs in the incoming row.
       let planned = planMoves(episode.blocks, incoming, episode.turn, this.model, seed, this.config.planner);
@@ -101,7 +103,7 @@ export class SelfPlayGenerator {
       for (let tried = 0; best && cost !== undefined && tried < (this.config.maxRestartsPerBoard ?? 8); tried++) {
         if (!best.result.lost && best.value >= (this.config.restartCheckBelow ?? Infinity)) break;
         const others = Array.from({ length: this.config.restartRows ?? 4 }, () => {
-          const row = generateRow(this.rng, episode.turn, rows, episode.bombs.isDue(episode.turn));
+          const row = generateRow(this.rng, episode.turn, rows, bombDue);
           const rowSeed = Math.floor(this.rng() * 2 ** 32);
           const options = planMoves(episode.blocks, row, episode.turn, this.model, rowSeed, this.config.planner);
           return { row, options, best: pickBest(options, this.rng) };
