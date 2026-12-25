@@ -64,7 +64,7 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
-import { BELL_WORTH, HOPELESS, MAX_EARLY_RESTARTS, MIN_SAFER, PLANNED_REDRAWS, RECENT_TURNS, RISKY, chanceNewRowHelps, newRowSafety, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
+import { BELL_WORTH, HOPELESS, MAX_BELL_ROW_RESTARTS, MAX_EARLY_RESTARTS, MIN_BETTER_ROWS, MIN_SAFER, PLANNED_REDRAWS, RECENT_TURNS, RISKY, bellRow, chanceNewRowHelps, newRowSafety, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
 import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
 import { restartInstance } from "@/bot/instance";
@@ -980,6 +980,8 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     await reopenOnBoard(blocks, next);
     return true;
   };
+  /** Restarts for a better row to use a bell with, on this turn. */
+  const bellRowTries = { turn: -1, count: 0 };
   /** Reopens the game for a new Next Row when the settings allow it and it can help; true when it did. */
   const reloadForNewRow = async (blocks: Block[], next: RowCell[], bellHelps: boolean): Promise<boolean> => {
     if (recording?.session.trialMode === true) return false;
@@ -990,6 +992,19 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const recent = triedLately();
     const outlook = `a new row helps ${Math.round(100 * chance)}% of the time, ${recent} restarts in the last ${RECENT_TURNS} turns`;
     if (!asked && !shouldRestart({ bellWorth: control.settings.bellWorth, recent, chance, bellAllowed: bell })) {
+      // It's the bell's turn, but on a bad board the Next Row decides what the bell gives.
+      if (bell && plannedRedraws() > 0) {
+        if (bellRowTries.turn !== turn) Object.assign(bellRowTries, { turn, count: 0 });
+        const row = bellRow(blocks, next, turn, model, seed++);
+        const about = `value ${row.value.toFixed(1)} with a bell on this Next Row, ${Math.round(100 * row.better)}% of new ones are clearly better`;
+        if (row.value < thresholds.verySafe && row.better >= MIN_BETTER_ROWS && bellRowTries.count < MAX_BELL_ROW_RESTARTS) {
+          bellRowTries.count++;
+          log(`No move survives without a bell (${about}): restarting the game for a better row first (${bellRowTries.count} of at most ${MAX_BELL_ROW_RESTARTS})`);
+          await reopenOnBoard(blocks, next);
+          return true;
+        }
+        log(`This Next Row will do for a bell: ${about}`);
+      }
       log(`No move survives, and restarting isn't worth it (${outlook})${bell ? ": a Little Bell is next" : ""}`);
       return false;
     }
@@ -1072,6 +1087,11 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       lookedAt = Date.now();
       return confirmBoard(await device.screenshot());
     };
+    // Asked to pause or stop while thinking: do that first, not after a restart of 2 minutes.
+    if (control.pausing || control.stopRequested) {
+      moveNo--;
+      continue;
+    }
     // Nothing survives this Next Row: another one may do, without a bell.
     if ((reloadNow || decision.kind === "lost" || (decision.kind === "split" && !decision.early)) && options.length === 1 && (await reloadForNewRow(blocks, next, decision.kind === "split"))) {
       moveNo--;

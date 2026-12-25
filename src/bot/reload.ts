@@ -1,7 +1,7 @@
 import { type Block, type RowCell, legalMoves, resolvePlayerMove } from "@/domain/puzzle/engine";
 import { createRng, generateRow } from "@/domain/puzzle/row-generator";
 import type { BoardValueModel } from "@/application/puzzle/contracts/move-analysis";
-import { searchMovesFor } from "@/application/puzzle/planning/move-search";
+import { bestRescueSplit, searchMovesFor } from "@/application/puzzle/planning/move-search";
 
 /**
  * Reopening the game gives a new Next Row on the same board (docs/game-findings.md). It takes
@@ -103,6 +103,32 @@ export function restartNow(blocks: Block[], turn: number, needed: number, seed: 
   }
   const cost = better > 0 ? rows / better + sum / better : Infinity;
   return { restart: cost + 1 <= needed, better: better / rows, cost };
+}
+
+/** Restarts per turn to get a better Next Row for a bell. */
+export const MAX_BELL_ROW_RESTARTS = 3;
+/** Share of new rows that must be clearly better for that (under 2 restarts on average). */
+export const MIN_BETTER_ROWS = 0.6;
+/** Clearly better, in rows to go by the network. */
+const CLEARLY_BETTER = 3;
+
+/**
+ * How good a bell is with this Next Row, and the share of new rows that are clearly better for one
+ * (or need none). On 8 bad boards, the 12 turns after a bell took 3.4 restarts with a row from the
+ * worst third, 2.1 from the middle and 1.4 from the best: worth leaving a bad row, not worth waiting
+ * for the best. On boards that a bell makes safe anyway, the row made no difference.
+ */
+export function bellRow(blocks: Block[], next: RowCell[], turn: number, model: BoardValueModel, seed: number, rows = 24): { value: number; better: number } {
+  const withBell = (row: RowCell[]) => bestRescueSplit(blocks, row, turn, model, seed)?.planned.value ?? 0;
+  const value = withBell(next);
+  const rng = createRng(seed);
+  const moves = legalMoves(blocks);
+  let better = 0;
+  for (let i = 0; i < rows; i++) {
+    const row = generateRow(rng, turn, undefined, false);
+    if (withBell(row) >= value + CLEARLY_BETTER || moves.some((move) => !resolvePlayerMove(blocks, move, row, () => row).lost)) better++;
+  }
+  return { value, better: better / rows };
 }
 
 /** Restarts the planning counts on per lost board: enough to stand for "no limit", and quick to simulate. */

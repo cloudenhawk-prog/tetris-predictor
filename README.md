@@ -236,7 +236,8 @@ shows no bells it may use; if the prompt doesn't come, it stops with the board u
 **Restarts.** Restarting the game brings the same board back with a new Next Row, in about 2 minutes. The bot decides
 per board: it restarts when no move survives, and earlier when that is expected to save restarts next turn or another
 row is likely to halve the risk. A Little Bell is the last resort: only when no move survives and restarts would take
-more than `--bell-worth N` (or the panel; 0 = never restart), counting those of the last 10 turns. When no bell may
+more than `--bell-worth N` (or the panel; 0 = never restart), counting those of the last 10 turns. On a bad board it first restarts up to 3 times if most rows would suit the bell
+better. When no bell may
 be used, restarts have no limit. It stops if the board isn't the same afterwards, and never
 starts a new round. `--reload-now` restarts once at the start. From `--target-score N` on (0 = none), it uses no more bells or
 restarts and plays until the game is lost.

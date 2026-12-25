@@ -3,9 +3,11 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { newId, type Block } from "@/domain/puzzle/engine";
 import { decodePng } from "@/bot/frame";
-import { HOPELESS, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
+import { HOPELESS, bellRow, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
 import { classifyPage } from "@/bot/vision";
 import type { Device } from "@/bot/device";
+import { createRng, generateRow } from "@/domain/puzzle/row-generator";
+import { NeuralBoardValueModel } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 import { findScreen, miniGamePage, restartGame } from "@/bot/restart";
 
 const fixture = (name: string) => decodePng(readFileSync(join(__dirname, "fixtures", `${name}.png`)));
@@ -68,6 +70,19 @@ describe("isDeadlock", () => {
   it("isn't about small blocks at the bottom", () => {
     expect(isDeadlock([block(9, 0, 4), block(9, 4, 3)], 300, 1)).toBe(false);
   });
+});
+
+describe("bellRow", () => {
+  it("tells good rows from bad ones on Recoil's stuck board of turn 647", () => {
+    const model = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync("src/infrastructure/puzzle/value-network/weights.json", "utf8")));
+    const rows = ["aaaa.bbb", "ccc.ddd.", "eeefff..", "ggg.hhh.", "iii.jjjj", "kkkllll.", "mmm.nnnn", "oooo.ppp", ".qqrrrr."];
+    const board = rows.flatMap((line, r) => [...line.matchAll(/([a-z])\1*/g)].map((m) => block(r + 1, m.index, m[0].length)));
+    const rng = createRng(4);
+    const tried = Array.from({ length: 8 }, () => bellRow(board, generateRow(rng, 647, undefined, false), 647, model, 1, 12)).sort((a, b) => a.value - b.value);
+    expect(tried.at(-1)!.value - tried[0]!.value).toBeGreaterThan(3);
+    expect(tried[0]!.better).toBeGreaterThanOrEqual(0.6);
+    expect(tried.at(-1)!.better).toBeLessThan(tried[0]!.better);
+  }, 30_000);
 });
 
 describe("restartGame", () => {
