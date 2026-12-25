@@ -117,6 +117,17 @@ export function classifyPage(frame: Frame): Page {
   return "unknown";
 }
 
+/**
+ * Whether the game asks which block to split ("Please select the flock to be separated"),
+ * after a tap on the Little Bell: the board as usual, under a dimmed banner with white text.
+ */
+export function isBellPrompt(frame: Frame): boolean {
+  if (classifyPage(frame) !== "playing") return false;
+  const banner = meanRgb(frame, { x0: 300, y0: 95, x1: 1000, y1: 165 });
+  const text = share(frame, { x0: 220, y0: 180, x1: 860, y1: 285 }, ([r, g, b]) => r > 235 && g > 235 && b > 235);
+  return colourDistance(banner, [102, 113, 107]) <= PAGE_TOLERANCE && text > 0.07;
+}
+
 /** Whether Trial Mode is ticked on the start page (green tick vs empty brown box). */
 export function isTrialTicked(frame: Frame): boolean {
   const { x, y } = LAYOUT.trialCheckbox;

@@ -227,6 +227,9 @@ the best move (a few ms) and the last move's lost futures: Very safe uses the lo
 Watch or worse (or 5%+ futures lost) the high ends, Safe
 in between. The panel sets each range with two handles and marks what the current move uses.
 
+**Bells.** `--max-bells N` limits the Little Bells per game (Trial Mode: its 5 free ones). The bot taps
+a block only after the game asks for one; when it doesn't, the bells are gone and it plays on without.
+
 **Early splits.** Besides splitting when nothing else survives, the bot weighs splitting early
 when the stack is high (under 5 free rows) and the chosen move looks weak: rated Watch or
 worse, or 30% of its futures lose or need a last-resort split. It then compares

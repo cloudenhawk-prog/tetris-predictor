@@ -53,6 +53,7 @@ import {
   blockCentreX,
   cellCentre,
   classifyPage,
+  isBellPrompt,
   isTrialTicked,
   playAreaDiff,
   readBoard,
@@ -79,6 +80,8 @@ const { values: args } = parseArgs({
     resume: { type: "boolean", default: false },
     "no-split": { type: "boolean", default: false },
     "on-split": { type: "string", default: "ask" },
+    /** Most Little Bells to use in a game. Default: the 5 free ones in Trial Mode, else no limit. */
+    "max-bells": { type: "string" },
     /** Lookahead rows and compared moves of the search (also adjustable in the panel). */
     depth: { type: "string", default: "3-4" },
     candidates: { type: "string", default: "6-8" },
@@ -248,15 +251,39 @@ function toPanelMove(blocks: Block[], m: SearchedMove): PanelMove | null {
   };
 }
 
+/** Bells Trial Mode gives for free. */
+const TRIAL_BELLS = 5;
+let maxBells = Infinity;
+/** Set when tapping the Little Bell didn't bring up its prompt: none left. */
+let bellsOut = false;
+/** The split setting, or "play" (don't split) once the bells are used up. */
+const splitMode = (): OnSplit => {
+  const mode = control.settings.onSplit;
+  return mode !== "stop" && (bellsOut || control.state.bells.length >= maxBells) ? "play" : mode;
+};
+
 /**
- * Splits `block` with the Little Bell: tap the bell, then the block. Returns the board
- * read afterwards; stops when the board didn't change (the bell didn't work as expected).
+ * Splits `block` with the Little Bell: tap the bell, wait for the game to ask for a block,
+ * then tap the block. Returns the board read afterwards. Without that prompt nothing more is
+ * tapped (it could be a shop): returns null when the board is still there (no bells left),
+ * else stops. Also stops when the board didn't change (the bell didn't work as expected).
  */
-async function splitWithBell(block: Block, before: Reading, turn: number): Promise<Reading> {
+async function splitWithBell(block: Block, before: Reading, turn: number): Promise<Reading | null> {
   log(`Splitting ${describeBlock(block)} with the Little Bell`);
   await device.tap(LAYOUT.littleBell.x, LAYOUT.littleBell.y);
   await sleep(1200);
-  saveFrame(await device.screenshot(), `bell-${pad(turn)}`);
+  let shot = await device.screenshot();
+  for (let i = 0; i < 3 && !isBellPrompt(shot); i++) {
+    await sleep(600);
+    shot = await device.screenshot();
+  }
+  saveFrame(shot, `bell-${pad(turn)}`);
+  if (!isBellPrompt(shot)) {
+    if (classifyPage(shot) !== "playing") stop("The Little Bell opened something else (no bells left?). Close it by hand, then: npm run bot -- --resume", shot, "split");
+    bellsOut = true;
+    log("The game didn't ask for a block to split: no Little Bells left. Playing on without splitting");
+    return null;
+  }
   const { x, y } = { x: blockCentreX(block.col, block.w), y: cellCentre(block.row, 0).y };
   await device.tap(x, y);
   await sleep(800);
@@ -593,6 +620,10 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       });
     }
   }
+  if (args["max-bells"] !== undefined) maxBells = Number(args["max-bells"]);
+  else if (trialMode ?? recording?.session.trialMode) maxBells = TRIAL_BELLS;
+  if (!(maxBells >= 0)) throw new Error("--max-bells must be a number");
+  if (maxBells !== Infinity) log(`Little Bells: at most ${maxBells} this game`);
   let score = await readScore(reading.frame, pad(turn));
   if (!recording && !args["dry-run"] && !args["no-record"]) {
     recording = new BotRecording(RECORDINGS_DIR, trialMode, turn, score, undefined, SERIAL);
@@ -653,13 +684,13 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
 
     const started = Date.now();
     // Early splits: only when the setting may split, and within the bells-per-turn limit.
-    const earlySplits = (settings.onSplit === "ask" || settings.onSplit === "split") && splitsThisTurn < MAX_SPLITS_PER_TURN;
+    const earlySplits = (splitMode() === "ask" || splitMode() === "split") && splitsThisTurn < MAX_SPLITS_PER_TURN;
     const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, lowValue: thresholds.watch };
     let decision =
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
     // Splits are rare and costly: before asking or splitting, confirm the choice with a
     // longer, stronger search over every splittable block.
-    if (decision.kind === "split" && ["ask", "split", "rescue"].includes(settings.onSplit)) {
+    if (decision.kind === "split" && ["ask", "split", "rescue"].includes(splitMode())) {
       const confirm = {
         thinkMs: Math.min(15_000, Math.max(8_000, 2 * settings.thinkMs[1])),
         depth: settings.depth[1],
@@ -686,7 +717,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     }
     let playOn = false; // an early split declined: play the plain move instead
     if (decision.kind === "split" && decision.early) {
-      const mode = control.settings.onSplit;
+      const mode = splitMode();
       const { early } = decision;
       const why = describeOutlook(early);
       control.setStatus("asking", mode === "ask" ? "Early split advised: waiting for your answer" : "Early split advised");
@@ -694,20 +725,20 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       log(`Splitting ${describeBlock(decision.block)} now is advised (${why}): ${choice === "split" ? "splitting it" : choice === "play" ? "playing on without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
       if (choice === "split") {
         splitsThisTurn++;
-        reading = await splitWithBell(decision.block, reading, turn);
+        reading = (await splitWithBell(decision.block, reading, turn)) ?? reading;
         moveNo--;
         continue;
       }
       if (choice === "stop") stop(`Stopped at your request before an early split of ${describeBlock(decision.block)}. Continue with: npm run bot -- --resume`, frame, "split");
       playOn = true;
     } else if (decision.kind === "split") {
-      const mode = control.settings.onSplit;
+      const mode = splitMode();
       control.setStatus("asking", mode === "ask" ? "Split needed: waiting for your answer" : "Split needed");
       const choice = splitsThisTurn >= MAX_SPLITS_PER_TURN ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn) : mode === "rescue" ? "split" : mode;
       log(`No move survives without splitting ${describeBlock(decision.block)}: ${choice === "split" ? "splitting it" : choice === "play" ? "playing the best move without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
       if (choice === "split") {
         splitsThisTurn++;
-        reading = await splitWithBell(decision.block, reading, turn);
+        reading = (await splitWithBell(decision.block, reading, turn)) ?? reading;
         moveNo--;
         continue;
       }
