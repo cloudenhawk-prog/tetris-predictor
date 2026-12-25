@@ -1,5 +1,6 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { saveFile } from "@/bot/save-file";
 import {
   type Block,
   type Move,
@@ -271,6 +272,6 @@ export class BotRecording {
 
   private save(): void {
     this.session.updatedAt = new Date().toISOString();
-    writeFileSync(this.path, `${JSON.stringify(this.session, null, 2)}\n`);
+    saveFile(this.path, `${JSON.stringify(this.session, null, 2)}\n`);
   }
 }

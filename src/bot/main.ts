@@ -27,7 +27,7 @@
  * board can't be read. Screenshots of every stop go to bot-logs/<session>/.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { type Block, type RowCell, resolvePlayerMove, settle } from "@/domain/puzzle/engine";
@@ -39,6 +39,7 @@ import {
 import { type Frame, darkest, encodePng } from "@/bot/frame";
 import { BLUESTACKS_CONF, Device, parseBlueStacksConf, serialForInstance } from "@/bot/device";
 import { isDog } from "@/bot/bombs";
+import { saveFile } from "@/bot/save-file";
 import { type Decision, decide, decideAmong } from "@/bot/decide";
 import { BotRecording, type BotTurn, unseenDog } from "@/bot/recording";
 import { type EarlySplit, confirmSplit, rowsToGo } from "@/bot/decide";
@@ -147,7 +148,7 @@ const SETTINGS_FILE = join("bot-logs", `settings-${(args.instance ?? "Wuwa").rep
   control.onSettingsChange = (settings) => {
     try {
       mkdirSync("bot-logs", { recursive: true });
-      writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+      saveFile(SETTINGS_FILE, JSON.stringify(settings, null, 2));
     } catch {
       // Not saving them is no reason to stop playing.
     }
@@ -183,7 +184,7 @@ const log = (msg: string) => {
   const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
   console.log(line);
   logLines.push(line);
-  writeFileSync(join(sessionDir, "log.txt"), `${logLines.join("\n")}\n`);
+  saveFile(join(sessionDir, "log.txt"), `${logLines.join("\n")}\n`);
   // The panel shows the first line (boards are drawn there instead).
   control.log(line.split("\n")[0]!);
 };
@@ -191,7 +192,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function saveFrame(frame: Frame, name: string): string {
   const path = join(sessionDir, `${name}.png`);
-  writeFileSync(path, encodePng(frame));
+  saveFile(path, encodePng(frame));
   return path;
 }
 
