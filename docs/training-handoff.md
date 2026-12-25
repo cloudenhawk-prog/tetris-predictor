@@ -2,6 +2,8 @@
 
 **Status (25 December 2026): ready, start with step 0.** The event ends 27 December at 22:00, so a model is most
 useful before then: if time is short, do steps 0, 2, 3 and 5-7, and leave step 1 for later.
+**After the runs that end around 20:05:** write down and push their results, then wait. The next model gets a new design,
+[next-model.md](next-model.md), which replaces steps 1 and 3.
 The game's rules as we know them are in [game-findings.md](game-findings.md); how the model works is in the README.
 
 ## The goal
