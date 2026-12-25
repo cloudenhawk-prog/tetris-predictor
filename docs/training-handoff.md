@@ -29,10 +29,11 @@ Two games, 1,480 rows: `recordings/`, turns 0-526 and 0-959.
 - **Rows get harder, then level off** around turn 200-260. There's no clear further change up to
   turn 959, but only one game goes past 526.
 - **Gaps don't change over time:** one gap in about 58% of rows, otherwise two.
-- **Dogs (bombs) follow a fixed schedule: one every 24 rows, the first around turn 21.** All 49
-  recorded dogs fit. Of 62 due, 11 more match turns where one likely went off unseen, and 2 weren't
-  noticed. The Kitai game shifts by one turn six times, probably the bot's own turn count slipping.
-  Which block becomes the dog looks random, mostly 1-wide.
+- **Dogs (bombs) come about once every 24 rows pushed** (not rows destroyed), the first around turn
+  21. Seen in all 7 games, including 5 that weren't used to find it. Recorded gaps are 23-25 rows, or
+  about 2-4 times that when one went unseen. Some of that jitter may be our turn count, some may be the game.
+  Dogs that go off at once are never seen, so extra ones can't be ruled out. Ignore dogs on turns marked
+  `unexplained`: at least two were old dogs that fell to the bottom row.
 - **The Next Row doesn't depend on the board.** Tested on 966 rows from turn 257 on, against stack
   height, filled cells and number of blocks: no meaningful link with block sizes, gaps or dogs.
 
@@ -52,7 +53,8 @@ model has the same bias. Both changes should help; neither is tested yet.
 
 ## Steps
 
-0. **Put the dog schedule in** `row-generator.ts` in place of the random chance, and let planning
+0. **Put the dog schedule in** `row-generator.ts` in place of the random chance, with
+   some spread (a gap of 23-25 rows, not exactly 24) and a small chance of an extra dog, and let planning
    and search use it (they now ignore dogs in the incoming row). Give the network one new input,
    rows until the next dog, with its weights starting at zero so the current model can be kept.
    The bot should set the schedule from the last dog it saw, not only from the turn number.
