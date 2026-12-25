@@ -7,9 +7,11 @@ import {
   ROWS,
   applyMove,
   pushUp,
+  resolvePlayerMove,
   settleWithPhases,
   splitBlock,
 } from "@/domain/puzzle/engine";
+import { bombCell } from "@/domain/puzzle/row-generator";
 import { summarizeClears } from "@/domain/puzzle/clear-summary";
 import {
   RECORDING_VERSION,
@@ -34,6 +36,19 @@ export function revealBombs(next: RowCell[], boardAfter: Block[]): RowCell[] {
     const landed = boardAfter.find((b) => b.row === ROWS - 1 && b.col === cell.col && b.w === cell.w);
     return landed?.bomb ? { ...cell, bomb: true } : { ...cell };
   });
+}
+
+/**
+ * The Next Row with the dog that explains the board after it: one that went off as soon as it
+ * was pushed is never seen. Null when a dog doesn't explain it.
+ */
+export function unseenDog(board: Block[], move: Move, next: RowCell[], after: Block[]): RowCell[] | null {
+  const dog = bombCell(next);
+  if (!dog) return null;
+  const row = next.map((cell) => (cell === dog ? { ...cell, bomb: true } : { ...cell }));
+  const key = (blocks: Block[]) => blocks.map((b) => `${b.row}:${b.col}:${b.w}`).sort().join(" ");
+  const result = resolvePlayerMove(board, move, row, () => []);
+  return result.steps.length === 1 && key(result.blocks) === key(after) ? row : null;
 }
 
 /** Clears of one move as the engine plays it: the move settles, then the row is pushed and settles. */

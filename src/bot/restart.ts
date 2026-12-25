@@ -1,7 +1,7 @@
 import type { Device } from "@/bot/device";
 import type { Frame } from "@/bot/frame";
 import { type Found, Lookup, type TemplateSpec } from "@/bot/templates";
-import { LAYOUT, classifyPage, isTrialTicked } from "@/bot/vision";
+import { LAYOUT, type Page, classifyPage, isTrialTicked } from "@/bot/vision";
 
 /**
  * Closing the game and going back into the running round. The way in (Notice, TAP TO START,
@@ -50,6 +50,15 @@ export function findScreen(frame: Frame): { screen: Screen; at: Found } | null {
   return back ? { screen: "back", at: back } : null;
 }
 
+/** The mini game's page. Home, with all its events open, can have the same colours as one: its own icon settles it. */
+export function miniGamePage(frame: Frame): Page {
+  const page = classifyPage(frame);
+  return page !== "unknown" && new Lookup(frame).find(SCREENS.home) ? "unknown" : page;
+}
+
+/** Screenshots in a row that must show Herd before the round counts as gone. */
+const HERD_READINGS = 3;
+
 /** The running round isn't there any more. */
 export class RoundGone extends Error {}
 
@@ -65,6 +74,8 @@ export async function restartGame(device: Device, trialMode: boolean, log: (msg:
   await device.startApp(GAME_PACKAGE);
   const deadline = Date.now() + timeoutMs;
   let last = "";
+  let herd = 0;
+  let previous: Page = "unknown";
   const seen = (what: string) => {
     if (what !== last) log(`Reopening the game: ${what}`);
     last = what;
@@ -75,7 +86,15 @@ export async function restartGame(device: Device, trialMode: boolean, log: (msg:
       await sleep(1000);
       continue;
     }
-    const page = classifyPage(frame);
+    const page = miniGamePage(frame);
+    // One look can fall in the middle of a page change: only a page seen twice counts.
+    const sure = page === previous;
+    previous = page;
+    herd = page === "herd" ? herd + 1 : 0;
+    if (page !== "unknown" && (!sure || (page === "herd" && herd < HERD_READINGS))) {
+      await sleep(700);
+      continue;
+    }
     if (page === "playing") return;
     if (page === "herd") throw new RoundGone("The game offers a new round (Herd) instead of the running one.");
     if (page === "trial-notice") {

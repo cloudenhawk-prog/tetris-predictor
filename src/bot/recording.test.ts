@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Block, RowCell } from "@/domain/puzzle/engine";
-import { BotRecording, revealBombs } from "@/bot/recording";
+import { BotRecording, revealBombs, unseenDog } from "@/bot/recording";
 import type { RecordingSession } from "@/features/puzzle/recording/game-recording";
 
 const block = (id: number, row: number, col: number, w: number, bomb = false): Block => ({ id, row, col, w, bomb });
@@ -16,6 +16,17 @@ describe("bot recording", () => {
     const next: RowCell[] = [{ id: 10, col: 0, w: 2 }, { id: 11, col: 4, w: 1 }];
     const after = [block(1, 9, 0, 2), block(2, 9, 4, 1, true), block(3, 8, 4, 1, true)];
     expect(revealBombs(next, after)).toEqual([{ id: 10, col: 0, w: 2 }, { id: 11, col: 4, w: 1, bomb: true }]);
+  });
+
+  it("finds the dog that went off before it was seen (Recoil, turn 617)", () => {
+    const parse = (rows: string[]): Block[] => rows.flatMap((line, i) => [...line.matchAll(/([a-z])\1*/g)].map((m) => block(10 * (i + 1) + m.index, 10 - rows.length + i, m.index, m[0].length)));
+    const before = parse(["aaa.....", "bbbbccc.", "ddd..eee", "fffggg..", "hhhhi.jj", "kkkllll.", "..mmmnnn", "ooo.pppp", "q....rss"]);
+    const after = parse(["aaa.....", "bbbbccc.", "ddd..eee", "fffggg..", "hhhhi.jj", "kkkllll.", "..mmmnnn", "....oooo", "ppp...qq"]);
+    const mover = before.find((b) => b.row === 9 && b.col === 5)!;
+    const next: RowCell[] = [{ id: 1, col: 0, w: 2 }, { id: 2, col: 2, w: 2 }, { id: 3, col: 5, w: 3 }];
+    const move = { blockId: mover.id, delta: -1 };
+    expect(unseenDog(before, move, next, after)?.map((c) => c.bomb === true)).toEqual([true, false, false]);
+    expect(unseenDog(before, move, next, before)).toBeNull();
   });
 
   it("writes turns with simulated clears, the score and the stop reason", () => {

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { newId, type Block } from "@/domain/puzzle/engine";
 import { decodePng } from "@/bot/frame";
 import { UNLIMITED, chanceNewRowHelps, shouldRestart, targetReached } from "@/bot/reload";
-import { findScreen } from "@/bot/restart";
+import { classifyPage } from "@/bot/vision";
+import { findScreen, miniGamePage } from "@/bot/restart";
 
 const fixture = (name: string) => decodePng(readFileSync(join(__dirname, "fixtures", `${name}.png`)));
 const block = (row: number, col: number, w: number): Block => ({ id: newId(), row, col, w });
@@ -34,6 +35,17 @@ describe("chanceNewRowHelps", () => {
     // Full height, with gaps no block can drop into: nothing can be cleared.
     const full = Array.from({ length: 10 }, (_, row) => [block(row, 0, 4), block(row, 4, 3)]).flat();
     expect(chanceNewRowHelps(full, 300, 1)).toBeLessThan(0.15);
+  });
+});
+
+describe("miniGamePage", () => {
+  it("isn't fooled by Home with all events open, which has the colours of the Herd page", () => {
+    const home = fixture("home-all-events");
+    expect(classifyPage(home)).toBe("herd");
+    expect(miniGamePage(home)).toBe("unknown");
+    expect(findScreen(home)?.screen).toBe("ranch");
+    for (const page of ["herd", "start"]) expect(miniGamePage(fixture(page))).toBe(page);
+    expect(miniGamePage(fixture("board-1"))).toBe("playing");
   });
 });
 

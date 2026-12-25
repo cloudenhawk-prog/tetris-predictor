@@ -40,7 +40,7 @@ import { type Frame, darkest, encodePng } from "@/bot/frame";
 import { BLUESTACKS_CONF, Device, parseBlueStacksConf, serialForInstance } from "@/bot/device";
 import { isDog } from "@/bot/bombs";
 import { decide, decideAmong } from "@/bot/decide";
-import { BotRecording, type BotTurn } from "@/bot/recording";
+import { BotRecording, type BotTurn, unseenDog } from "@/bot/recording";
 import { type EarlySplit, confirmSplit, rowsToGo } from "@/bot/decide";
 import { modelId, thresholdsFor } from "@/bot/safety";
 import { dangerLevel, formatRange, parseRange, strengthFor } from "@/bot/strength";
@@ -65,7 +65,7 @@ import {
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
 import { chanceNewRowHelps, shouldRestart, targetReached } from "@/bot/reload";
-import { GAME_PACKAGE, RoundGone, restartGame } from "@/bot/restart";
+import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
 
 const { values: args } = parseArgs({
@@ -481,7 +481,7 @@ async function enterGame(): Promise<{ state: "new" | "running"; trialMode: boole
   let trialMode: boolean | null = null;
   for (let attempt = 0; attempt < 30; attempt++) {
     const frame = await device.screenshot();
-    const page: Page = classifyPage(frame);
+    const page: Page = miniGamePage(frame);
     if (page !== "unknown") unknown = 0;
     switch (page) {
       case "playing":
@@ -1162,7 +1162,11 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       continue;
     }
     // A dog in the pushed row explains a different board; anything else is a misread or an unknown rule.
-    if (expected.steps.length === 1 && layoutKey(after.blocks) !== layoutKey(expected.blocks) && !after.blocks.some((b) => b.bomb) && !blocks.some((b) => b.bomb)) {
+    const dogRow = expected.steps.length === 1 && layoutKey(after.blocks) !== layoutKey(expected.blocks) ? unseenDog(blocks, move.move, next, after.blocks) : null;
+    if (dogRow) {
+      log("A dog in the pushed row went off at once");
+      played.next = dogRow;
+    } else if (expected.steps.length === 1 && layoutKey(after.blocks) !== layoutKey(expected.blocks) && !after.blocks.some((b) => b.bomb) && !blocks.some((b) => b.bomb)) {
       await report("unexpected-board", `Turn ${turn} gave another board than expected, without a dog in sight (it may have gone off at once).\nExpected:\n${renderBoard(expected.blocks)}\nRead:\n${renderBoard(after.blocks)}`, after.frame);
     }
     turn += expected.steps.length;
