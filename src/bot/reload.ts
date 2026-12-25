@@ -6,21 +6,28 @@ import { createRng, generateRow } from "@/domain/puzzle/row-generator";
  * about two minutes, so it's only for boards where no move survives the row that's coming.
  */
 
-/** Points that earn one reload: a promising game gets more tries than a short one. */
-export const POINTS_PER_RELOAD = 4000;
-/** From here the game is close enough to 56,000 to allow twice the setting. */
-export const CLOSE_TO_GOAL = 45_000;
-/** Below this chance that a new row helps, reloading is a waste of time. */
+/** As a number of restarts: no limit. */
+export const UNLIMITED = -1;
+/** With a bell to fall back on, a restart must help at least this often to be worth its time. */
 export const MIN_HELP = 0.1;
+/** Without one it's a restart or a lost game: only not when a new row (nearly) never helps. */
+export const MIN_HELP_NO_BELL = 0.01;
 
-/** How many reloads a game may have used in total at this score. */
-export function reloadsAllowed(score: number | null, max: number): number {
-  const points = score ?? 0;
-  return points >= CLOSE_TO_GOAL ? 2 * max : Math.min(max, Math.floor(points / POINTS_PER_RELOAD));
+export interface RestartRules {
+  /** Restarts to try on a lost board before a Little Bell. */
+  first: number;
+  /** More restarts when no bell may be used (`UNLIMITED`: until a row fits). */
+  after: number;
+}
+
+/** Whether to restart (again) on a board that no move survives; otherwise it's the bell's turn, or over. */
+export function shouldRestart({ first, after }: RestartRules, tried: number, bellAllowed: boolean, chance: number): boolean {
+  const limit = bellAllowed ? first : after === UNLIMITED ? Infinity : first + after;
+  return tried < limit && chance >= (bellAllowed ? MIN_HELP : MIN_HELP_NO_BELL);
 }
 
 /** Share of random Next Rows for this turn that at least one move survives. */
-export function chanceNewRowHelps(blocks: Block[], turn: number, seed: number, rows = 60): number {
+export function chanceNewRowHelps(blocks: Block[], turn: number, seed: number, rows = 200): number {
   const rng = createRng(seed);
   const moves = legalMoves(blocks);
   let survivable = 0;

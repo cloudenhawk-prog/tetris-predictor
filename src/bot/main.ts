@@ -61,8 +61,8 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
-import { MIN_HELP, chanceNewRowHelps, reloadsAllowed } from "@/bot/reload";
-import { restartGame } from "@/bot/restart";
+import { chanceNewRowHelps, shouldRestart } from "@/bot/reload";
+import { RoundGone, restartGame } from "@/bot/restart";
 
 const { values: args } = parseArgs({
   options: {
@@ -87,9 +87,11 @@ const { values: args } = parseArgs({
     "on-split": { type: "string", default: "ask" },
     /** Most Little Bells to use in a game. Default: the 5 free ones in Trial Mode, else no limit. */
     "max-bells": { type: "string" },
-    /** Little Bells never used without asking, and most restarts for a new Next Row (also in the panel). */
+    /** Little Bells never used without asking, and restarts for a new Next Row before and after them (also in the panel). */
     "keep-bells": { type: "string", default: "0" },
-    reloads: { type: "string", default: "0" },
+    "restarts-first": { type: "string", default: "0" },
+    /** -1: no limit. */
+    "restarts-after": { type: "string", default: "0" },
     /** Restart the game for a new Next Row once, before the first move (to test it). */
     "reload-now": { type: "boolean", default: false },
     /** Lookahead rows and compared moves of the search (also adjustable in the panel). */
@@ -112,7 +114,7 @@ if (!["ask", "split", "rescue", "play", "stop"].includes(ON_SPLIT)) throw new Er
  * The search settings and the split mode are read from here before every move.
  */
 const control = new Control(
-  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, reloads: Number(args.reloads) || 0, keepBells: Number(args["keep-bells"]) || 0 },
+  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, restartsFirst: Number(args["restarts-first"]) || 0, restartsAfter: Number(args["restarts-after"]) || 0, keepBells: Number(args["keep-bells"]) || 0 },
   { instance: args.instance ?? "Wuwa", device: "" },
 );
 // The panel's settings survive restarts (per instance): saved on every change, restored at start.
@@ -126,7 +128,8 @@ const SETTINGS_FILE = join("bot-logs", `settings-${(args.instance ?? "Wuwa").rep
     if (given("depth")) delete saved.depth;
     if (given("candidates")) delete saved.candidates;
     if (given("on-split") || given("no-split")) delete saved.onSplit;
-    if (given("reloads")) delete saved.reloads;
+    if (given("restarts-first")) delete saved.restartsFirst;
+    if (given("restarts-after")) delete saved.restartsAfter;
     if (given("keep-bells")) delete saved.keepBells;
     control.restoreSettings(saved);
   } catch {
@@ -733,29 +736,41 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     // Only one screenshot was off (e.g. the hint hand over a block): the decision stands.
     return readingKey(reading) === readingKey(before);
   };
-  let reloads = recording?.session.events.filter((e) => e.type === "reload").length ?? 0;
-  /** Reopens the game for a new Next Row when that is allowed and likely to help; true when it did. */
   let reloadNow = args["reload-now"];
-  const reloadForNewRow = async (blocks: Block[], next: RowCell[]): Promise<boolean> => {
-    const max = reloadNow ? Infinity : control.settings.reloads;
-    if (max <= 0 || recording?.session.trialMode === true) return false;
-    const allowed = reloadNow ? reloads + 1 : reloadsAllowed(score, max);
-    if (reloads >= allowed) {
-      log(`No move survives, and the restarts for this score are used up (${reloads} of ${allowed})`);
-      return false;
-    }
-    const chance = chanceNewRowHelps(blocks, turn, seed++);
-    if (chance < MIN_HELP && !reloadNow) {
-      log(`No move survives, and a new Next Row would rarely help (${Math.round(100 * chance)}%): not restarting`);
-      return false;
-    }
-    reloads++;
+  /** Restarts tried on the current lost board. */
+  const lostBoard = { key: "", tried: 0 };
+  /** Whether a Little Bell may still be used here ("Ask me" counts, until the bells to keep are reached). */
+  const bellAllowed = () => {
+    const mode = splitMode();
+    const { keepBells } = control.settings;
+    return mode !== "play" && mode !== "stop" && splitsThisTurn < MAX_SPLITS_PER_TURN && !(keepBells > 0 && bellsLeft !== null && bellsLeft <= keepBells);
+  };
+  /** Reopens the game for a new Next Row when the settings allow it and it can help; true when it did. */
+  const reloadForNewRow = async (blocks: Block[], next: RowCell[], bellHelps: boolean): Promise<boolean> => {
+    if (recording?.session.trialMode === true) return false;
+    const { restartsFirst: first, restartsAfter: after } = control.settings;
     const asked = reloadNow;
+    if (!asked && first <= 0 && after === 0) return false;
+    const key = `${turn} ${layoutKey(blocks)}`;
+    if (lostBoard.key !== key) Object.assign(lostBoard, { key, tried: 0 });
+    const bell = bellHelps && bellAllowed();
+    const chance = chanceNewRowHelps(blocks, turn, seed++);
+    if (!asked && !shouldRestart({ first, after }, lostBoard.tried, bell, chance)) {
+      log(`No move survives; no (more) restarts after ${lostBoard.tried} (a new row helps ${Math.round(100 * chance)}% of the time)${bell ? ": a Little Bell is next" : ""}`);
+      return false;
+    }
     reloadNow = false;
-    log(`${asked ? "As asked" : "No move survives"}: restarting the game for a new Next Row (${reloads} of ${allowed}; helps ${Math.round(100 * chance)}% of the time)`);
+    lostBoard.tried++;
+    const limit = bell ? first : after < 0 ? "no limit" : first + after;
+    log(`${asked ? "As asked" : "No move survives"}: restarting the game for a new Next Row (${lostBoard.tried} of ${asked ? 1 : limit}; helps ${Math.round(100 * chance)}% of the time)`);
     control.setStatus("reading", "Restarting the game for a new Next Row (about 2 minutes)");
     try {
-      await restartGame(device, false, log);
+      // One more try: loading can hang. Not when the round is gone.
+      await restartGame(device, false, log).catch(async (error: unknown) => {
+        if (error instanceof RoundGone) throw error;
+        log(`${error instanceof Error ? error.message : String(error)} Trying once more`);
+        await restartGame(device, false, log);
+      });
     } catch (error) {
       stop(`Restarting the game failed: ${error instanceof Error ? error.message : String(error)} Go back to the board, then: npm run bot -- --resume`, await device.screenshot());
     }
@@ -842,7 +857,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       return confirmBoard(await device.screenshot());
     };
     // Nothing survives this Next Row: another one may do, without a bell.
-    if ((reloadNow || decision.kind === "lost" || (decision.kind === "split" && !decision.early)) && options.length === 1 && (await reloadForNewRow(blocks, next))) {
+    if ((reloadNow || decision.kind === "lost" || (decision.kind === "split" && !decision.early)) && options.length === 1 && (await reloadForNewRow(blocks, next, decision.kind === "split"))) {
       moveNo--;
       continue;
     }

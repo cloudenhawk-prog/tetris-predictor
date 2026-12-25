@@ -50,6 +50,9 @@ export function findScreen(frame: Frame): { screen: Screen; at: Found } | null {
   return back ? { screen: "back", at: back } : null;
 }
 
+/** The running round isn't there any more. */
+export class RoundGone extends Error {}
+
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
@@ -74,7 +77,7 @@ export async function restartGame(device: Device, trialMode: boolean, log: (msg:
     }
     const page = classifyPage(frame);
     if (page === "playing") return;
-    if (page === "herd") throw new Error("The game offers a new round (Herd) instead of the running one.");
+    if (page === "herd") throw new RoundGone("The game offers a new round (Herd) instead of the running one.");
     if (page === "trial-notice") {
       await device.tap(LAYOUT.trialOk.x, LAYOUT.trialOk.y);
       await sleep(1500);

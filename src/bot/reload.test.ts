@@ -3,20 +3,28 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { newId, type Block } from "@/domain/puzzle/engine";
 import { decodePng } from "@/bot/frame";
-import { chanceNewRowHelps, reloadsAllowed } from "@/bot/reload";
+import { UNLIMITED, chanceNewRowHelps, shouldRestart } from "@/bot/reload";
 import { findScreen } from "@/bot/restart";
 
 const fixture = (name: string) => decodePng(readFileSync(join(__dirname, "fixtures", `${name}.png`)));
 const block = (row: number, col: number, w: number): Block => ({ id: newId(), row, col, w });
 
-describe("reloadsAllowed", () => {
-  it("gives a game more restarts the further it is, and none when switched off", () => {
-    expect(reloadsAllowed(null, 10)).toBe(0);
-    expect(reloadsAllowed(15_000, 10)).toBe(3);
-    expect(reloadsAllowed(40_000, 10)).toBe(10);
-    expect(reloadsAllowed(50_000, 10)).toBe(20);
-    expect(reloadsAllowed(15_000, 2)).toBe(2);
-    expect(reloadsAllowed(50_000, 0)).toBe(0);
+describe("shouldRestart", () => {
+  it("restarts X times, leaves it to the bell, and goes on only without one", () => {
+    const rules = { first: 3, after: 2 };
+    expect(shouldRestart(rules, 2, true, 0.5)).toBe(true);
+    expect(shouldRestart(rules, 3, true, 0.5)).toBe(false);
+    expect(shouldRestart(rules, 3, false, 0.5)).toBe(true);
+    expect(shouldRestart(rules, 5, false, 0.5)).toBe(false);
+    expect(shouldRestart({ first: 0, after: UNLIMITED }, 500, false, 0.5)).toBe(true);
+    expect(shouldRestart({ first: 0, after: 0 }, 0, false, 0.5)).toBe(false);
+  });
+
+  it("doesn't waste time when a new row rarely helps", () => {
+    const rules = { first: 3, after: UNLIMITED };
+    expect(shouldRestart(rules, 0, true, 0.05)).toBe(false);
+    expect(shouldRestart(rules, 0, false, 0.05)).toBe(true);
+    expect(shouldRestart(rules, 0, false, 0)).toBe(false);
   });
 });
 

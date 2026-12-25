@@ -26,8 +26,9 @@ export interface Settings {
   /** Best moves by the network the search compares. */
   candidates: Range;
   onSplit: OnSplit;
-  /** Most times a game may be reopened for a new Next Row (0 = never); see `reload.ts`. */
-  reloads: number;
+  /** Restarts for a new Next Row on a lost board: before a bell, and once no bell may be used (-1: no limit); see `reload.ts`. */
+  restartsFirst: number;
+  restartsAfter: number;
   /** Little Bells that are never used without asking. */
   keepBells: number;
 }
@@ -37,7 +38,7 @@ export const SETTING_LIMITS = {
   depth: [1, 6],
   candidates: [2, 12],
 } as const;
-const COUNT_LIMITS = { reloads: 20, keepBells: 99 } as const;
+const COUNT_LIMITS = { restartsFirst: [0, 99], restartsAfter: [-1, 99], keepBells: [0, 99] } as const;
 
 /** A block on the board: [row, col, width, bomb]. Row 0 is the top. */
 export type PanelBlock = [row: number, col: number, w: number, bomb: 0 | 1];
@@ -252,9 +253,9 @@ export class Control {
     if (typeof input.onSplit === "string" && ["ask", "split", "rescue", "play", "stop"].includes(input.onSplit)) {
       s.onSplit = input.onSplit as OnSplit;
     }
-    for (const key of ["reloads", "keepBells"] as const) {
+    for (const key of ["restartsFirst", "restartsAfter", "keepBells"] as const) {
       const n = typeof input[key] === "number" ? Math.round(input[key]) : NaN;
-      if (Number.isFinite(n)) s[key] = Math.min(COUNT_LIMITS[key], Math.max(0, n));
+      if (Number.isFinite(n)) s[key] = Math.min(COUNT_LIMITS[key][1], Math.max(COUNT_LIMITS[key][0], n));
     }
     const show = (v: Settings[keyof Settings]) => (Array.isArray(v) ? formatRange(v) : v);
     const changed = (Object.keys(s) as Array<keyof Settings>).filter((k) => String(s[k]) !== String(this.state.settings[k]));
