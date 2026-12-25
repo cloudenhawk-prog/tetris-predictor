@@ -181,6 +181,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <div class="setting" style="grid-template-columns: 1fr;"><label>2. If that didn't help: use a Little Bell (as set above)</label></div>
       <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="restartsAfter">3. If no bell may be used: more restarts, up to</label><input type="number" id="restartsAfter" min="0" max="99" step="1"></div>
       <div class="setting" style="grid-template-columns: 1fr;"><label><input type="checkbox" id="restartsNoLimit"> No limit for step 3</label></div>
+      <div class="setting" style="grid-template-columns: 1fr 90px;"><label for="targetScore">Target score: from here, no bells and no restarts (0 = none)</label><input type="number" id="targetScore" min="0" max="999999" step="1000"></div>
       <div class="hint">Counted anew for every lost board. A restart takes about 2 minutes; 0 = none. Step 1 is skipped when a new row would rarely help. With "Ask me" you're asked after the restarts.</div>
     </div>
     <div class="card">
@@ -447,7 +448,7 @@ function render(s) {
   for (const id of ["thinkMs", "depth", "candidates"]) setDual(id, s.settings[id], s.strength ? s.strength[id] : null);
   for (const b of $("onSplit").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === s.settings.onSplit);
   $("onSplitHint").textContent = SPLIT_HINTS[s.settings.onSplit];
-  for (const id of ["keepBells", "restartsFirst"]) if (document.activeElement !== $(id)) $(id).value = s.settings[id];
+  for (const id of ["keepBells", "restartsFirst", "targetScore"]) if (document.activeElement !== $(id)) $(id).value = s.settings[id];
   const noLimit = s.settings.restartsAfter < 0;
   $("restartsNoLimit").checked = noLimit;
   $("restartsAfter").disabled = noLimit;
@@ -504,7 +505,7 @@ for (const id of ["thinkMs", "depth", "candidates"]) {
   }
 }
 $("restartsNoLimit").addEventListener("change", (e) => post("/settings", { restartsAfter: e.target.checked ? -1 : 5 }));
-for (const id of ["keepBells", "restartsFirst", "restartsAfter"]) $(id).addEventListener("change", (e) => { if (e.target.value !== "") post("/settings", { [id]: +e.target.value }); });
+for (const id of ["keepBells", "restartsFirst", "restartsAfter", "targetScore"]) $(id).addEventListener("change", (e) => { if (e.target.value !== "") post("/settings", { [id]: +e.target.value }); });
 $("onSplit").addEventListener("click", (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) post("/settings", { onSplit: v }); });
 $("pauseBtn").addEventListener("click", () => post(state && state.paused ? "/resume" : "/pause"));
 $("stopBtn").addEventListener("click", () => { if (confirm("Stop the bot? It finishes its move, saves the recording and exits. Continue later with --resume.")) post("/stop"); });

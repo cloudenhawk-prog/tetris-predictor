@@ -61,7 +61,7 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
-import { chanceNewRowHelps, shouldRestart } from "@/bot/reload";
+import { chanceNewRowHelps, shouldRestart, targetReached } from "@/bot/reload";
 import { RoundGone, restartGame } from "@/bot/restart";
 
 const { values: args } = parseArgs({
@@ -89,6 +89,8 @@ const { values: args } = parseArgs({
     "max-bells": { type: "string" },
     /** Little Bells never used without asking, and restarts for a new Next Row before and after them (also in the panel). */
     "keep-bells": { type: "string", default: "0" },
+    /** From this score on, no bells and no restarts (0: no target). */
+    "target-score": { type: "string", default: "0" },
     "restarts-first": { type: "string", default: "0" },
     /** -1: no limit. */
     "restarts-after": { type: "string", default: "0" },
@@ -114,7 +116,7 @@ if (!["ask", "split", "rescue", "play", "stop"].includes(ON_SPLIT)) throw new Er
  * The search settings and the split mode are read from here before every move.
  */
 const control = new Control(
-  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, restartsFirst: Number(args["restarts-first"]) || 0, restartsAfter: Number(args["restarts-after"]) || 0, keepBells: Number(args["keep-bells"]) || 0 },
+  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, restartsFirst: Number(args["restarts-first"]) || 0, restartsAfter: Number(args["restarts-after"]) || 0, keepBells: Number(args["keep-bells"]) || 0, targetScore: Number(args["target-score"]) || 0 },
   { instance: args.instance ?? "Wuwa", device: "" },
 );
 // The panel's settings survive restarts (per instance): saved on every change, restored at start.
@@ -130,6 +132,7 @@ const SETTINGS_FILE = join("bot-logs", `settings-${(args.instance ?? "Wuwa").rep
     if (given("on-split") || given("no-split")) delete saved.onSplit;
     if (given("restarts-first")) delete saved.restartsFirst;
     if (given("restarts-after")) delete saved.restartsAfter;
+    if (given("target-score")) delete saved.targetScore;
     if (given("keep-bells")) delete saved.keepBells;
     control.restoreSettings(saved);
   } catch {
@@ -287,9 +290,15 @@ const TRIAL_BELLS = 5;
 let maxBells = Infinity;
 /** Set when tapping the Little Bell didn't bring up its prompt: none left. */
 let bellsOut = false;
+/** The target score is reached: nothing more is spent on this game. */
+const done = (): boolean => {
+  const [previous = null, last = null] = control.state.history.flatMap((h) => h.score ?? []).slice(-2);
+  return targetReached(control.settings.targetScore, last, previous);
+};
 /** The split setting, or "play" (don't split) once the bells that may be used are used up. */
 const splitMode = (): OnSplit => {
   const { onSplit: mode, keepBells } = control.settings;
+  if (done()) return "play";
   if (keepBells > 0 && (mode === "split" || mode === "rescue")) {
     if (bellsLeft === null) return "ask";
     if (bellsLeft <= keepBells) return "play";
@@ -750,7 +759,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     if (recording?.session.trialMode === true) return false;
     const { restartsFirst: first, restartsAfter: after } = control.settings;
     const asked = reloadNow;
-    if (!asked && first <= 0 && after === 0) return false;
+    if (!asked && ((first <= 0 && after === 0) || done())) return false;
     const key = `${turn} ${layoutKey(blocks)}`;
     if (lostBoard.key !== key) Object.assign(lostBoard, { key, tried: 0 });
     const bell = bellHelps && bellAllowed();

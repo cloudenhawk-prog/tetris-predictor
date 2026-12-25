@@ -51,9 +51,10 @@ model has the same bias. Both changes should help; neither is tested yet.
    (it assumes a bell will save it), while the bot doesn't for its normal moves, so it may play riskier than
    the bot. Run it both ways on the same seeds, keep what the bot does, and measure the current model again.
    **Add restarts too:** the bot can now reopen the game to replace a Next Row that no move survives (same board,
-   new random row, about 2 minutes). Use its own rules, `chanceNewRowHelps`
-   and `shouldRestart` in `src/bot/reload.ts`: some restarts, then a bell, then more restarts once no bell is left.
-   There is no limit per game, so also show what 0, 5 and unlimited restarts each give. Report bells and restarts used.
+   new random row, about 2 minutes). Use its own rules in `src/bot/reload.ts`
+   (`chanceNewRowHelps`, `shouldRestart`, `targetReached`): some restarts, then a bell, then more restarts once no
+   bell is left, and nothing more from 56,000 on. There is no limit per game, so show what 0, 5 and unlimited
+   restarts each give. Report bells and restarts used.
 1. **Let the model see dogs coming.** Give the network one new input, rows until the next dog, with its
    weights starting at zero so the current model can be kept. In planning and search, mark the dog in
    the incoming row when one is due (`BombClock` and `bombCell` in `row-generator.ts`). In real games

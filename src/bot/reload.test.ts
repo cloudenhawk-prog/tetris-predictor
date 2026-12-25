@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { newId, type Block } from "@/domain/puzzle/engine";
 import { decodePng } from "@/bot/frame";
-import { UNLIMITED, chanceNewRowHelps, shouldRestart } from "@/bot/reload";
+import { UNLIMITED, chanceNewRowHelps, shouldRestart, targetReached } from "@/bot/reload";
 import { findScreen } from "@/bot/restart";
 
 const fixture = (name: string) => decodePng(readFileSync(join(__dirname, "fixtures", `${name}.png`)));
@@ -41,5 +41,15 @@ describe("findScreen", () => {
   it("finds the Fluffy Ranch icon on Home, and closes a popup first", () => {
     expect(findScreen(fixture("app-home"))?.screen).toBe("ranch");
     expect(findScreen(fixture("app-popup"))?.screen).toBe("close");
+  });
+});
+
+describe("targetReached", () => {
+  it("is true from the target on, but not for a misread score or without a target", () => {
+    expect(targetReached(56_000, 55_990, 55_900)).toBe(false);
+    expect(targetReached(56_000, 56_010, 55_900)).toBe(true);
+    expect(targetReached(56_000, 58_000, 57_950)).toBe(true);
+    expect(targetReached(56_000, 80_500, 20_500)).toBe(false);
+    expect(targetReached(0, 58_000, 57_950)).toBe(false);
   });
 });

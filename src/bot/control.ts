@@ -31,6 +31,8 @@ export interface Settings {
   restartsAfter: number;
   /** Little Bells that are never used without asking. */
   keepBells: number;
+  /** From this score on, no bells and no restarts: the game ends when it ends (0 = no target). */
+  targetScore: number;
 }
 
 export const SETTING_LIMITS = {
@@ -38,7 +40,7 @@ export const SETTING_LIMITS = {
   depth: [1, 6],
   candidates: [2, 12],
 } as const;
-const COUNT_LIMITS = { restartsFirst: [0, 99], restartsAfter: [-1, 99], keepBells: [0, 99] } as const;
+const COUNT_LIMITS = { restartsFirst: [0, 99], restartsAfter: [-1, 99], keepBells: [0, 99], targetScore: [0, 999_999] } as const;
 
 /** A block on the board: [row, col, width, bomb]. Row 0 is the top. */
 export type PanelBlock = [row: number, col: number, w: number, bomb: 0 | 1];
@@ -253,7 +255,7 @@ export class Control {
     if (typeof input.onSplit === "string" && ["ask", "split", "rescue", "play", "stop"].includes(input.onSplit)) {
       s.onSplit = input.onSplit as OnSplit;
     }
-    for (const key of ["restartsFirst", "restartsAfter", "keepBells"] as const) {
+    for (const key of ["restartsFirst", "restartsAfter", "keepBells", "targetScore"] as const) {
       const n = typeof input[key] === "number" ? Math.round(input[key]) : NaN;
       if (Number.isFinite(n)) s[key] = Math.min(COUNT_LIMITS[key][1], Math.max(COUNT_LIMITS[key][0], n));
     }

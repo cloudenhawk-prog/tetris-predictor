@@ -237,7 +237,8 @@ shows no bells it may use; if the prompt doesn't come, it stops with the board u
 a new Next Row, in about 2 minutes. The order, in the panel or by flag: up to `--restarts-first N` restarts, then
 a Little Bell, and when no bell may be used, up to `--restarts-after N` more (`=-1`: no limit). Both are 0 (off)
 by default and count anew for every lost board. It stops if the board isn't the same afterwards, and never
-starts a new round. `--reload-now` restarts once at the start.
+starts a new round. `--reload-now` restarts once at the start. From `--target-score N` on (0 = none), it uses no more bells or
+restarts and plays until the game is lost.
 
 **Early splits.** Besides splitting when nothing else survives, the bot weighs splitting early
 when the stack is high (under 5 free rows) and the chosen move looks weak: rated Watch or

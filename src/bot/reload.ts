@@ -37,3 +37,11 @@ export function chanceNewRowHelps(blocks: Block[], turn: number, seed: number, r
   }
   return survivable / rows;
 }
+
+/**
+ * Whether the target score is reached (0 = no target): from then on no bell or restart is spent.
+ * A jump of thousands in one turn is a misread score, which must not switch them off.
+ */
+export function targetReached(target: number, score: number | null, previous: number | null): boolean {
+  return target > 0 && score !== null && score >= target && previous !== null && previous >= target - 2000;
+}
