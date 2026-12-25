@@ -1,4 +1,7 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { closeSync, openSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 import { type Frame, decodeRawScreencap } from "@/bot/frame";
@@ -41,6 +44,33 @@ export class Device {
   async screenshot(): Promise<Frame> {
     // Copying the raw RGBA (8 MB) is the slow part: compressed it takes about a third less time.
     return decodeRawScreencap(gunzipSync(await this.exec(["-s", this.serial, "exec-out", "screencap | gzip -1"])));
+  }
+
+  private shots = 0;
+  /**
+   * A screenshot that is taken and copied while this process is busy (the search blocks it):
+   * ADB writes straight to a file. Falls back to a plain screenshot when that fails.
+   */
+  async screenshotMeanwhile(): Promise<Frame> {
+    const path = join(tmpdir(), `ranch-bot-${process.pid}-${++this.shots}.gz`);
+    try {
+      const fd = openSync(path, "w");
+      const child = spawn(this.adb, ["-s", this.serial, "exec-out", "screencap | gzip -1"], {
+        stdio: ["ignore", fd, "ignore"],
+        windowsHide: true,
+        timeout: 30_000,
+      });
+      closeSync(fd);
+      await new Promise<void>((done, fail) => {
+        child.on("error", fail);
+        child.on("close", (code) => (code === 0 ? done() : fail(new Error(`screencap failed (${code})`))));
+      });
+      return decodeRawScreencap(gunzipSync(readFileSync(path)));
+    } catch {
+      return this.screenshot();
+    } finally {
+      rmSync(path, { force: true });
+    }
   }
 
   async tap(x: number, y: number): Promise<void> {

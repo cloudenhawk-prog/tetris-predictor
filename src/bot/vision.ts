@@ -20,8 +20,8 @@ export const LAYOUT = {
   infoOutside: { x: 540, y: 200 },
   /** The Little Bell power-up (splits a block into 1-wide blocks), top right above the board. */
   littleBell: { x: 753, y: 320 },
-  /** Board + Next Row: where moves and their fallout happen. */
-  playArea: { x0: 20, y0: 420, x1: 1060, y1: 1760 },
+  /** The Next Row bar, without the frame around it. */
+  nextRow: { x0: 48, y0: 1724, x1: 1032, y1: 1748 },
 } as const;
 
 export const CELL_W = (LAYOUT.board.x1 - LAYOUT.board.x0) / COLS;
@@ -308,8 +308,15 @@ export function readNextRowFrom(frames: Frame[]): NextRowReading {
 
 export const readNextRow = (frame: Frame): RowCell[] => readNextRowFrom([frame]).cells;
 
-/** How much the board and Next Row changed between two frames (0 = identical). */
-export const playAreaDiff = (a: Frame, b: Frame) => frameDiff(a, b, LAYOUT.playArea);
+/**
+ * How much the board and Next Row changed between two frames (0 = identical). The frame
+ * around the board is left out: it blinks pink when the stack is close to the top.
+ */
+export const playAreaDiff = (a: Frame, b: Frame) => {
+  const area = ({ x0, y0, x1, y1 }: Rect) => (x1 - x0) * (y1 - y0);
+  const rects = [LAYOUT.board, LAYOUT.nextRow];
+  return rects.reduce((sum, rect) => sum + frameDiff(a, b, rect) * area(rect), 0) / rects.reduce((sum, rect) => sum + area(rect), 0);
+};
 
 /** Text picture of a board and the next row, for logs. Bombs are `*`, blocks use letters. */
 export function renderBoard(blocks: Block[], next?: RowCell[]): string {

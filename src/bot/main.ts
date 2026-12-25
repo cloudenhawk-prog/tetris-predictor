@@ -38,7 +38,7 @@ import { type Frame, darkest, encodePng } from "@/bot/frame";
 import { BLUESTACKS_CONF, Device, parseBlueStacksConf, serialForInstance } from "@/bot/device";
 import { isDog } from "@/bot/bombs";
 import { decide, decideAmong } from "@/bot/decide";
-import { BotRecording } from "@/bot/recording";
+import { BotRecording, type BotTurn } from "@/bot/recording";
 import { type EarlySplit, confirmSplit, rowsToGo } from "@/bot/decide";
 import { modelId, thresholdsFor } from "@/bot/safety";
 import { dangerLevel, formatRange, parseRange, strengthFor } from "@/bot/strength";
@@ -74,6 +74,8 @@ const { values: args } = parseArgs({
     turn: { type: "string", default: "0" },
     moves: { type: "string" },
     "drag-ms": { type: "string", default: "500" },
+    /** Matching screenshots in a row before the board counts as settled (one more is checked before each move). */
+    settle: { type: "string", default: "3" },
     trial: { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
     "save-frames": { type: "boolean", default: false },
@@ -145,7 +147,11 @@ const ANIMATING = 2;
 /** How long the hint hand may hide part of the Next Row on a still board before it's cleared. */
 const HAND_PATIENCE_MS = 3000;
 /** Consecutive identical readings for the board to count as settled. */
-const SETTLED_READINGS = 3;
+const SETTLED_READINGS = Math.max(2, Number(args.settle) || 3);
+/** How long a drag may take to show before it's tried again. */
+const DRAG_PATIENCE_MS = 8000;
+/** The board is looked at again before a move when the last look is older than this. */
+const FRESH_MS = 3500;
 
 const sessionDir = join("bot-logs", new Date().toISOString().replace(/[:.]/g, "-"));
 mkdirSync(sessionDir, { recursive: true });
@@ -381,7 +387,7 @@ let staleScore: number | null = null;
 /**
  * The "This Round" score by OCR (the label is also saved as score-<name>.png); null when unreadable.
  * The number counts up for a moment after a clear, so the label is read again until two
- * readings 300 ms apart agree (2 s at most; then the last readable one).
+ * readings agree (2 s at most; then the last readable one). `second`: a later screenshot, if there is one.
  */
 let scoreShots = 0;
 /** OCR of one frame's score label, saved under a name never used before (the OCR process may still hold older files open). */
@@ -394,12 +400,12 @@ async function ocrScore(frame: Frame, name: string): Promise<{ score: number | n
   }
 }
 
-async function readScore(frame: Frame, name: string): Promise<number | null> {
+async function readScore(frame: Frame, name: string, second?: Frame): Promise<number | null> {
   let { score, text } = await ocrScore(frame, name);
   let last = score;
   for (let i = 0; i < 6 && !scores.failed; i++) {
-    await sleep(300);
-    const again = await ocrScore(await device.screenshot(), name);
+    if (i > 0 || !second) await sleep(300);
+    const again = await ocrScore(i === 0 && second ? second : await device.screenshot(), name);
     if (again.score !== null && again.score === score) break;
     ({ score, text } = again);
     if (score !== null) last = score;
@@ -413,6 +419,23 @@ async function readScore(frame: Frame, name: string): Promise<number | null> {
 function describeBlock(b: Block): string {
   const cols = b.w === 1 ? `column ${b.col + 1}` : `columns ${b.col + 1}-${b.col + b.w}`;
   return `the ${b.w}-wide ${b.bomb ? "bomb (dog) " : ""}block in row ${10 - b.row} from the bottom, ${cols} from the left`;
+}
+
+const rowKey = (cells: RowCell[]) => cells.map((c) => `${c.col}:${c.w}`).join(" ");
+const readingKey = (r: Reading) => `${layoutKey(r.blocks)} | ${r.options.map(rowKey).join(" or ")}`;
+
+/**
+ * Whether a later screenshot still shows the board and Next Row that were read. False means
+ * the reading was too early (lag, a pause inside an animation) or the board was touched.
+ */
+function stillAsRead(reading: Reading, shot: Frame): boolean {
+  if (classifyPage(shot) !== "playing") return false;
+  if (playAreaDiff(reading.frame, shot) <= 0.5) return true;
+  const { blocks } = readBoard(shot, isBomb);
+  if (layoutKey(blocks) !== layoutKey(reading.blocks)) return false;
+  // The hint hand can hide part of the Next Row: then any row that fits is fine.
+  const seen = readNextRowFrom([shot]).options.map(rowKey);
+  return reading.options.some((row) => seen.includes(rowKey(row)));
 }
 
 /** Get from the mini game's landing page into a running game. */
@@ -597,7 +620,8 @@ async function readSettled(timeoutMs = 20_000): Promise<Reading> {
         }
       } else {
         agreeing = key === previousKey ? agreeing + 1 : 1;
-        // Three agreeing readings: a short pause inside an animation (e.g. a row clear) can fool two.
+        // A short pause inside an animation (e.g. a row clear) can fool two readings: the check
+        // before each move (`stillAsRead`) is one more.
         if (agreeing >= SETTLED_READINGS && shots.length >= SETTLED_READINGS) return { frame, blocks, next, options: [next] };
         lastSensible = { frame, blocks, next, options: [next] };
       }
@@ -656,6 +680,47 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     log(`Recording to ${recording.path}${trialMode === null ? " (joined a running game)" : trialMode ? " (Trial Mode)" : ""}`);
   }
   let stuck = 0;
+  /** The last move, recorded once a later screenshot confirms the board after it and its score. */
+  let pending: { played: Omit<BotTurn, "boardAfter" | "scoreAfter">; expected: Block[] | null; risk: number | null } | null = null;
+  const finishTurn = async (later: Frame) => {
+    if (!pending) return;
+    const { played, expected, risk } = pending;
+    pending = null;
+    const { frame, blocks } = reading;
+    // Paused or stopped away from the board: the later screenshot says nothing about it.
+    const shot = classifyPage(later) === "playing" ? later : frame;
+    score = await readScore(frame, pad(turn), shot);
+    control.update({ score });
+    recording?.addTurn({ ...played, boardAfter: blocks, scoreAfter: score, bellsAfter: noteBells(shot, turn, score), gifts: readGifts(shot) });
+    control.addHistory({ turn, score, height: blocks.length ? 10 - Math.min(...blocks.map((b) => b.row)) : 0, risk });
+    if (expected && layoutKey(blocks) !== layoutKey(expected)) {
+      log(
+        `Note: the board differs from the prediction (a bomb in the pushed row, or a misread; screenshot ${saveFrame(frame, `differs-${turn}`)})\n` +
+          `expected\n${renderBoard(expected)}\nread\n${renderBoard(blocks)}`,
+      );
+    }
+  };
+  /** False (and the board read again) when `shot` no longer shows what was read. */
+  const confirmBoard = async (shot: Frame): Promise<boolean> => {
+    if (stillAsRead(reading, shot)) return true;
+    log(`The board changed after it was read (lag, or touched): reading it again (screenshot ${saveFrame(shot, `changed-${pad(turn)}`)})`);
+    const before = reading;
+    try {
+      reading = await readSettled();
+    } catch (error) {
+      // The game ended after all: the last move still has to be recorded.
+      if (error instanceof Stop && pending) {
+        const { played } = pending;
+        pending = null;
+        const finalScore = lastPlayingShot ? await readScore(lastPlayingShot, "final") : null;
+        recording?.addTurn({ ...played, boardAfter: null, lost: error.kind === "left", scoreAfter: finalScore });
+        if (finalScore !== null) log(`Final score ${finalScore}`);
+      }
+      throw error;
+    }
+    // Only one screenshot was off (e.g. the hint hand over a block): the decision stands.
+    return readingKey(reading) === readingKey(before);
+  };
   // After a split the board is decided afresh, and that may be another split (needed or
   // early); declining an early split plays the move, so it isn't asked again that turn.
   // At most MAX_SPLITS_PER_TURN bells a turn, in case something keeps advising them.
@@ -669,11 +734,13 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       pauseRequested = true;
     }
     if (pauseRequested || control.stopRequested) {
+      await finishTurn(await device.screenshot());
       log(`${control.stopRequested ? "Stopped from the panel" : "Paused"} at turn ${turn}. Continue with: npm run bot -- ${args.instance ? `--instance "${args.instance}" ` : ""}--resume`);
       recording?.stop(control.stopRequested ? "stopped (panel)" : "paused (Ctrl+C)");
       return;
     }
     // Paused in the panel: wait, then read the board again (it may have been touched meanwhile).
+    if (control.pausing) await finishTurn(await device.screenshot());
     if (await control.waitWhilePaused()) {
       if (control.stopRequested) {
         moveNo--;
@@ -704,14 +771,30 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       strength,
     });
     if (args["save-frames"]) saveFrame(frame, `turn-${pad(turn)}`);
-    log(`Turn ${turn}, score ${score ?? "?"}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
-
+    // Taken while the search runs: the board has to be the same still.
+    let lookedAt = Date.now();
+    const look = device.screenshotMeanwhile();
+    // Let ADB start before the search blocks this process.
+    await sleep(0);
     const started = Date.now();
     // Early splits: only when the setting may split, and within the bells-per-turn limit.
     const earlySplits = (splitMode() === "ask" || splitMode() === "split") && splitsThisTurn < MAX_SPLITS_PER_TURN;
     const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, lowValue: thresholds.watch };
     let decision =
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
+    const shot = await look;
+    if (!(await confirmBoard(shot))) {
+      moveNo--;
+      continue;
+    }
+    await finishTurn(shot);
+    log(`Turn ${turn}, score ${score ?? "?"}\n${renderBoard(blocks, next)}${options.length > 1 ? `\n(or one of ${options.length - 1} other Next Rows: the hint hand hid part of it)` : ""}`);
+    /** Looks once more when the last look is old (a long search, a question to the user). */
+    const stillFresh = async () => {
+      if (Date.now() - lookedAt <= FRESH_MS) return true;
+      lookedAt = Date.now();
+      return confirmBoard(await device.screenshot());
+    };
     // Splits are rare and costly: before asking or splitting, confirm the choice with a
     // longer, stronger search over every splittable block.
     if (decision.kind === "split" && ["ask", "split", "rescue"].includes(splitMode())) {
@@ -748,6 +831,10 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       const choice = mode === "ask" ? await askOnSplit(decision.block, turn, early) : mode === "split" ? "split" : "play";
       log(`Splitting ${describeBlock(decision.block)} now is advised (${why}): ${choice === "split" ? "splitting it" : choice === "play" ? "playing on without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
       if (choice === "split") {
+        if (!(await stillFresh())) {
+          moveNo--;
+          continue;
+        }
         splitsThisTurn++;
         reading = (await splitWithBell(decision.block, reading, turn)) ?? reading;
         moveNo--;
@@ -761,6 +848,10 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       const choice = splitsThisTurn >= MAX_SPLITS_PER_TURN ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn) : mode === "rescue" ? "split" : mode;
       log(`No move survives without splitting ${describeBlock(decision.block)}: ${choice === "split" ? "splitting it" : choice === "play" ? "playing the best move without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
       if (choice === "split") {
+        if (!(await stillFresh())) {
+          moveNo--;
+          continue;
+        }
         splitsThisTurn++;
         reading = (await splitWithBell(decision.block, reading, turn)) ?? reading;
         moveNo--;
@@ -796,6 +887,10 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
         `(value ${move.value.toFixed(1)}, ${move.samples} futures, ${move.losses} lost, ${Date.now() - started} ms)`,
     );
     if (args["dry-run"]) return;
+    if (!(await stillFresh())) {
+      moveNo--;
+      continue;
+    }
 
     const y = cellCentre(block.row, 0).y;
     const x1 = blockCentreX(block.col, block.w);
@@ -803,7 +898,9 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     let changed = false;
     for (let tries = 0; tries < 2 && !changed; tries++) {
       await device.drag(x1, y, x2, y, DRAG_MS);
-      for (let i = 0; i < 4 && !changed; i++) changed = playAreaDiff(frame, await device.screenshot()) > 2;
+      // Patient: with lag, dragging again too soon would make two moves.
+      const until = Date.now() + DRAG_PATIENCE_MS;
+      while (!changed && Date.now() < until) changed = playAreaDiff(frame, await device.screenshot()) > 2;
       if (!changed) log("Nothing moved after the drag, trying again");
     }
     if (!changed) {
@@ -831,6 +928,12 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     let after: Reading;
     try {
       after = await readSettled();
+      // Not what was expected: a bomb in the row usually, but it can be a pause in the fallout.
+      if (expected.steps.length === 1 && layoutKey(after.blocks) !== layoutKey(expected.blocks)) {
+        const again = await readSettled();
+        if (layoutKey(again.blocks) !== layoutKey(after.blocks)) log("The board was still changing after it seemed settled: using the later reading");
+        after = again;
+      }
     } catch (error) {
       // The game ended (or the bot stopped) during the fallout: record the move with the engine's outcome.
       if (error instanceof Stop && recording) {
@@ -841,7 +944,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       throw error;
     }
     turn += expected.steps.length;
-    // The settled board right away; the score follows (reading it can take a moment while it counts up).
+    // The settled board right away; the score follows with the next look at the board.
     await control.show({
       turn,
       board: after.blocks.map(toPanelBlock),
@@ -851,25 +954,16 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       ranking: [],
       preview: null,
       status: "reading",
-      statusText: "Reading the score",
+      statusText: "Checking the board",
     });
-    score = await readScore(after.frame, pad(turn));
-    control.update({ score });
-    recording?.addTurn({ ...played, boardAfter: after.blocks, scoreAfter: score, bellsAfter: noteBells(after.frame, turn, score), gifts: readGifts(after.frame) });
-    control.addHistory({
-      turn,
-      score,
-      height: after.blocks.length ? 10 - Math.min(...after.blocks.map((b) => b.row)) : 0,
+    pending = {
+      played,
+      expected: expected.steps.length === 1 ? expected.blocks : null,
       risk: move.samples ? move.losses / move.samples : null,
-    });
-    if (expected.steps.length === 1 && layoutKey(after.blocks) !== layoutKey(expected.blocks)) {
-      log(
-        `Note: the board differs from the prediction (a bomb in the pushed row, or a misread; screenshot ${saveFrame(after.frame, `differs-${turn}`)})\n` +
-          `expected\n${renderBoard(expected.blocks)}\nread\n${renderBoard(after.blocks)}`,
-      );
-    }
+    };
     reading = after;
   }
+  await finishTurn(await device.screenshot());
   log(`Played ${MAX_MOVES} moves, stopping as asked (--moves).`);
 }
 

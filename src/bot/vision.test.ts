@@ -101,6 +101,19 @@ describe("board", () => {
     expect(playAreaDiff(a, a)).toBe(0);
     expect(playAreaDiff(a, fixture("board-2"))).toBeGreaterThan(3);
   });
+
+  it("ignores the board's frame, which blinks pink near game over", () => {
+    const a = fixture("board-danger");
+    const blinked = { ...a, data: new Uint8Array(a.data) };
+    for (let y = 420; y < 1700; y++) {
+      for (let x = 22; x < 1058; x++) {
+        if (x >= 45 && x < 1035 && y >= 438 && y < 1675) continue;
+        blinked.data.set([255, 90, 90], (y * a.width + x) * 4);
+      }
+    }
+    expect(playAreaDiff(a, blinked)).toBe(0);
+    expect(readBoard(blinked).blocks.length).toBe(readBoard(a).blocks.length);
+  });
 });
 
 describe("png", () => {
