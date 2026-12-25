@@ -50,6 +50,8 @@ export class Device {
       } catch (error) {
         if (tries >= 5) throw error;
         await new Promise((done) => setTimeout(done, 500 * tries));
+        // The connection to the instance may have dropped.
+        await this.connect().catch(() => {});
       }
     }
   }
