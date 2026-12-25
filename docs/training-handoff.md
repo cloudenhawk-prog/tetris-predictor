@@ -73,6 +73,10 @@ model has the same bias. Both changes should help; neither is tested yet.
    save it. In self-play, at every decision:
    - Compare the best move's value with the current row to the average best value over some random rows, minus a
      cost for the restart (2 minutes; tune it so a game uses few restarts). Restart when that is higher.
+   - Let it restart on calm boards too, for a better row, not only near a loss. The bot's own rule starts at 20% risk,
+     which was too late for Recoil: at turn 646 its board was 9 rows high with 17 of 18 blocks 3 or 4 wide, and only
+     6-8% of new rows could be survived. Simulated from there without bells (3 games, one cut short), 25 turns took
+     56 and 108 restarts. Measure restarts per turn as well as score, and compare a few restart costs.
    - Learn board values from games played this way, so a board that a good row can still save is worth more than
      one that no row can save. That teaches the model to stay out of the second kind. No extra output is needed.
    - Cap it at 5-10 restarts per lost or dangerous board, and count on bells only in games that have some left.
