@@ -1,67 +1,81 @@
-# Training handoff: retrain on the calibrated rows
+# Model training: status and next run
 
-**Status (2026-12-18):** trained and switched in: `weights.json` is now the new model (the old one
-is in `weights-before-real-rows.json`). Its safety thresholds were calibrated with
-`npm run calibrate-safety` (see the README). Branch `feat/bluestacks-bot`.
+**Next task (25 December 2026):** one training run with more late-game practice (steps below).
+This is the only training note; how the model works is in the README.
 
-## What changed
+## Where we are
 
-The row generator (`DEFAULT_ROW_GENERATION` in `src/domain/puzzle/row-generator.ts`) was fitted
-to a real game recorded by the BlueStacks bot (`recordings/2026-12-18T16-03-46Z-8861.json`,
-527 rows). The real game has gaps at the edges and side by side, fills short free runs with one
-block, gets wider blocks over time (ramp turn 17 to 257), and has bombs in about 4% of rows,
-mostly 1-wide. Details: `docs/recording-plan.md`; check the fit with `npm run compare-rows`.
+- `weights.json` is the model in use, trained 18 December 2026: 2 hours of self-play, on rows
+  fitted to the first real game. The model before it is `weights-before-real-rows.json`.
+- The model learns in simulation only. Recordings are used to make the simulated rows match the
+  real game, not as training examples: two games are far too few for that.
 
-The current model was trained on the old generator. The difficulty ramp is one of its inputs,
-so it needs retraining. Its old weights are backed up in
-`src/infrastructure/puzzle/value-network/weights-before-real-rows.json`.
+| Network alone, no search or splits | Previous model | Current model |
+| --- | --- | --- |
+| Full games (220), mean turns | 200 | **253** |
+| Starting at turn 300 (400 games), mean further turns | 49 ± 3 | **83 ± 7** |
 
-**Baseline:** the old model survives **212 turns** on average on the new rows
-(`npm run evaluate -- --games 60 --policies network --weights src/infrastructure/puzzle/value-network/weights-before-real-rows.json`).
+## What the real games show
+
+Two games, 1,480 rows: `recordings/`, turns 0-526 and 0-959.
+
+| | Turns 0-99 | Turns 300+ |
+| --- | --- | --- |
+| 1-wide blocks | about 42% | about 19% |
+| 3- and 4-wide blocks | about 22% | about 47% |
+| Blocks per row | about 3.5 | about 2.6 |
+
+- **Rows get harder, then level off** around turn 200-260. There's no clear further change up to
+  turn 959, but only one game goes past 526.
+- **Gaps don't change over time:** one gap in about 58% of rows, otherwise two.
+- **Dogs (bombs) show no clear trend:** seen in about 3% of rows, too few to say more.
+- **Rows don't seem to depend on how full the board is.**
+
+The generator already does all of this, and it was fitted on the first game only, so the second
+game is a fair test that it passed. Don't add rules for turn ranges, dogs or gaps.
+
+## What to improve
+
+Only about **14%** of the turns practised in training are at full difficulty (turn 257+), because
+most simulated games end around there. In the longest real game it was **73%**. The model gets
+the least practice where the real game is mostly played, and the evaluation that picks the best
+model has the same bias. That is the change most likely to help; it's untested.
 
 ## Steps
 
-1. `npm install` (if needed), then `npx vitest run`: all tests should pass.
-2. Train, continuing from the current model (writes the best network by evaluation score
-   to `src/infrastructure/puzzle/value-network/weights.json`):
+1. **Refit the rows on both games:** `npm run calibrate-rows`, paste the result into
+   `DEFAULT_ROW_GENERATION`, check with `npm run compare-rows`. Expect small changes.
+2. **Practise the late game more:** in `src/training/train.ts`, start more episodes past turn 257
+   until about half of the practised turns are there. Raising `maxStartTurn` alone isn't enough
+   (600 gives 21%); raise `randomStartChance` too. Keep full games from turn 0 in the mix.
+3. **Evaluate the late game too:** add a start turn to `playGame` and `npm run evaluate`, and
+   pick the best network on both full games and games starting at turn 300.
+4. **Train into a separate file,** continuing from the current model:
 
    ```
-   npm run train -- --minutes 120
+   npm run train -- --minutes 120 --from src/infrastructure/puzzle/value-network/weights.json --out src/infrastructure/puzzle/value-network/weights-candidate.json
    ```
 
-   Longer is fine. Don't use `--fresh`: the reward is still survival (score training comes
-   later, see `docs/recording-plan.md`).
-3. Compare old and new on the same games:
+5. **Compare** `weights.json` and the candidate on the same new rows and seeds, 220+ games, for
+   both starts. Switch only if the candidate is better late and no worse on full games.
+6. **If it wins:** back up `weights.json`, replace it, and run `npm run calibrate-safety` (the
+   bot's danger levels depend on it). Either way, update the numbers here, commit and push.
 
-   ```
-   npm run evaluate -- --games 220 --policies network --weights src/infrastructure/puzzle/value-network/weights-before-real-rows.json
-   npm run evaluate -- --games 220 --policies network
-   ```
+If time allows, also run the same training without step 2, to see whether the extra late practice
+is what helped.
 
-4. If the new model is better (higher mean turns), commit `weights.json` with both results in
-   the message, update the Status line above to "trained", and push to `feat/bluestacks-bot`.
-   If it's worse, restore the backup (`cp ...weights-before-real-rows.json ...weights.json`),
-   note the results here, and push the note.
+## Later: train for score
 
-Only commit `weights.json` and this note; `training-output/` is ignored.
+The model is rewarded for surviving, not for points. Survival comes first, since a longer game
+also scores more. For a score version, change the reward in `return-model.ts` and train with `--fresh`.
 
-## Results
+Points per destroyed block, by width 1/2/3/4: **5 / 12 / 20 / 30**, dog blasts included. Clearing
+more than one row in a turn adds a bonus: about 1.2x for two at once or for a follow-up clear,
+1.3x for three. The bonuses come from few examples, so refit them on both games first.
 
-Trained with `npm run train -- --minutes 120` (2645 iterations, continuing from the old model).
-The best in-training eval (110 games) was at iteration 2250: mean 276.1 turns, median 266.
-That network is saved as `src/infrastructure/puzzle/value-network/weights-after-real-rows.json`.
+## Reading the recordings
 
-Comparison on the same 220 games (step 3):
-
-| Model | Mean turns | Median | Cleared |
-|---|---|---|---|
-| Old (`weights-before-real-rows.json`, active `weights.json`) | 200.2 | 201 | 153.5 |
-| New (`weights-after-real-rows.json`) | **253.3** | **256** | **196.1** |
-
-The new model survives about 26% longer. To switch it in:
-
-```
-cp src/infrastructure/puzzle/value-network/weights-after-real-rows.json src/infrastructure/puzzle/value-network/weights.json
-```
-
-To re-check either model: `npm run evaluate -- --games 220 --policies network --weights <file>`.
+- `nextRow` is reliable for row statistics. Extra rows pushed on a near-empty board aren't in it,
+  only their number (`refillPushes`).
+- When checking game rules, skip turns marked `unexplained` or `boardAfterPredicted`, and turn 927
+  of the second game (corrected by hand).

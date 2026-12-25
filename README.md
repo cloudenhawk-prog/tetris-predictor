@@ -2,6 +2,8 @@
 
 Interactive rising-row puzzle workbench and move analyzer.
 
+**Training the model?** Status and the next run: [docs/training-handoff.md](docs/training-handoff.md).
+
 ## Stack
 
 - React + TypeScript + Vite
@@ -111,7 +113,7 @@ times, but it's costly, so the tool only advises it when it clearly pays off.
 
 Incoming rows come from `src/domain/puzzle/row-generator.ts`. Block-width odds interpolate
 linearly from `earlyWidthWeights` (before `rampStartTurn`) to `lateWidthWeights` (capped at
-`rampEndTurn`). The bomb odds (`bombRowChance`, about one bomb per 80 rows, at most one per row and
+`rampEndTurn`). The bomb odds (`bombRowChance`, fitted to real games, at most one per row and
 never on a block wider than `bombMaxWidth` = 3) and the 1-vs-2 empty-cell odds are also set there. The model
 receives the difficulty progress as an input, so it plans for harder rows later in the game.
 After changing `DEFAULT_ROW_GENERATION`, retrain.
@@ -176,8 +178,8 @@ lumps several turns (`catch-up`), and changes without destroyed rows are `incons
 
 Sessions are kept in browser storage and, under `npm run dev`, also written to
 `recordings/<session id>.json`. **Export** downloads every session in this browser as one JSON file.
-The format is documented in `src/features/puzzle/recording/game-recording.ts`. Recordings aren't
-used for training yet.
+The format is documented in `src/features/puzzle/recording/game-recording.ts`. Recordings
+aren't training examples; they're used to fit the row generator (`npm run calibrate-rows`).
 
 ## Playing in BlueStacks (bot)
 
@@ -199,8 +201,8 @@ npm run bot -- --save-frames   # keep a screenshot of every board in bot-logs/
 browser at start; `--no-open` to skip, `--no-panel` to turn it off, `--panel-port` for another
 port). It shows the board as read (each predicted move is animated, sped up, until the real
 board is read), turn, score, the chosen move and the alternatives, a history chart and the log.
-Moves are labelled by safety, from their value and lost futures: Very safe (value 50+, no future
-lost), Safe (100+ rows to go, under 5% lost), Watch (40+ rows, under 30%), Danger, Loses. "Rows to
+Moves are labelled by safety, from their value and lost futures: Very safe (no future
+lost), Safe (under 5% lost), Watch (under 30%), Danger, Loses; the value limits depend on the model. "Rows to
 go" turns the value back into rows: value is the expected rows still to survive, each counting 2%
 less than the one before, so 50 means "forever", 45 about 115 rows, 35 about 60. The warning at
 the top follows the chosen move's level. Pause / Resume / Stop, the think time, lookahead and
@@ -221,13 +223,13 @@ which model played from which turn (a `model` event).
 **Search strength by danger.** Think time, lookahead and candidates are ranges, "calm-danger"
 (defaults `--think 1500-5000`, `--depth 3-4`, `--candidates 6-8`; a single number is fixed). Before
 each move the bot places the board on the panel's safety scale, from the network's quick value of
-the best move (a few ms) and the last move's lost futures: Very safe (value 50+) uses the low ends,
-Watch or worse (value under 43.4, about 100 rows to go, or 5%+ futures lost) the high ends, Safe
+the best move (a few ms) and the last move's lost futures: Very safe uses the low ends,
+Watch or worse (or 5%+ futures lost) the high ends, Safe
 in between. The panel sets each range with two handles and marks what the current move uses.
 
 **Early splits.** Besides splitting when nothing else survives, the bot weighs splitting early
-when the stack is high (under 5 free rows) and the chosen move looks weak: under about 100 rows
-to go (value 43.4), or 30% of its futures lose or need a last-resort split. It then compares
+when the stack is high (under 5 free rows) and the chosen move looks weak: rated Watch or
+worse, or 30% of its futures lose or need a last-resort split. It then compares
 splitting each block now with waiting (`searchSplits`, given another think time) and advises a
 split only if that beats waiting by 3 value after the bell's cost (5 value per split). "Ask me"
 shows both outlooks in rows to go; "Always split" splits; "Only to survive" (`--on-split rescue`)
