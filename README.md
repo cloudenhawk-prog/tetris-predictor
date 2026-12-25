@@ -113,8 +113,9 @@ times, but it's costly, so the tool only advises it when it clearly pays off.
 
 Incoming rows come from `src/domain/puzzle/row-generator.ts`. Block-width odds interpolate
 linearly from `earlyWidthWeights` (before `rampStartTurn`) to `lateWidthWeights` (capped at
-`rampEndTurn`). The bomb odds (`bombRowChance`, fitted to real games, at most one per row and
-never on a block wider than `bombMaxWidth` = 3) and the 1-vs-2 empty-cell odds are also set there. The model
+`rampEndTurn`). Bombs come about every 24 rows (`bombGaps`) in the leftmost
+of the narrowest blocks. These settings follow [what we know about the real game](docs/game-findings.md);
+the gap layouts are also set there. The model
 receives the difficulty progress as an input, so it plans for harder rows later in the game.
 After changing `DEFAULT_ROW_GENERATION`, retrain.
 

@@ -30,10 +30,16 @@ export interface DifficultySchedule {
 
 export interface RowGenerationConfig {
   schedule: DifficultySchedule;
-  /** Chance that a generated row contains a bomb (at most one per row). */
+  /**
+   * Chance that a row has a bomb when the caller doesn't know the game's bomb timing (no
+   * `BombClock`). At most one per row: the leftmost of its narrowest blocks, as in all
+   * 70 recorded bombs.
+   */
   bombRowChance: number;
-  /** Widest block that can be a bomb. */
-  bombMaxWidth: number;
+  /** The first bomb's usual turn; it varies like the gaps do. */
+  firstBombTurn: number;
+  /** Relative odds of the number of rows from one bomb to the next. */
+  bombGaps: ReadonlyArray<readonly [rows: number, weight: number]>;
   /** Relative odds of a row leaving 1 or 2 empty cells (used when `emptyLayouts` is absent). */
   emptyCellWeights: readonly [one: number, two: number];
   /**
@@ -46,15 +52,10 @@ export interface RowGenerationConfig {
    * The real game mostly fills a 2-, 3- or 4-cell run with one block. 1 = no preference.
    */
   exactFitBonus?: number;
-  /**
-   * When set: a row that rolls a bomb picks one of its blocks at random, and it becomes the
-   * bomb with this chance for its width (else the row has no bomb). The real game's bombs are
-   * mostly 1-wide. Without it, the bomb is any block up to `bombMaxWidth`, all equally likely.
-   */
-  bombWidthWeights?: WidthWeights;
 }
 
 /**
+ * Based on the findings in docs/game-findings.md: keep the two in step.
  * Fitted to a recorded real game (527 rows, December 2026) with `npm run calibrate-rows`;
  * check with `npm run compare-rows`. Refit as more games are recorded.
  */
@@ -65,11 +66,15 @@ export const DEFAULT_ROW_GENERATION: RowGenerationConfig = {
     earlyWidthWeights: [0.348, 0.383, 0.128, 0.141],
     lateWidthWeights: [0.041, 0.306, 0.286, 0.367],
   },
-  // 17 bombs seen in 527 rows, plus about half of 11 turns where one likely went off unseen:
-  // 4.3% of rows. A roll keeps its block as the bomb only by these chances, hence the higher roll.
-  bombRowChance: 0.1234,
-  bombMaxWidth: 3,
-  bombWidthWeights: [1, 0.305, 0.119, 0],
+  bombRowChance: 1 / 24,
+  firstBombTurn: 21,
+  // From 63 recorded gaps in 7 games; a gap of about 48, 72 or 96 counts as 2-4 gaps with
+  // bombs that went off unseen. The 23s and 25s may partly be the bot's turn count slipping.
+  bombGaps: [
+    [23, 7],
+    [24, 71],
+    [25, 3],
+  ],
   emptyCellWeights: [0.5, 0.5],
   exactFitBonus: 3,
   // Counts of each set of empty columns in the recorded rows, +0.5 so none is impossible.
@@ -136,11 +141,45 @@ function pickWeighted(rng: Rng, weights: readonly number[]): number {
   return weights.length - 1;
 }
 
-/** A random incoming row with 1–2 empty cells, sized for the given turn's difficulty. */
+/**
+ * When a game's bombs come: about every 24 rows, not at random. One per game; ask it once
+ * for every pushed row, in order.
+ */
+export class BombClock {
+  private next: number;
+
+  /** A game from the start, or (startTurn > 0) one joined at a random point between two bombs. */
+  constructor(
+    private readonly rng: Rng,
+    private readonly config: RowGenerationConfig = DEFAULT_ROW_GENERATION,
+    startTurn = 0,
+  ) {
+    const gap = this.gap();
+    this.next = startTurn > 0 ? startTurn + Math.floor(rng() * gap) : config.firstBombTurn + gap - 24;
+  }
+
+  private gap(): number {
+    return this.config.bombGaps[pickWeighted(this.rng, this.config.bombGaps.map(([, weight]) => weight))]![0];
+  }
+
+  /** Whether the row pushed at `turn` has a bomb. */
+  isDue(turn: number): boolean {
+    if (turn < this.next) return false;
+    this.next = turn + this.gap();
+    return true;
+  }
+}
+
+/** The block of a row that is the bomb when the row has one: the leftmost of the narrowest. */
+export const bombCell = (row: RowCell[]): RowCell | undefined =>
+  row.reduce<RowCell | undefined>((best, cell) => (!best || cell.w < best.w || (cell.w === best.w && cell.col < best.col) ? cell : best), undefined);
+
+/** A random incoming row with 1–2 empty cells, sized for the given turn's difficulty. `bomb`: whether it has one (from a `BombClock`; random when left out). */
 export function generateRow(
   rng: Rng,
   turn: number,
   config: RowGenerationConfig = DEFAULT_ROW_GENERATION,
+  bomb: boolean = rng() < config.bombRowChance,
 ): RowCell[] {
   const empty = new Set<number>();
   if (config.emptyLayouts?.length) {
@@ -167,15 +206,9 @@ export function generateRow(
     row.push({ id: newId(), col, w });
     col += w;
   }
-  if (rng() < config.bombRowChance) {
-    if (config.bombWidthWeights) {
-      const pick = row[Math.floor(rng() * row.length)];
-      if (pick && pick.w <= config.bombMaxWidth && rng() < (config.bombWidthWeights[pick.w - 1] ?? 0)) pick.bomb = true;
-    } else {
-      const eligible = row.filter((cell) => cell.w <= config.bombMaxWidth);
-      const bomb = eligible[Math.floor(rng() * eligible.length)];
-      if (bomb) bomb.bomb = true;
-    }
+  if (bomb) {
+    const cell = bombCell(row);
+    if (cell) cell.bomb = true;
   }
   return row;
 }

@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "train": "tsx src/training/train.ts",
     "evaluate": "tsx src/training/evaluate.ts",
+    "evaluate-bells": "tsx src/training/evaluate-bells.ts",
     "compare-rows": "tsx src/training/compare-rows.ts",
     "calibrate-safety": "tsx src/training/calibrate-safety.ts",
     "calibrate-rows": "tsx src/training/calibrate-rows.ts",

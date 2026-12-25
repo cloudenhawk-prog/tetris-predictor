@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { COLS } from "@/domain/puzzle/engine";
-import {
+import { BombClock,
   DEFAULT_ROW_GENERATION,
   createRng,
   difficultyProgress,
@@ -47,16 +47,32 @@ describe("generateRow", () => {
     expect(meanWidth(schedule.rampEndTurn)).toBeGreaterThan(meanWidth(0) + 0.2);
   });
 
-  test("bombs in about 4% of rows (as recorded), at most one per row, never 4-wide, mostly 1-wide", () => {
+  test("a bomb is the leftmost of the narrowest blocks, one per row, in about 1 of 24 rows", () => {
     const rng = createRng(21);
     const rows = Array.from({ length: 40_000 }, (_, i) => generateRow(rng, i % 400));
-    const bombs = rows.map((row) => row.filter((cell) => cell.bomb));
-    expect(bombs.every((b) => b.length <= 1)).toBe(true);
-    expect(bombs.flat().every((cell) => cell.w < 4)).toBe(true);
-    const rate = bombs.filter((b) => b.length > 0).length / rows.length;
-    expect(rate).toBeGreaterThan(0.03);
-    expect(rate).toBeLessThan(0.055);
-    const oneWide = bombs.flat().filter((cell) => cell.w === 1).length;
-    expect(oneWide / bombs.flat().length).toBeGreaterThan(0.5);
+    const withBomb = rows.filter((row) => row.some((cell) => cell.bomb));
+    expect(withBomb.length / rows.length).toBeCloseTo(1 / 24, 2);
+    for (const row of withBomb) {
+      const narrowest = Math.min(...row.map((cell) => cell.w));
+      const first = row.filter((cell) => cell.w === narrowest).sort((a, b) => a.col - b.col)[0];
+      expect(row.filter((cell) => cell.bomb)).toEqual([first]);
+    }
+  });
+
+  test("a game's bombs come 23-25 rows apart, the first around turn 21", () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const clock = new BombClock(createRng(seed));
+      const turns = Array.from({ length: 500 }, (_, turn) => turn).filter((turn) => clock.isDue(turn));
+      expect(turns[0]).toBeGreaterThanOrEqual(20);
+      expect(turns[0]).toBeLessThanOrEqual(22);
+      for (let i = 1; i < turns.length; i++) expect([23, 24, 25]).toContain(turns[i]! - turns[i - 1]!);
+    }
+  });
+
+  test("a game joined midway has its next bomb within 25 rows", () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const clock = new BombClock(createRng(seed), undefined, 300);
+      expect(Array.from({ length: 25 }, (_, i) => clock.isDue(300 + i)).some(Boolean)).toBe(true);
+    }
   });
 });

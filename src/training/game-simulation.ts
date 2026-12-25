@@ -8,7 +8,7 @@ import {
   playTurn,
   resolvePlayerMove,
 } from "@/domain/puzzle/engine";
-import { type Rng, type RowGenerationConfig, generateRow } from "@/domain/puzzle/row-generator";
+import { BombClock, type Rng, type RowGenerationConfig, generateRow } from "@/domain/puzzle/row-generator";
 import type { BoardValueModel, MoveScoringModel } from "@/application/puzzle/contracts/move-analysis";
 import { HeuristicMoveAnalyzer } from "@/application/puzzle/services/heuristic-move-analyzer";
 import { type MovePlannerOptions, planMoves } from "@/application/puzzle/planning/move-planner";
@@ -66,11 +66,12 @@ export function refillUntilPlayable(
   turn: number,
   rng: Rng,
   rows: RowGenerationConfig,
+  bombs: BombClock,
 ): { blocks: Block[]; turn: number; cleared: number; lost: boolean } {
   let refilling = false;
   let cleared = 0;
   while ((refilling = isRefillRequired(blocks, refilling))) {
-    const result = playTurn(blocks, HOLD, generateRow(rng, turn, rows));
+    const result = playTurn(blocks, HOLD, generateRow(rng, turn, rows, bombs.isDue(turn)));
     turn++;
     cleared += result.cleared;
     blocks = result.blocks;
@@ -89,14 +90,17 @@ export interface GameResult {
 
 /** Plays one full game from an empty board. */
 export function playGame(policy: Policy, rng: Rng, rows: RowGenerationConfig, maxTurns: number): GameResult {
-  const start = refillUntilPlayable([], 0, rng, rows);
+  const bombs = new BombClock(rng, rows);
+  const start = refillUntilPlayable([], 0, rng, rows, bombs);
   let { blocks, turn, cleared, lost } = start;
   let decisions = 0;
   while (!lost && turn < maxTurns) {
-    const incoming = generateRow(rng, turn, rows);
+    const incoming = generateRow(rng, turn, rows, bombs.isDue(turn));
     const move = policy(blocks, incoming, turn, rng);
     const firstRefillTurn = turn + 1;
-    const result = resolvePlayerMove(blocks, move, incoming, (i) => generateRow(rng, firstRefillTurn + i, rows));
+    const result = resolvePlayerMove(blocks, move, incoming, (i) =>
+      generateRow(rng, firstRefillTurn + i, rows, bombs.isDue(firstRefillTurn + i)),
+    );
     decisions++;
     turn += result.steps.length;
     cleared += result.cleared;

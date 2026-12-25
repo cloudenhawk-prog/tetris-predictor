@@ -5,13 +5,14 @@
  *   npm run compare-rows -- --source bot # only bot recordings
  *
  * For every recorded row, the generator makes many rows for the same turn, so both
- * sides are compared at the same difficulty. Rows from "Random" are left out.
+ * sides are compared at the same difficulty. It ends with a check of the bomb findings in
+ * docs/game-findings.md; update that file when they no longer hold. Rows from "Random" are left out.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { COLS } from "@/domain/puzzle/engine";
-import { DEFAULT_ROW_GENERATION, type RowGenerationConfig, createRng, generateRow } from "@/domain/puzzle/row-generator";
+import { bombCell, DEFAULT_ROW_GENERATION, type RowGenerationConfig, createRng, generateRow } from "@/domain/puzzle/row-generator";
 import type { RecordedCell, RecordingSession } from "@/features/puzzle/recording/game-recording";
 
 const { values: args } = parseArgs({
@@ -36,7 +37,8 @@ export function loadRows(dir: string, source?: string): RowSample[] {
     if (source && (session.source ?? "workbench") !== source) continue;
     for (const t of session.turns) {
       if (t.nextRowRandomized || t.nextRow.length === 0) continue;
-      rows.push({ turn: t.turn, cells: t.nextRow, unexplained: Boolean(t.unexplained) });
+      // On an unexplained turn a "new" bomb can be an old one that fell to the bottom row.
+      rows.push({ turn: t.turn, cells: t.unexplained ? t.nextRow.map(([col, w]): RecordedCell => [col, w, 0]) : t.nextRow, unexplained: Boolean(t.unexplained) });
     }
   }
   return rows;
@@ -106,6 +108,32 @@ export function generatedLike(rows: RowSample[], perRow: number, config: RowGene
   );
 }
 
+/** Checks the recorded bombs against the generator's rules: how far apart, and which block. */
+function reportBombRules(dir: string, source?: string): void {
+  const gaps = new Map<number, number>();
+  let bombs = 0;
+  let expected = 0;
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+    const session = JSON.parse(readFileSync(join(dir, file), "utf8")) as RecordingSession;
+    if (source && (session.source ?? "workbench") !== source) continue;
+    let last: number | null = null;
+    for (const t of session.turns) {
+      const bomb = t.nextRow.find(([, , b]) => b === 1);
+      if (!bomb || t.unexplained || t.nextRowRandomized) continue;
+      bombs++;
+      if (bombCell(t.nextRow.map(([col, w], id) => ({ id, col, w })))?.col === bomb[0]) expected++;
+      if (last !== null) gaps.set(t.turn - last, (gaps.get(t.turn - last) ?? 0) + 1);
+      last = t.turn;
+    }
+  }
+  const sorted = [...gaps].sort((a, b) => a[0] - b[0]);
+  const total = sorted.reduce((n, [, count]) => n + count, 0);
+  const near = sorted.filter(([gap]) => Math.abs(gap - 24 * Math.max(1, Math.round(gap / 24))) <= 1).reduce((n, [, count]) => n + count, 0);
+  console.log(`  rows between bombs: ${sorted.map(([gap, count]) => `${gap} (${count}x)`).join(", ")}`);
+  console.log(`  within a row of 24 or a multiple of it: ${near} of ${total}`);
+  console.log(`  leftmost of the narrowest blocks: ${expected} of ${bombs}`);
+}
+
 const pct = (n: number, total: number) => (total ? `${((100 * n) / total).toFixed(1)}%` : "-");
 
 function report(real: RowStats, gen: RowStats, unexplained: number): void {
@@ -142,5 +170,6 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, "/")}` || pro
     console.log(`No recorded rows in ${args.dir}.`);
   } else {
     report(rowStats(rows), rowStats(generatedLike(rows, Number(args.samples))), rows.filter((r) => r.unexplained).length);
+    reportBombRules(args.dir, args.source);
   }
 }

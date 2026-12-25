@@ -1,6 +1,6 @@
 import { type Block, legalMoves, playTurn, resolvePlayerMove } from "@/domain/puzzle/engine";
-import { type Rng, generateRow } from "@/domain/puzzle/row-generator";
-import { type MovePlannerOptions, planMoves, refillRowSource } from "@/application/puzzle/planning/move-planner";
+import { BombClock, type Rng, generateRow } from "@/domain/puzzle/row-generator";
+import { type MovePlannerOptions, planMoves } from "@/application/puzzle/planning/move-planner";
 import type { NeuralBoardValueModel } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 import { BOARD_INPUT_SIZE } from "@/infrastructure/puzzle/value-network/board-encoder";
 import { pickBest, refillUntilPlayable } from "@/training/game-simulation";
@@ -35,6 +35,8 @@ export interface GeneratedBatch {
 }
 
 interface Episode {
+  /** When this game's bombs come. */
+  bombs: BombClock;
   blocks: Block[];
   turn: number;
   startTurn: number;
@@ -64,7 +66,7 @@ export class SelfPlayGenerator {
 
     for (let n = 0; n < count; ) {
       const episode = (this.episode ??= this.startEpisode());
-      const incoming = generateRow(this.rng, episode.turn, rows);
+      const incoming = generateRow(this.rng, episode.turn, rows, episode.bombs.isDue(episode.turn));
       const seed = Math.floor(this.rng() * 2 ** 32);
       // Planning (and so the target) can't see bombs in the incoming row.
       const planned = planMoves(episode.blocks, incoming, episode.turn, this.model, seed, this.config.planner);
@@ -79,10 +81,14 @@ export class SelfPlayGenerator {
       n++;
 
       const chosen = this.rng() < epsilon ? planned[Math.floor(this.rng() * planned.length)] ?? best : best;
-      // The real row reveals its bombs once pushed.
-      const result = incoming.some((cell) => cell.bomb)
-        ? resolvePlayerMove(episode.blocks, chosen.move, incoming, refillRowSource(seed, 0, episode.turn + 1, rows))
-        : chosen.result;
+      // The real row reveals its bombs once pushed, and real refill rows follow this game's bombs.
+      const firstRefill = episode.turn + 1;
+      const result =
+        chosen.result.steps.length > 1 || incoming.some((cell) => cell.bomb)
+          ? resolvePlayerMove(episode.blocks, chosen.move, incoming, (i) =>
+              generateRow(this.rng, firstRefill + i, rows, episode.bombs.isDue(firstRefill + i)),
+            )
+          : chosen.result;
       episode.blocks = result.blocks;
       episode.turn += result.steps.length;
       episode.cleared += result.cleared;
@@ -108,21 +114,22 @@ export class SelfPlayGenerator {
     for (;;) {
       const randomStart = this.rng() < this.config.randomStartChance;
       const startTurn = randomStart ? Math.floor(this.rng() * this.config.maxStartTurn) : 0;
-      let { blocks, turn, lost } = refillUntilPlayable([], startTurn, this.rng, rows);
+      const bombs = new BombClock(this.rng, rows, startTurn);
+      let { blocks, turn, lost } = refillUntilPlayable([], startTurn, this.rng, rows, bombs);
       if (randomStart) {
         const extraRows = Math.floor(this.rng() * (this.config.maxRandomStartRows + 1));
         for (let i = 0; i < extraRows && !lost; i++) {
           const moves = legalMoves(blocks);
           const move = moves[Math.floor(this.rng() * moves.length)];
           if (!move) break;
-          const result = playTurn(blocks, move, generateRow(this.rng, turn, rows));
+          const result = playTurn(blocks, move, generateRow(this.rng, turn, rows, bombs.isDue(turn)));
           blocks = result.blocks;
           lost = result.lost;
           turn++;
-          if (!lost) ({ blocks, turn, lost } = refillUntilPlayable(blocks, turn, this.rng, rows));
+          if (!lost) ({ blocks, turn, lost } = refillUntilPlayable(blocks, turn, this.rng, rows, bombs));
         }
       }
-      if (!lost) return { blocks, turn, startTurn: turn, cleared: 0 };
+      if (!lost) return { bombs, blocks, turn, startTurn: turn, cleared: 0 };
     }
   }
 }

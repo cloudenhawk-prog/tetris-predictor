@@ -3,7 +3,8 @@
  *
  *   npm run calibrate-rows
  *
- * Gap layouts and bomb odds are taken from the data (smoothed); the block width odds
+ * Gap layouts are taken from the data (smoothed). Bomb timing is kept as it is (see
+ * `bombGaps`; `compare-rows` checks it); the block width odds
  * (early and late), the exact-fit bonus and the difficulty ramp are searched so that
  * generated rows for the recorded turns match the real ones. Paste the result into
  * DEFAULT_ROW_GENERATION (row-generator.ts), then check with `npm run compare-rows`.
@@ -74,28 +75,6 @@ function emptyLayoutsFrom(rows: RowSample[]): Array<[number[], number]> {
   return layouts;
 }
 
-function bombOdds(rows: RowSample[]) {
-  const blockWidths = [0, 0, 0, 0];
-  const bombWidths = [0, 0, 0, 0];
-  let bombRows = 0;
-  for (const { cells } of rows) {
-    for (const [, w] of cells) blockWidths[w - 1]!++;
-    const bomb = cells.find(([, , b]) => b === 1);
-    if (bomb) {
-      bombRows++;
-      bombWidths[bomb[1] - 1]!++;
-    }
-  }
-  const unexplained = rows.filter((r) => r.unexplained).length;
-  // Half of the unexplained turns are counted as unseen bombs (the rest: misreads).
-  const rowChance = (bombRows + unexplained / 2) / rows.length;
-  // A bomb's width odds relative to how common blocks of that width are (+0.5 smoothing).
-  const raw = bombWidths.map((n, i) => (n + 0.5) / (blockWidths[i]! + 1));
-  const top = Math.max(...raw.slice(0, 3));
-  const weights = raw.map((r, i) => (i < 3 ? Number((r / top).toFixed(2)) : 0)) as unknown as WidthWeights;
-  return { rowChance, weights };
-}
-
 function score(real: Shape, gen: Shape): number {
   let err = 0;
   real.widths.forEach((shares, b) => {
@@ -112,12 +91,9 @@ if (!rows.length) {
   process.exit(0);
 }
 const real = shape(rows);
-const bombs = bombOdds(rows);
 const base: RowGenerationConfig = {
   ...DEFAULT_ROW_GENERATION,
   emptyLayouts: emptyLayoutsFrom(rows),
-  bombRowChance: bombs.rowChance,
-  bombWidthWeights: bombs.weights,
 };
 
 interface Params {
@@ -183,34 +159,6 @@ const norm = (ws: number[]) => {
 best = { ...best, early: norm(best.early), late: norm(best.late), bonus: Number(best.bonus.toFixed(2)) };
 console.log(`final error ${evaluate(best, 150).toFixed(4)} (from ${rows.length} rows)\n`);
 const config = toConfig(best);
-// Bomb odds: a rolled bomb picks a random block and keeps it with a per-width chance.
-// Fit those chances to the real bomb widths, then the roll chance to the real bomb rate.
-const realBombs = [0, 0, 0];
-for (const { cells } of rows) for (const [, w, b] of cells) if (b === 1 && w <= 3) realBombs[w - 1]! += 1;
-const realShare = realBombs.map((n) => (n + 0.5) / (realBombs.reduce((x, y) => x + y, 0) + 1.5));
-const bombSample = (weights: number[], rowChance: number, seed: number) => {
-  const rng = createRng(seed);
-  const trial = { ...config, bombRowChance: rowChance, bombWidthWeights: weights as unknown as WidthWeights };
-  const counts = [0, 0, 0];
-  let generated = 0;
-  for (const { turn } of rows) {
-    for (let k = 0; k < 40; k++, generated++) for (const c of generateRow(rng, turn, trial)) if (c.bomb) counts[c.w - 1]! += 1;
-  }
-  return { counts, rate: counts.reduce((x, y) => x + y, 0) / generated };
-};
-let bombWeights = [1, 1, 1, 0];
-for (let i = 0; i < 12; i++) {
-  const { counts } = bombSample(bombWeights, 1, 99 + i);
-  const total = counts.reduce((x, y) => x + y, 0);
-  // Damped (square root): the full correction overshoots.
-  bombWeights = bombWeights.map((w, j) => (j < 3 ? w * Math.sqrt(realShare[j]! / Math.max(0.01, counts[j]! / total)) : 0));
-  const top = Math.max(...bombWeights);
-  bombWeights = bombWeights.map((w) => Number((w / top).toFixed(3)));
-}
-const keptPerRoll = bombSample(bombWeights, 1, 7).rate;
-config.bombWidthWeights = bombWeights as unknown as WidthWeights;
-config.bombRowChance = Number(Math.min(1, bombs.rowChance / keptPerRoll).toFixed(4));
-console.log(`bombs: ${(100 * bombs.rowChance).toFixed(2)}% of rows wanted; widths 1/2/3 ${realShare.map((x) => (100 * x).toFixed(0)).join("/")}%, generated ${bombSample(bombWeights, config.bombRowChance, 8).counts.join("/")}`);
 const { emptyLayouts, ...rest } = config;
 console.log("export const DEFAULT_ROW_GENERATION: RowGenerationConfig = " + JSON.stringify(rest).replace(/"(\w+)":/g, "$1:").replace(/}$/, ","));
 console.log("  emptyLayouts: [");
