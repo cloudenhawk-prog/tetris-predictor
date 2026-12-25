@@ -4,10 +4,12 @@
  *   npm run train                    # continue improving the app's model (60 min)
  *   npm run train -- --minutes 10    # shorter session
  *   npm run train -- --fresh         # start over from random weights
+ *   npm run train -- --late-start 0.6 --restart-cost 2   # more late-game practice; the model restarts for a new row
  *
  * Workers play games with the current network (ε-greedy) and produce TD
  * targets; the main thread fits the network on a replay buffer and broadcasts
- * the new weights every iteration. The best network by evaluation score is
+ * the new weights every iteration. The best network by evaluation score (mean
+ * turns in full games plus in games starting at turn --eval-late-turn) is
  * written to --out (the file the app loads).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -47,6 +49,20 @@ const { values: args } = parseArgs({
     "eval-every": { type: "string", default: "25" },
     "eval-games": { type: "string", default: "110" },
     "eval-max-turns": { type: "string", default: "3000" },
+    /** Games starting late (0 = judge on full games only), and their start turn. */
+    "eval-late-games": { type: "string", default: "110" },
+    "eval-late-turn": { type: "string", default: "300" },
+    /** Share of episodes starting at full difficulty, between the end of the ramp and --late-max-turn. */
+    "late-start": { type: "string", default: "0" },
+    "late-max-turn": { type: "string", default: "1100" },
+    /** Share of the other episodes starting at a random early turn. */
+    "random-start": { type: "string", default: "0.5" },
+    /** Value a restart for a new Next Row costs (unset: no restarts); see SelfPlayConfig. */
+    "restart-cost": { type: "string" },
+    "restart-rows": { type: "string", default: "4" },
+    "max-restarts-per-board": { type: "string", default: "8" },
+    /** Only boards whose best value is below this are checked for a restart (default: all). */
+    "restart-check-below": { type: "string" },
     hidden: { type: "string", default: DEFAULT_HIDDEN_LAYERS.join(",") },
     out: { type: "string", default: DEFAULT_WEIGHTS_PATH },
     checkpoint: { type: "string", default: "training-output/latest.json" },
@@ -67,9 +83,19 @@ const iterations = num("iterations");
 const config: SelfPlayConfig = {
   planner: { ...DEFAULT_PLANNER_OPTIONS, rowGeneration: DEFAULT_ROW_GENERATION },
   maxEpisodeTurns: 2000,
-  randomStartChance: 0.5,
+  randomStartChance: num("random-start"),
   maxStartTurn: DEFAULT_ROW_GENERATION.schedule.rampEndTurn + 50,
   maxRandomStartRows: 4,
+  lateStartChance: num("late-start"),
+  lateStartTurns: [DEFAULT_ROW_GENERATION.schedule.rampEndTurn, num("late-max-turn")],
+  ...(args["restart-cost"] === undefined
+    ? {}
+    : {
+        restartCost: num("restart-cost"),
+        restartRows: num("restart-rows"),
+        maxRestartsPerBoard: num("max-restarts-per-board"),
+        ...(args["restart-check-below"] === undefined ? {} : { restartCheckBelow: num("restart-check-below") }),
+      }),
 };
 
 function loadStartingModel(): NeuralBoardValueModel | null {
@@ -96,15 +122,21 @@ const buffer = new ReplayBuffer(num("buffer"), BOARD_INPUT_SIZE);
 const pool = await WorkerPool.start(num("workers"), seed, config, model.toFile());
 const evalSeeds = Array.from({ length: num("eval-games") }, (_, i) => 1_000_000 + i);
 const batchIndices = new Uint32Array(num("batch"));
-const evalSettings = { games: evalSeeds.length, maxTurns: num("eval-max-turns") };
+const lateSeeds = Array.from({ length: num("eval-late-games") }, (_, i) => 2_000_000 + i);
+const evalSettings = { games: evalSeeds.length, maxTurns: num("eval-max-turns"), lateGames: lateSeeds.length, lateTurn: num("eval-late-turn") };
 
+/** Full games, and games from the late start turn; the score is the sum of both means. */
 const evaluateNetwork = async (label: string) => {
   const summary = summarize(await pool.evaluate("network", evalSeeds, num("eval-max-turns")));
+  const late = lateSeeds.length
+    ? summarize(await pool.evaluate("network", lateSeeds, num("eval-max-turns"), undefined, num("eval-late-turn")))
+    : null;
   console.log(
     `  ${label}: mean ${summary.meanTurns.toFixed(1)} turns, median ${summary.medianTurns}, ` +
-      `cleared ${summary.meanCleared.toFixed(1)}, reached cap ${summary.survivedToCap}/${summary.games}`,
+      `cleared ${summary.meanCleared.toFixed(1)}, reached cap ${summary.survivedToCap}/${summary.games}` +
+      (late ? ` | from turn ${num("eval-late-turn")}: mean ${late.meanTurns.toFixed(1)} more, median ${late.medianTurns}` : ""),
   );
-  return summary;
+  return { ...summary, late, score: summary.meanTurns + (late?.meanTurns ?? 0) };
 };
 
 /**
@@ -123,7 +155,7 @@ async function baselineScore(): Promise<number> {
   await pool.setWeights(params);
   const summary = await evaluateNetwork(`baseline ${args.out}`);
   await pool.setWeights(model.network.params);
-  return summary.meanTurns;
+  return summary.score;
 }
 let bestScore = await baselineScore();
 
@@ -144,6 +176,8 @@ for (let it = 1; it <= iterations && Date.now() < deadline; it++) {
   const t1 = Date.now();
   let fresh = 0;
   const episodes = generated.flatMap((g) => g.episodes);
+  const late = generated.reduce((a, g) => a + g.lateDecisions, 0);
+  const restarts = generated.reduce((a, g) => a + g.restarts, 0);
   for (const g of generated) {
     buffer.add(g.inputs, g.targets);
     fresh += g.targets.length;
@@ -162,13 +196,14 @@ for (let it = 1; it <= iterations && Date.now() < deadline; it++) {
   console.log(
     `it ${it} | loss ${(loss / steps).toExponential(2)} | ε ${epsilon.toFixed(3)} | lr ${trainer.learningRate.toExponential(1)}` +
       ` | episodes ${episodes.length} (from start: ${fromStart.length}, mean ${meanLen.toFixed(0)} turns)` +
+      ` | late ${((100 * late) / Math.max(1, fresh)).toFixed(0)}%${restarts ? `, ${restarts} restarts (${((1000 * restarts) / Math.max(1, fresh)).toFixed(1)} per 1000 moves)` : ""}` +
       ` | play ${((t1 - t0) / 1000).toFixed(1)}s train ${((t2 - t1) / 1000).toFixed(1)}s`,
   );
 
   const lastIteration = it === iterations || Date.now() >= deadline;
   if (it % num("eval-every") === 0 || lastIteration) {
     const summary = await evaluateNetwork("eval");
-    const score = summary.meanTurns;
+    const score = summary.score;
     const notes = { iteration: it, seed, eval: summary, evalSettings };
     save(args.checkpoint, notes);
     if (score > bestScore) {

@@ -13,9 +13,9 @@ export type WorkerRequest =
   | { type: "init"; seed: number; config: SelfPlayConfig; model: ValueNetworkFile }
   | { type: "weights"; params: Float32Array }
   | { type: "generate"; count: number; epsilon: number }
-  | { type: "evaluate"; policy: EvaluationPolicy; seeds: number[]; maxTurns: number; search?: EvaluationSearch };
+  | { type: "evaluate"; policy: EvaluationPolicy; seeds: number[]; maxTurns: number; search?: EvaluationSearch; startTurn?: number };
 
 export type WorkerResponse =
   | { type: "ready" }
-  | { type: "generated"; inputs: Float32Array; targets: Float32Array; episodes: EpisodeStats[] }
+  | { type: "generated"; inputs: Float32Array; targets: Float32Array; episodes: EpisodeStats[]; lateDecisions: number; restarts: number }
   | { type: "evaluated"; results: GameResult[] };

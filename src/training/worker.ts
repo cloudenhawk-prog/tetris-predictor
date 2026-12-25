@@ -46,7 +46,7 @@ port.on("message", (message: WorkerRequest) => {
       const policy = policyFor(message.policy, message.search);
       const rows = config?.planner.rowGeneration;
       if (!rows) throw new Error("Worker not initialised");
-      const results = message.seeds.map((seed) => playGame(policy, createRng(seed), rows, message.maxTurns));
+      const results = message.seeds.map((seed) => playGame(policy, createRng(seed), rows, message.maxTurns, message.startTurn));
       post({ type: "evaluated", results });
       break;
     }

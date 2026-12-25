@@ -57,12 +57,13 @@ export class WorkerPool {
     return this.each<GeneratedResponse>(() => ({ type: "generate", count: countPerWorker, epsilon }));
   }
 
-  async evaluate(policy: EvaluationPolicy, seeds: number[], maxTurns: number, search?: EvaluationSearch): Promise<GameResult[]> {
+  async evaluate(policy: EvaluationPolicy, seeds: number[], maxTurns: number, search?: EvaluationSearch, startTurn = 0): Promise<GameResult[]> {
     const responses = await this.each<Extract<WorkerResponse, { type: "evaluated" }>>((_, i) => ({
       type: "evaluate",
       policy,
       seeds: seeds.filter((_, k) => k % this.workers.length === i),
       maxTurns,
+      startTurn,
       ...(search ? { search } : {}),
     }));
     return responses.flatMap((response) => response.results);

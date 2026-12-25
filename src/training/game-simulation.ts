@@ -81,17 +81,18 @@ export function refillUntilPlayable(
 }
 
 export interface GameResult {
-  /** Rows pushed before losing (or the cap). */
+  /** Rows pushed before losing (or the cap), counted from the start turn. */
   turns: number;
   cleared: number;
   lost: boolean;
   decisions: number;
 }
 
-/** Plays one full game from an empty board. */
-export function playGame(policy: Policy, rng: Rng, rows: RowGenerationConfig, maxTurns: number): GameResult {
-  const bombs = new BombClock(rng, rows);
-  const start = refillUntilPlayable([], 0, rng, rows, bombs);
+/** Plays one game from an empty board: a full game, or from `startTurn` on (rows as hard as then). */
+export function playGame(policy: Policy, rng: Rng, rows: RowGenerationConfig, maxTurns: number, startTurn = 0): GameResult {
+  const bombs = new BombClock(rng, rows, startTurn);
+  const start = refillUntilPlayable([], startTurn, rng, rows, bombs);
+  maxTurns += startTurn;
   let { blocks, turn, cleared, lost } = start;
   let decisions = 0;
   while (!lost && turn < maxTurns) {
@@ -107,7 +108,7 @@ export function playGame(policy: Policy, rng: Rng, rows: RowGenerationConfig, ma
     blocks = result.blocks;
     lost = result.lost;
   }
-  return { turns: turn, cleared, lost, decisions };
+  return { turns: turn - startTurn, cleared, lost, decisions };
 }
 
 export interface GameSummary {

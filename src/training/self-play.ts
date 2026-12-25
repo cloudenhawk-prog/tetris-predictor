@@ -17,6 +17,23 @@ export interface SelfPlayConfig {
   randomStartChance: number;
   maxStartTurn: number;
   maxRandomStartRows: number;
+  /**
+   * Share of episodes that start in the late game, at a random turn in `lateStartTurns`
+   * (full difficulty), where the real game is mostly played. Taken before `randomStartChance`.
+   */
+  lateStartChance?: number;
+  lateStartTurns?: [number, number];
+  /**
+   * Restarts for a new Next Row (same board), decided at every decision point: when the average
+   * best value over `restartRows` random rows, minus `restartCost`, beats the best value with the
+   * row coming, the episode restarts (at most `maxRestartsPerBoard` times on one board), and the
+   * board is trained towards that better value. Off when undefined. Only boards whose best value
+   * is below `restartCheckBelow` (or lost) are checked, to save time.
+   */
+  restartCost?: number;
+  restartRows?: number;
+  maxRestartsPerBoard?: number;
+  restartCheckBelow?: number;
 }
 
 export interface EpisodeStats {
@@ -27,6 +44,10 @@ export interface EpisodeStats {
 }
 
 export interface GeneratedBatch {
+  /** Decision points at full difficulty (from the end of the ramp). */
+  lateDecisions: number;
+  /** New Next Rows drawn on boards that no move survived. */
+  restarts: number;
   /** `count × BOARD_INPUT_SIZE` encoded decision-point boards. */
   inputs: Float32Array;
   /** TD targets, scaled to the network's output range. */
@@ -63,22 +84,46 @@ export class SelfPlayGenerator {
     const inputs = new Float32Array(count * BOARD_INPUT_SIZE);
     const targets = new Float32Array(count);
     const rows = this.config.planner.rowGeneration;
+    const lateTurn = rows.schedule.rampEndTurn;
+    let lateDecisions = 0;
+    let restarts = 0;
 
     for (let n = 0; n < count; ) {
       const episode = (this.episode ??= this.startEpisode());
-      const incoming = generateRow(this.rng, episode.turn, rows, episode.bombs.isDue(episode.turn));
-      const seed = Math.floor(this.rng() * 2 ** 32);
+      let incoming = generateRow(this.rng, episode.turn, rows, episode.bombs.isDue(episode.turn));
+      let seed = Math.floor(this.rng() * 2 ** 32);
       // Planning (and so the target) can't see bombs in the incoming row.
-      const planned = planMoves(episode.blocks, incoming, episode.turn, this.model, seed, this.config.planner);
-      const best = pickBest(planned, this.rng);
+      let planned = planMoves(episode.blocks, incoming, episode.turn, this.model, seed, this.config.planner);
+      let best = pickBest(planned, this.rng);
+      // The board's value counts on the restart rule: a new row on the same board, when that's better.
+      let target = best?.value ?? 0;
+      const cost = this.config.restartCost;
+      for (let tried = 0; best && cost !== undefined && tried < (this.config.maxRestartsPerBoard ?? 8); tried++) {
+        if (!best.result.lost && best.value >= (this.config.restartCheckBelow ?? Infinity)) break;
+        const others = Array.from({ length: this.config.restartRows ?? 4 }, () => {
+          const row = generateRow(this.rng, episode.turn, rows, episode.bombs.isDue(episode.turn));
+          const rowSeed = Math.floor(this.rng() * 2 ** 32);
+          const options = planMoves(episode.blocks, row, episode.turn, this.model, rowSeed, this.config.planner);
+          return { row, options, best: pickBest(options, this.rng) };
+        });
+        const restartValue = others.reduce((a, o) => a + (o.best?.value ?? 0), 0) / others.length - cost;
+        if (restartValue <= best.value) break;
+        if (tried === 0) target = restartValue;
+        restarts++;
+        const [next] = others;
+        incoming = next!.row;
+        planned = next!.options;
+        best = next!.best;
+      }
       if (!best) {
         this.endEpisode(episode, false);
         continue;
       }
 
       this.model.encode(episode.blocks, episode.turn, inputs.subarray(n * BOARD_INPUT_SIZE, (n + 1) * BOARD_INPUT_SIZE));
-      targets[n] = best.value / this.model.scale;
+      targets[n] = target / this.model.scale;
       n++;
+      if (episode.turn >= lateTurn) lateDecisions++;
 
       const chosen = this.rng() < epsilon ? planned[Math.floor(this.rng() * planned.length)] ?? best : best;
       // The real row reveals its bombs once pushed, and real refill rows follow this game's bombs.
@@ -96,7 +141,7 @@ export class SelfPlayGenerator {
       else if (episode.turn - episode.startTurn >= this.config.maxEpisodeTurns) this.endEpisode(episode, false);
     }
 
-    return { inputs, targets, episodes: this.finished.splice(0) };
+    return { inputs, targets, episodes: this.finished.splice(0), lateDecisions, restarts };
   }
 
   private endEpisode(episode: Episode, lost: boolean): void {
@@ -112,8 +157,14 @@ export class SelfPlayGenerator {
   private startEpisode(): Episode {
     const rows = this.config.planner.rowGeneration;
     for (;;) {
-      const randomStart = this.rng() < this.config.randomStartChance;
-      const startTurn = randomStart ? Math.floor(this.rng() * this.config.maxStartTurn) : 0;
+      const [lateFrom, lateTo] = this.config.lateStartTurns ?? [0, 0];
+      const lateStart = this.rng() < (this.config.lateStartChance ?? 0);
+      const randomStart = lateStart || this.rng() < this.config.randomStartChance;
+      const startTurn = lateStart
+        ? lateFrom + Math.floor(this.rng() * (lateTo - lateFrom))
+        : randomStart
+          ? Math.floor(this.rng() * this.config.maxStartTurn)
+          : 0;
       const bombs = new BombClock(this.rng, rows, startTurn);
       let { blocks, turn, lost } = refillUntilPlayable([], startTurn, this.rng, rows, bombs);
       if (randomStart) {
