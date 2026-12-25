@@ -6,6 +6,48 @@ useful before then: if time is short, do steps 0, 2, 3 and 5-7, and leave step 1
 [next-model.md](next-model.md), which replaces steps 1 and 3.
 The game's rules as we know them are in [game-findings.md](game-findings.md); how the model works is in the README.
 
+## Return note from the training computer (25 December, evening)
+
+Paused here on purpose, to hear the other computer's new insight before going on. `weights.json` is **unchanged**.
+
+**Done**
+- **Step 2, rows refit** on all 10 recordings (3,503 rows). Empty-cell layouts now match exactly. The fitted ramp
+  ended at turn 212, but 257 fits the widths in turns 30-299 better, so the ramp still runs 0-257. Still about
+  4 points too many 3-wide blocks in turns 100-299: a linear ramp can't fix that.
+- **Step 0, `evaluate-bells` rewritten** (after the 18:00 correction). It now plays whole sessions as the bot does:
+  3 rounds sharing 10 bells. The search counts on a bell only while one may be used (`rescueSplits`) and on the
+  restarts the settings allow (`redraws`). It restarts on lost boards (`shouldRestart`), then uses a bell, then
+  restarts more, and restarts early on risky boards (`newRowSafety`). Nothing is spent from 56,000 on. `--restarts
+  0:0,0:5,5:5,5:-1` compares settings and reports bells and restarts used. The search runs 4-20 rounds per move
+  (`--min-rounds`, `--rounds`): the old 0-6 was far weaker than the bot, which always thinks at least 1.5 s.
+  **Not run yet under these rules.** Every earlier `evaluate-bells` number is void.
+- **Steps 3-4 in `train.ts`:**
+  - `--late-start 0.6 --random-start 0.3` puts about half the practised turns past turn 257.
+  - The best network is now picked on full games **plus** games from turn 300 (`playGame` takes a start turn).
+  - `--restart-cost` adds the new restart decision: at a board whose best value is below
+    `--restart-check-below` (or lost), compare the average best value over 4 random rows, minus the cost, with
+    the row coming. Restart when that's higher (at most 8 times per board), and train the board towards the
+    better value.
+  - Cost 10 with check-below 21.5 (the current model's Watch) gives about 3 restarts per 1,000 moves. Cost 6
+    gives 14, cost 1 gives 170.
+  - Self-play has no bells: the network has no input for bells left.
+
+**Trained (under the old plan, 150 min each, from `weights.json`, ended before the restart decision existed)**
+- `weights-candidate-late.json`: late practice, no restarts. This is the comparison without early restarts.
+- `weights-candidate-restarts.json`: late practice, up to 8 restarts per episode, but only once a board is lost.
+- Training's own check (network alone, no search or bells; 110 full games plus 110 from turn 300, the same seeds for
+  both): **late** got 283 mean turns and 104 more from turn 300; **restarts** got 266 and 98. The current model wasn't run
+  on these seeds and today's rows. On the old seeds it gave about 253 and 83, so both candidates look somewhat better,
+  `late` the most.
+- Neither has safety thresholds or an `evaluate-bells` result yet.
+
+**Next, when we go on**
+1. `calibrate-safety` for both candidates.
+2. `evaluate-bells` for `weights.json` and both candidates, on the same seeds.
+3. Train with the restart decision:
+   `npm run train -- --minutes 150 --late-start 0.6 --random-start 0.3 --restart-cost 10 --restart-check-below 21.5 --from src/infrastructure/puzzle/value-network/weights.json --out src/infrastructure/puzzle/value-network/weights-candidate-restart-decision.json`
+4. Compare all of them, and switch only if the best round is clearly higher.
+
 ## The goal
 
 **Get the highest possible score in a single round, with at most 3 rounds and 10 Little Bells in total.**
