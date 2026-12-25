@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { gunzipSync } from "node:zlib";
 import { type Frame, decodeRawScreencap } from "@/bot/frame";
 
 const run = promisify(execFile);
@@ -38,8 +39,8 @@ export class Device {
   }
 
   async screenshot(): Promise<Frame> {
-    // Raw RGBA is about as fast to transfer as PNG and needs no decoding.
-    return decodeRawScreencap(await this.exec(["-s", this.serial, "exec-out", "screencap"]));
+    // Copying the raw RGBA (8 MB) is the slow part: compressed it takes about a third less time.
+    return decodeRawScreencap(gunzipSync(await this.exec(["-s", this.serial, "exec-out", "screencap | gzip -1"])));
   }
 
   async tap(x: number, y: number): Promise<void> {
