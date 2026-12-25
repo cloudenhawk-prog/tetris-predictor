@@ -75,6 +75,11 @@ export interface RecordedTurn {
    * seen, or a misread. `clears` are then the engine's guess, not what happened.
    */
   unexplained?: boolean;
+  /**
+   * Bot recordings: Little Bells left after this turn, from the game's counter. It goes up
+   * when the game gives a free one. Absent when it couldn't be read.
+   */
+  bellsAfter?: number;
   lost: boolean;
   /** The "Rows destroyed" counter after this turn (resets on reload unless re-entered). */
   rowsDestroyedCounter: number;

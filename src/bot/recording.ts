@@ -71,6 +71,8 @@ export interface BotTurn {
   /** Rows the game pushed by itself after the move because the board was nearly empty. */
   refillPushes: number;
   scoreAfter: number | null;
+  /** Little Bells left after the turn, or null when unread. */
+  bellsAfter?: number | null;
   /** The search of the played move (value, simulated futures, how many lost). */
   search?: { value: number; samples: number; losses: number };
 }
@@ -177,6 +179,7 @@ export class BotRecording {
       blocksDestroyed: sumWidthCounts(sim.clears),
       boardAfter: toRecordedBlocks(t.boardAfter ?? sim.blocks),
       ...(t.search ? { search: t.search } : {}),
+      ...(t.bellsAfter != null ? { bellsAfter: t.bellsAfter } : {}),
       ...(t.boardAfter ? {} : { boardAfterPredicted: true }),
       ...(t.refillPushes > 0 ? { refillPushes: t.refillPushes } : {}),
       ...(t.boardAfter && t.refillPushes === 0 && !sameRecordedBoard(toRecordedBlocks(sim.blocks), toRecordedBlocks(t.boardAfter))

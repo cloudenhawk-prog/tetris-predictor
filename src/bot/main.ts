@@ -60,6 +60,7 @@ import {
   readNextRowFrom,
   renderBoard,
 } from "@/bot/vision";
+import { readBells } from "@/bot/bells";
 
 const { values: args } = parseArgs({
   options: {
@@ -251,6 +252,18 @@ function toPanelMove(blocks: Block[], m: SearchedMove): PanelMove | null {
   };
 }
 
+/** Little Bells left by the game's counter (null until read). */
+let bellsLeft: number | null = null;
+/** Reads the counter, and logs a free bell when it went up. */
+function noteBells(frame: Frame, turn: number, score: number | null): number | null {
+  const now = readBells(frame);
+  if (now === null) return null;
+  if (bellsLeft === null) log(`Little Bells left: ${now}`);
+  else if (now > bellsLeft) log(`Free Little Bell: ${bellsLeft} -> ${now} at turn ${turn}, score ${score ?? "?"}`);
+  bellsLeft = now;
+  return now;
+}
+
 /** Bells Trial Mode gives for free. */
 const TRIAL_BELLS = 5;
 let maxBells = Infinity;
@@ -259,7 +272,7 @@ let bellsOut = false;
 /** The split setting, or "play" (don't split) once the bells are used up. */
 const splitMode = (): OnSplit => {
   const mode = control.settings.onSplit;
-  return mode !== "stop" && (bellsOut || control.state.bells.length >= maxBells) ? "play" : mode;
+  return mode !== "stop" && (bellsOut || bellsLeft === 0 || control.state.bells.length >= maxBells) ? "play" : mode;
 };
 
 /**
@@ -295,6 +308,7 @@ async function splitWithBell(block: Block, before: Reading, turn: number): Promi
   }
   recording?.addSplit(turn, before.blocks, block, after.blocks);
   control.addBell(turn);
+  bellsLeft = readBells(after.frame) ?? (bellsLeft === null ? null : bellsLeft - 1);
   log(`Split done\n${renderBoard(after.blocks, after.next)}`);
   return after;
 }
@@ -625,6 +639,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
   if (!(maxBells >= 0)) throw new Error("--max-bells must be a number");
   if (maxBells !== Infinity) log(`Little Bells: at most ${maxBells} this game`);
   let score = await readScore(reading.frame, pad(turn));
+  noteBells(reading.frame, turn, score);
   if (!recording && !args["dry-run"] && !args["no-record"]) {
     recording = new BotRecording(RECORDINGS_DIR, trialMode, turn, score, undefined, SERIAL);
     recording.noteModel(turn, MODEL_FILE, MODEL_ID);
@@ -831,7 +846,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     });
     score = await readScore(after.frame, pad(turn));
     control.update({ score });
-    recording?.addTurn({ ...played, boardAfter: after.blocks, scoreAfter: score });
+    recording?.addTurn({ ...played, boardAfter: after.blocks, scoreAfter: score, bellsAfter: noteBells(after.frame, turn, score) });
     control.addHistory({
       turn,
       score,
