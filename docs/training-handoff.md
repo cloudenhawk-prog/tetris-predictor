@@ -66,6 +66,12 @@ model has the same bias. Both changes should help; neither is tested yet.
    the incoming row when one is due (`BombClock` and `bombCell` in `row-generator.ts`). In real games
    the timing can be off by a row and dogs can go unseen, so train with some error in that input. The
    bot should count from the last dog it saw.
+   **Let it see the mix of block sizes too** (*new, 25 December, 19:45*): add the share of blocks that are 1, 2, 3 and 4
+   wide to `board-encoder.ts`, also with weights starting at zero. Now it only sees widths per cell, and undervalues
+   small blocks. On 1,064 real boards from turn 260 on (6 games), with height 5-6: the third with the fewest 1-2 wide
+   blocks got to 9 rows or more within 20 turns 50% of the time, the third with the most 7%. The share of small blocks
+   improves the prediction from the model's value (held-out loss 0.514 instead of 0.538). Check the new model the same
+   way: once it has learned this, the share should add nothing. Few games, so don't hard-code a rule or a reward for it.
 2. **Refit the rows on all recordings:** `npm run calibrate-rows`, paste the result into
    `DEFAULT_ROW_GENERATION`, update [game-findings.md](game-findings.md) if something changed, check with `npm run compare-rows`. In turns 100-300 the generator has too
    few 1-wide and too many 3-wide blocks (24% 3-wide against 19%), which makes it a little too hard.
