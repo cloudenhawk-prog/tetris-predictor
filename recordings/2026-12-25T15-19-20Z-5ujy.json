@@ -5,7 +5,7 @@
   "trialMode": null,
   "device": "127.0.0.1:5585",
   "startedAt": "2026-12-25T15:19:20.664Z",
-  "updatedAt": "2026-12-25T20:49:33.130Z",
+  "updatedAt": "2026-12-25T20:54:46.116Z",
   "turns": [
     {
       "index": 0,
@@ -153488,6 +153488,12592 @@
       "lost": false,
       "rowsDestroyedCounter": 445,
       "scoreAfter": 26638
+    },
+    {
+      "index": 551,
+      "turn": 553,
+      "at": "2026-12-25T20:49:43.329Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          2,
+          1,
+          0
+        ],
+        [
+          4,
+          3,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          1,
+          0
+        ],
+        [
+          5,
+          2,
+          2,
+          0
+        ],
+        [
+          5,
+          4,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          3,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          3,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 5,
+        "toCol": 4,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 5,
+        "toCol": 4,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 2,
+          "destroyedByWidth": [
+            0,
+            2,
+            0,
+            3
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        },
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            1,
+            2,
+            0
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 3,
+      "blocksDestroyed": [
+        0,
+        3,
+        2,
+        3
+      ],
+      "boardAfter": [
+        [
+          6,
+          2,
+          1,
+          0
+        ],
+        [
+          6,
+          3,
+          4,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          3,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 26.16,
+        "samples": 23,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "gifts": [
+        [
+          6,
+          2
+        ]
+      ],
+      "lost": false,
+      "rowsDestroyedCounter": 448,
+      "scoreAfter": 26841
+    },
+    {
+      "index": 552,
+      "turn": 554,
+      "at": "2026-12-25T20:49:49.428Z",
+      "kind": "player",
+      "board": [
+        [
+          6,
+          2,
+          1,
+          0
+        ],
+        [
+          6,
+          3,
+          4,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          3,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 2,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 2,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          4,
+          0
+        ],
+        [
+          7,
+          1,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            2,
+            1,
+            0
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        2,
+        1,
+        0
+      ],
+      "boardAfter": [
+        [
+          7,
+          3,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          4,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "search": {
+        "value": 26.31,
+        "samples": 26,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 449,
+      "scoreAfter": 26890
+    },
+    {
+      "index": 553,
+      "turn": 555,
+      "at": "2026-12-25T20:49:55.076Z",
+      "kind": "player",
+      "board": [
+        [
+          7,
+          3,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          4,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 3,
+        "toCol": 0,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 3,
+        "toCol": 0,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          2,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "search": {
+        "value": 22.84,
+        "samples": 33,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 449,
+      "scoreAfter": 26890
+    },
+    {
+      "index": 554,
+      "turn": 556,
+      "at": "2026-12-25T20:49:58.909Z",
+      "kind": "player",
+      "board": [
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          2,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          4,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          2,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          1,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "search": {
+        "value": 15.07,
+        "samples": 24,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 449,
+      "scoreAfter": 26890
+    },
+    {
+      "index": 555,
+      "turn": 557,
+      "at": "2026-12-25T20:50:04.714Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          2,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          1,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 2,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 2,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            2,
+            0,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        0,
+        2,
+        0,
+        1
+      ],
+      "boardAfter": [
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          3,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "search": {
+        "value": 5.66,
+        "samples": 34,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 450,
+      "scoreAfter": 26944
+    },
+    {
+      "index": 556,
+      "turn": 558,
+      "at": "2026-12-25T20:50:11.667Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          3,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            2,
+            1,
+            0,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "push"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        2,
+        1,
+        0,
+        1
+      ],
+      "boardAfter": [
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 8.16,
+        "samples": 39,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 451,
+      "scoreAfter": 26996
+    },
+    {
+      "index": 557,
+      "turn": 559,
+      "at": "2026-12-25T20:50:16.207Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          4,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          1,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 1.93,
+        "samples": 28,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 451,
+      "scoreAfter": 26996
+    },
+    {
+      "index": 558,
+      "turn": 560,
+      "at": "2026-12-25T20:50:19.879Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          1,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          2,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          3,
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          1,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          1,
+          0
+        ],
+        [
+          5,
+          6,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          2,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": -2.22,
+        "samples": 19,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 451,
+      "scoreAfter": 26996
+    },
+    {
+      "index": 559,
+      "turn": 561,
+      "at": "2026-12-25T20:50:25.504Z",
+      "kind": "player",
+      "board": [
+        [
+          3,
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          1,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          1,
+          0
+        ],
+        [
+          5,
+          6,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          2,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 6,
+        "fromCol": 4,
+        "toCol": 3,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 6,
+        "fromCol": 4,
+        "toCol": 3,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          4,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 2,
+          "destroyedByWidth": [
+            1,
+            1,
+            3,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 2,
+      "blocksDestroyed": [
+        1,
+        1,
+        3,
+        1
+      ],
+      "boardAfter": [
+        [
+          4,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          3,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          2,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": 5.51,
+        "samples": 15,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 453,
+      "scoreAfter": 27124
+    },
+    {
+      "index": 560,
+      "turn": 562,
+      "at": "2026-12-25T20:50:31.095Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          3,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          2,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          4,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          3,
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          1,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          3,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          4,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          1,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "search": {
+        "value": 15.21,
+        "samples": 23,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 453,
+      "scoreAfter": 27124
+    },
+    {
+      "index": 561,
+      "turn": 563,
+      "at": "2026-12-25T20:50:35.930Z",
+      "kind": "player",
+      "board": [
+        [
+          3,
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          1,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          3,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          4,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          1,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 6,
+        "fromCol": 3,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 6,
+        "fromCol": 3,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          6,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          3,
+          2,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          4,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 27.09,
+        "samples": 13,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 453,
+      "scoreAfter": 27124
+    },
+    {
+      "index": 562,
+      "turn": 564,
+      "at": "2026-12-25T20:50:41.036Z",
+      "kind": "player",
+      "board": [
+        [
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          3,
+          2,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          4,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 3,
+          "destroyedByWidth": [
+            0,
+            5,
+            2,
+            2
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 3,
+      "blocksDestroyed": [
+        0,
+        5,
+        2,
+        2
+      ],
+      "boardAfter": [
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "search": {
+        "value": 24.79,
+        "samples": 15,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 456,
+      "scoreAfter": 27329
+    },
+    {
+      "index": 563,
+      "turn": 565,
+      "at": "2026-12-25T20:50:45.548Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 5,
+        "fromCol": 0,
+        "toCol": 1,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 5,
+        "fromCol": 0,
+        "toCol": 1,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            0,
+            1,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          7,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 30.44,
+        "samples": 19,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 457,
+      "scoreAfter": 27384
+    },
+    {
+      "index": 564,
+      "turn": 566,
+      "at": "2026-12-25T20:50:50.980Z",
+      "kind": "player",
+      "board": [
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          7,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 0,
+        "toCol": 2,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 0,
+        "toCol": 2,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 2,
+          "destroyedByWidth": [
+            2,
+            2,
+            2,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 2,
+      "blocksDestroyed": [
+        2,
+        2,
+        2,
+        1
+      ],
+      "boardAfter": [
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          2,
+          3,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 27.03,
+        "samples": 28,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 459,
+      "scoreAfter": 27508
+    },
+    {
+      "index": 565,
+      "turn": 567,
+      "at": "2026-12-25T20:50:54.179Z",
+      "kind": "player",
+      "board": [
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          2,
+          3,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 2,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 2,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          7,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 25.14,
+        "samples": 25,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 459,
+      "scoreAfter": 27508
+    },
+    {
+      "index": 566,
+      "turn": 568,
+      "at": "2026-12-25T20:50:59.360Z",
+      "kind": "player",
+      "board": [
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          7,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 0,
+        "toCol": 2,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 0,
+        "toCol": 2,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            1,
+            2,
+            0
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        0,
+        1,
+        2,
+        0
+      ],
+      "boardAfter": [
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          7,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": 24.77,
+        "samples": 26,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 460,
+      "scoreAfter": 27560
+    },
+    {
+      "index": 567,
+      "turn": 569,
+      "at": "2026-12-25T20:51:04.467Z",
+      "kind": "player",
+      "board": [
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          7,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 5,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 5,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          1
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          7,
+          1,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          2,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          1
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 17.47,
+        "samples": 22,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 460,
+      "scoreAfter": 27560
+    },
+    {
+      "index": 568,
+      "turn": 570,
+      "at": "2026-12-25T20:51:09.345Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          7,
+          1,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          2,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          1
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ],
+        [
+          6,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          2,
+          0
+        ],
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          1
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 26.02,
+        "samples": 27,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 460,
+      "scoreAfter": 27560
+    },
+    {
+      "index": 569,
+      "turn": 571,
+      "at": "2026-12-25T20:51:13.385Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          2,
+          0
+        ],
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          1
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          5,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          2,
+          0
+        ],
+        [
+          4,
+          7,
+          1,
+          0
+        ],
+        [
+          5,
+          0,
+          1,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          1
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          4,
+          2,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 14.21,
+        "samples": 15,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 460,
+      "scoreAfter": 27560
+    },
+    {
+      "index": 570,
+      "turn": 572,
+      "at": "2026-12-25T20:51:20.076Z",
+      "kind": "player",
+      "board": [
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          2,
+          0
+        ],
+        [
+          4,
+          7,
+          1,
+          0
+        ],
+        [
+          5,
+          0,
+          1,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          1
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          4,
+          2,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 2,
+          "destroyedByWidth": [
+            3,
+            3,
+            1,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "push"
+        }
+      ],
+      "rowsDestroyed": 2,
+      "blocksDestroyed": [
+        3,
+        3,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          2,
+          0
+        ],
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          1
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 26.12,
+        "samples": 14,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 462,
+      "scoreAfter": 27680
+    },
+    {
+      "index": 571,
+      "turn": 573,
+      "at": "2026-12-25T20:51:25.417Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          2,
+          0
+        ],
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          1
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 4,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 4,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            1,
+            2,
+            0
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        0,
+        1,
+        2,
+        0
+      ],
+      "boardAfter": [
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          1
+        ],
+        [
+          8,
+          4,
+          2,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 23.09,
+        "samples": 15,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 463,
+      "scoreAfter": 27732
+    },
+    {
+      "index": 572,
+      "turn": 574,
+      "at": "2026-12-25T20:51:31.038Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          1
+        ],
+        [
+          8,
+          4,
+          2,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 4,
+        "fromCol": 5,
+        "toCol": 1,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 4,
+        "fromCol": 5,
+        "toCol": 1,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            0,
+            1,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          2,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          1
+        ],
+        [
+          7,
+          4,
+          2,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": 17.58,
+        "samples": 15,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 464,
+      "scoreAfter": 27787
+    },
+    {
+      "index": 573,
+      "turn": 575,
+      "at": "2026-12-25T20:51:36.671Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          2,
+          2,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          1
+        ],
+        [
+          7,
+          4,
+          2,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 0,
+        "toCol": 1,
+        "w": 3,
+        "bomb": true
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 0,
+        "toCol": 1,
+        "w": 3,
+        "bomb": true
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            3,
+            1,
+            1
+          ],
+          "destroyedByBlast": 2,
+          "bombsDetonated": 1,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        3,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": 2.85,
+        "samples": 22,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 465,
+      "scoreAfter": 27878
+    },
+    {
+      "index": 574,
+      "turn": 576,
+      "at": "2026-12-25T20:51:40.927Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          4,
+          7,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "search": {
+        "value": -1.81,
+        "samples": 19,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 465,
+      "scoreAfter": 27878
+    },
+    {
+      "index": 575,
+      "turn": 577,
+      "at": "2026-12-25T20:51:46.688Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          7,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            0,
+            1,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "push"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          4,
+          7,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": -12.23,
+        "samples": 22,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 466,
+      "scoreAfter": 27933
+    },
+    {
+      "index": 576,
+      "turn": 578,
+      "at": "2026-12-25T20:51:50.687Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          7,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          3,
+          7,
+          1,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          1,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 4.68,
+        "samples": 16,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 466,
+      "scoreAfter": 27933
+    },
+    {
+      "index": 577,
+      "turn": 579,
+      "at": "2026-12-25T20:51:57.033Z",
+      "kind": "player",
+      "board": [
+        [
+          3,
+          7,
+          1,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          1,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 3,
+        "fromCol": 7,
+        "toCol": 3,
+        "w": 1,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 3,
+        "fromCol": 7,
+        "toCol": 3,
+        "w": 1,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            0,
+            1,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": -1.02,
+        "samples": 14,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 467,
+      "scoreAfter": 27988
+    },
+    {
+      "index": 578,
+      "turn": 580,
+      "at": "2026-12-25T20:52:01.721Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          5,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          2,
+          0
+        ],
+        [
+          5,
+          4,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 0.44,
+        "samples": 21,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 467,
+      "scoreAfter": 27988
+    },
+    {
+      "index": 579,
+      "turn": 581,
+      "at": "2026-12-25T20:52:06.823Z",
+      "kind": "player",
+      "board": [
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          2,
+          0
+        ],
+        [
+          5,
+          4,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 3,
+        "fromCol": 5,
+        "toCol": 2,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 3,
+        "fromCol": 5,
+        "toCol": 2,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          3,
+          2,
+          3,
+          0
+        ],
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          2,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          5,
+          2,
+          0
+        ],
+        [
+          6,
+          1,
+          2,
+          0
+        ],
+        [
+          6,
+          3,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 2.43,
+        "samples": 17,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 467,
+      "scoreAfter": 27988
+    },
+    {
+      "index": 580,
+      "turn": 582,
+      "at": "2026-12-25T20:52:13.444Z",
+      "kind": "player",
+      "board": [
+        [
+          3,
+          2,
+          3,
+          0
+        ],
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          2,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          5,
+          2,
+          0
+        ],
+        [
+          6,
+          1,
+          2,
+          0
+        ],
+        [
+          6,
+          3,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          2,
+          2,
+          3,
+          0
+        ],
+        [
+          2,
+          5,
+          3,
+          0
+        ],
+        [
+          3,
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          5,
+          2,
+          0
+        ],
+        [
+          5,
+          1,
+          2,
+          0
+        ],
+        [
+          5,
+          3,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          2,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "search": {
+        "value": 22.94,
+        "samples": 23,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 467,
+      "scoreAfter": 27988
+    },
+    {
+      "index": 581,
+      "turn": 583,
+      "at": "2026-12-25T20:52:19.025Z",
+      "kind": "player",
+      "board": [
+        [
+          2,
+          2,
+          3,
+          0
+        ],
+        [
+          2,
+          5,
+          3,
+          0
+        ],
+        [
+          3,
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          5,
+          2,
+          0
+        ],
+        [
+          5,
+          1,
+          2,
+          0
+        ],
+        [
+          5,
+          3,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          2,
+          0
+        ],
+        [
+          9,
+          7,
+          1,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 1,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 1,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          1,
+          0
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            2,
+            1,
+            0,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        2,
+        1,
+        0,
+        1
+      ],
+      "boardAfter": [
+        [
+          2,
+          2,
+          3,
+          0
+        ],
+        [
+          2,
+          5,
+          3,
+          0
+        ],
+        [
+          3,
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          5,
+          2,
+          0
+        ],
+        [
+          5,
+          1,
+          2,
+          0
+        ],
+        [
+          5,
+          3,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          2,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          1,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 14.05,
+        "samples": 16,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 468,
+      "scoreAfter": 28040
+    },
+    {
+      "index": 582,
+      "turn": 584,
+      "at": "2026-12-25T20:52:24.992Z",
+      "kind": "player",
+      "board": [
+        [
+          2,
+          2,
+          3,
+          0
+        ],
+        [
+          2,
+          5,
+          3,
+          0
+        ],
+        [
+          3,
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          5,
+          2,
+          0
+        ],
+        [
+          5,
+          1,
+          2,
+          0
+        ],
+        [
+          5,
+          3,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          2,
+          2,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          2,
+          0
+        ],
+        [
+          8,
+          7,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          1,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 6,
+        "fromCol": 6,
+        "toCol": 4,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 6,
+        "fromCol": 6,
+        "toCol": 4,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 3,
+          "destroyedByWidth": [
+            0,
+            5,
+            2,
+            2
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 3,
+      "blocksDestroyed": [
+        0,
+        5,
+        2,
+        2
+      ],
+      "boardAfter": [
+        [
+          5,
+          1,
+          2,
+          0
+        ],
+        [
+          5,
+          3,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          2,
+          0
+        ],
+        [
+          7,
+          7,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": 7.51,
+        "samples": 41,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 471,
+      "scoreAfter": 28245
+    },
+    {
+      "index": 583,
+      "turn": 585,
+      "at": "2026-12-25T20:52:32.119Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          1,
+          2,
+          0
+        ],
+        [
+          5,
+          3,
+          1,
+          0
+        ],
+        [
+          5,
+          5,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          2,
+          0
+        ],
+        [
+          7,
+          7,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 5,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 1,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 5,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 1,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            0,
+            1,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          5,
+          1,
+          2,
+          0
+        ],
+        [
+          5,
+          5,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          2,
+          0
+        ],
+        [
+          6,
+          7,
+          1,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 17.44,
+        "samples": 14,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 472,
+      "scoreAfter": 28300
+    },
+    {
+      "index": 584,
+      "turn": 586,
+      "at": "2026-12-25T20:52:36.162Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          1,
+          2,
+          0
+        ],
+        [
+          5,
+          5,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          2,
+          0
+        ],
+        [
+          6,
+          7,
+          1,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          4,
+          1,
+          2,
+          0
+        ],
+        [
+          4,
+          5,
+          2,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          2,
+          0
+        ],
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": 3.74,
+        "samples": 7,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 472,
+      "scoreAfter": 28300
+    },
+    {
+      "index": 585,
+      "turn": 587,
+      "at": "2026-12-25T20:52:43.577Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          1,
+          2,
+          0
+        ],
+        [
+          4,
+          5,
+          2,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          2,
+          0
+        ],
+        [
+          5,
+          7,
+          1,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          1,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          6,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 2,
+          "destroyedByWidth": [
+            1,
+            2,
+            1,
+            2
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        },
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            2,
+            0,
+            2,
+            0
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 3,
+      "blocksDestroyed": [
+        3,
+        2,
+        3,
+        2
+      ],
+      "boardAfter": [
+        [
+          6,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 15.69,
+        "samples": 17,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 475,
+      "scoreAfter": 28494
+    },
+    {
+      "index": 586,
+      "turn": 588,
+      "at": "2026-12-25T20:52:49.102Z",
+      "kind": "player",
+      "board": [
+        [
+          6,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 6,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 6,
+        "fromCol": 5,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            1,
+            2,
+            0
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "push"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        0,
+        1,
+        2,
+        0
+      ],
+      "boardAfter": [
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          2,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 17.29,
+        "samples": 19,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 476,
+      "scoreAfter": 28546
+    },
+    {
+      "index": 587,
+      "turn": 589,
+      "at": "2026-12-25T20:52:52.940Z",
+      "kind": "player",
+      "board": [
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          4,
+          2,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ],
+        [
+          6,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          2,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": 21.98,
+        "samples": 26,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 476,
+      "scoreAfter": 28546
+    },
+    {
+      "index": 588,
+      "turn": 590,
+      "at": "2026-12-25T20:52:59.181Z",
+      "kind": "player",
+      "board": [
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          4,
+          2,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          2,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            4,
+            0,
+            0
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        0,
+        4,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          6,
+          4,
+          2,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": 9.62,
+        "samples": 19,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 477,
+      "scoreAfter": 28594
+    },
+    {
+      "index": 589,
+      "turn": 591,
+      "at": "2026-12-25T20:53:03.606Z",
+      "kind": "player",
+      "board": [
+        [
+          6,
+          4,
+          2,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 3,
+        "toCol": 4,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          5,
+          4,
+          2,
+          0
+        ],
+        [
+          5,
+          6,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": -4.2,
+        "samples": 35,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 477,
+      "scoreAfter": 28594
+    },
+    {
+      "index": 590,
+      "turn": 592,
+      "at": "2026-12-25T20:53:08.894Z",
+      "kind": "player",
+      "board": [
+        [
+          5,
+          4,
+          2,
+          0
+        ],
+        [
+          5,
+          6,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 6,
+        "fromCol": 5,
+        "toCol": 3,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 6,
+        "fromCol": 5,
+        "toCol": 3,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          4,
+          4,
+          2,
+          0
+        ],
+        [
+          5,
+          0,
+          2,
+          0
+        ],
+        [
+          5,
+          3,
+          3,
+          0
+        ],
+        [
+          5,
+          6,
+          2,
+          0
+        ],
+        [
+          6,
+          1,
+          4,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          2,
+          3,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": -20.2,
+        "samples": 12,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 477,
+      "scoreAfter": 28594
+    },
+    {
+      "index": 591,
+      "turn": 593,
+      "at": "2026-12-25T20:53:15.165Z",
+      "kind": "player",
+      "board": [
+        [
+          4,
+          4,
+          2,
+          0
+        ],
+        [
+          5,
+          0,
+          2,
+          0
+        ],
+        [
+          5,
+          3,
+          3,
+          0
+        ],
+        [
+          5,
+          6,
+          2,
+          0
+        ],
+        [
+          6,
+          1,
+          4,
+          0
+        ],
+        [
+          6,
+          6,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          4,
+          4,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          2,
+          3,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 4,
+        "fromCol": 4,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 4,
+        "fromCol": 4,
+        "toCol": 6,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          3,
+          1
+        ],
+        [
+          4,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          2,
+          0
+        ],
+        [
+          4,
+          3,
+          3,
+          0
+        ],
+        [
+          4,
+          6,
+          2,
+          0
+        ],
+        [
+          5,
+          1,
+          4,
+          0
+        ],
+        [
+          5,
+          6,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          3,
+          1
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": -74.45,
+        "samples": 3,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 477,
+      "scoreAfter": 28594
+    },
+    {
+      "index": 592,
+      "turn": 594,
+      "at": "2026-12-25T20:53:18.999Z",
+      "kind": "player",
+      "board": [
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          2,
+          0
+        ],
+        [
+          4,
+          3,
+          3,
+          0
+        ],
+        [
+          4,
+          6,
+          2,
+          0
+        ],
+        [
+          5,
+          1,
+          4,
+          0
+        ],
+        [
+          5,
+          6,
+          2,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          4,
+          4,
+          0
+        ],
+        [
+          7,
+          0,
+          3,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          3,
+          1
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          3,
+          3,
+          0
+        ],
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          1,
+          4,
+          0
+        ],
+        [
+          4,
+          6,
+          2,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          4,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          2,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          3,
+          1
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": -80.15,
+        "samples": 4,
+        "losses": 0
+      },
+      "bellsAfter": 1,
+      "lost": false,
+      "rowsDestroyedCounter": 477,
+      "scoreAfter": 28594
+    },
+    {
+      "index": 593,
+      "turn": 595,
+      "at": "2026-12-25T20:53:31.985Z",
+      "kind": "player",
+      "board": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          3,
+          3,
+          0
+        ],
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          1,
+          4,
+          0
+        ],
+        [
+          4,
+          6,
+          2,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          4,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          2,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          3,
+          1
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          1,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          1,
+          0
+        ],
+        [
+          9,
+          6,
+          1,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "splits": 1,
+      "move": {
+        "row": 4,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 4,
+        "fromCol": 1,
+        "toCol": 2,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            2,
+            0,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        0,
+        2,
+        0,
+        1
+      ],
+      "boardAfter": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          3,
+          3,
+          0
+        ],
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          3,
+          1
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          1,
+          0
+        ],
+        [
+          8,
+          6,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": -47.71,
+        "samples": 29,
+        "losses": 1
+      },
+      "bellsAfter": 0,
+      "lost": false,
+      "rowsDestroyedCounter": 478,
+      "scoreAfter": 28648
+    },
+    {
+      "index": 594,
+      "turn": 596,
+      "at": "2026-12-25T20:53:38.783Z",
+      "kind": "player",
+      "board": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          3,
+          3,
+          0
+        ],
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          3,
+          1
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          1,
+          0
+        ],
+        [
+          8,
+          6,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          3,
+          4,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 6,
+        "toCol": 7,
+        "w": 1,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 6,
+        "toCol": 7,
+        "w": 1,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            0,
+            1,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          3,
+          3,
+          0
+        ],
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          3,
+          1
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": -39.73,
+        "samples": 30,
+        "losses": 0
+      },
+      "bellsAfter": 0,
+      "lost": false,
+      "rowsDestroyedCounter": 479,
+      "scoreAfter": 28703
+    },
+    {
+      "index": 595,
+      "turn": 597,
+      "at": "2026-12-25T20:53:43.543Z",
+      "kind": "player",
+      "board": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          3,
+          3,
+          0
+        ],
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          3,
+          1
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          1,
+          0
+        ],
+        [
+          8,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          5,
+          1,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 3,
+        "bomb": true
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 3,
+        "bomb": true
+      },
+      "nextRow": [
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          3,
+          2,
+          0
+        ],
+        [
+          5,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          1,
+          6,
+          2,
+          0
+        ],
+        [
+          2,
+          3,
+          3,
+          0
+        ],
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          1
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          2,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": -54.03,
+        "samples": 29,
+        "losses": 0
+      },
+      "bellsAfter": 0,
+      "lost": false,
+      "rowsDestroyedCounter": 479,
+      "scoreAfter": 28703
+    },
+    {
+      "index": 596,
+      "turn": 598,
+      "at": "2026-12-25T20:53:50.816Z",
+      "kind": "player",
+      "board": [
+        [
+          1,
+          6,
+          2,
+          0
+        ],
+        [
+          2,
+          3,
+          3,
+          0
+        ],
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          1
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          7,
+          5,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          2,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 5,
+        "toCol": 7,
+        "w": 1,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 5,
+        "toCol": 7,
+        "w": 1,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            0,
+            1,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "push"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          1,
+          6,
+          2,
+          0
+        ],
+        [
+          2,
+          3,
+          3,
+          0
+        ],
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          1
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          2,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": -75.49,
+        "samples": 54,
+        "losses": 2
+      },
+      "bellsAfter": 0,
+      "lost": false,
+      "rowsDestroyedCounter": 480,
+      "scoreAfter": 28758
+    },
+    {
+      "index": 597,
+      "turn": 599,
+      "at": "2026-12-25T20:53:57.580Z",
+      "kind": "player",
+      "board": [
+        [
+          1,
+          6,
+          2,
+          0
+        ],
+        [
+          2,
+          3,
+          3,
+          0
+        ],
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          1
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          1,
+          0
+        ],
+        [
+          7,
+          4,
+          1,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          2,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 6,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 6,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          4,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 2,
+          "destroyedByWidth": [
+            3,
+            2,
+            3,
+            0
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 2,
+      "blocksDestroyed": [
+        3,
+        2,
+        3,
+        0
+      ],
+      "boardAfter": [
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          1
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          2,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          1,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": -169.48,
+        "samples": 60,
+        "losses": 7
+      },
+      "bellsAfter": 0,
+      "lost": false,
+      "rowsDestroyedCounter": 482,
+      "scoreAfter": 28876
+    },
+    {
+      "index": 598,
+      "turn": 600,
+      "at": "2026-12-25T20:54:02.525Z",
+      "kind": "player",
+      "board": [
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          1
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0
+        ],
+        [
+          8,
+          3,
+          2,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          1,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          2,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          1
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": -115.67,
+        "samples": 35,
+        "losses": 0
+      },
+      "bellsAfter": 0,
+      "lost": false,
+      "rowsDestroyedCounter": 482,
+      "scoreAfter": 28876
+    },
+    {
+      "index": 599,
+      "turn": 601,
+      "at": "2026-12-25T20:54:09.313Z",
+      "kind": "player",
+      "board": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          2,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          1
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          3,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          3,
+          0
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            1,
+            2,
+            0
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        0,
+        1,
+        2,
+        0
+      ],
+      "boardAfter": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          2,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          1
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          3,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": -128.18,
+        "samples": 39,
+        "losses": 0
+      },
+      "bellsAfter": 0,
+      "lost": false,
+      "rowsDestroyedCounter": 483,
+      "scoreAfter": 28928
+    },
+    {
+      "index": 600,
+      "turn": 602,
+      "at": "2026-12-25T20:54:14.252Z",
+      "kind": "player",
+      "board": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          2,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          1
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          2,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          6,
+          2,
+          0
+        ],
+        [
+          9,
+          2,
+          3,
+          0
+        ],
+        [
+          9,
+          5,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 7,
+        "fromCol": 1,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          2,
+          4,
+          0
+        ],
+        [
+          6,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          1,
+          6,
+          2,
+          0
+        ],
+        [
+          2,
+          0,
+          3,
+          0
+        ],
+        [
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          3,
+          2,
+          3,
+          0
+        ],
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          1
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          2,
+          4,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": -170.01,
+        "samples": 28,
+        "losses": 4
+      },
+      "bellsAfter": 0,
+      "lost": false,
+      "rowsDestroyedCounter": 483,
+      "scoreAfter": 28928
+    },
+    {
+      "index": 601,
+      "turn": 603,
+      "at": "2026-12-25T20:54:23.194Z",
+      "kind": "player",
+      "board": [
+        [
+          1,
+          6,
+          2,
+          0
+        ],
+        [
+          2,
+          0,
+          3,
+          0
+        ],
+        [
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          3,
+          2,
+          3,
+          0
+        ],
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          1
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          2,
+          0
+        ],
+        [
+          6,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          6,
+          2,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          2,
+          4,
+          0
+        ],
+        [
+          9,
+          6,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 6,
+        "fromCol": 5,
+        "toCol": 4,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 6,
+        "fromCol": 5,
+        "toCol": 4,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          4,
+          0
+        ],
+        [
+          5,
+          2,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            2,
+            0,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        },
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            0,
+            2,
+            0,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 2,
+      "blocksDestroyed": [
+        0,
+        4,
+        0,
+        2
+      ],
+      "boardAfter": [
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          1
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "search": {
+        "value": -240,
+        "samples": 140,
+        "losses": 62
+      },
+      "bellsAfter": 0,
+      "gifts": [
+        [
+          9,
+          0
+        ]
+      ],
+      "lost": false,
+      "rowsDestroyedCounter": 485,
+      "scoreAfter": 29046
+    },
+    {
+      "index": 602,
+      "turn": 604,
+      "at": "2026-12-25T20:54:27.795Z",
+      "kind": "player",
+      "board": [
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          4,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          1
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          4,
+          0
+        ],
+        [
+          7,
+          4,
+          3,
+          0
+        ],
+        [
+          8,
+          2,
+          3,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          4,
+          0
+        ],
+        [
+          9,
+          5,
+          2,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 3,
+        "fromCol": 6,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 3,
+        "fromCol": 6,
+        "toCol": 2,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          3,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          2,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          1
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          2,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "search": {
+        "value": -357.04,
+        "samples": 56,
+        "losses": 51
+      },
+      "bellsAfter": 0,
+      "gifts": [
+        [
+          8,
+          0
+        ]
+      ],
+      "lost": false,
+      "rowsDestroyedCounter": 485,
+      "scoreAfter": 29046
+    },
+    {
+      "index": 603,
+      "turn": 605,
+      "at": "2026-12-25T20:54:32.543Z",
+      "kind": "player",
+      "board": [
+        [
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          0
+        ],
+        [
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          4,
+          2,
+          3,
+          0
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          1
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          0,
+          4,
+          0
+        ],
+        [
+          6,
+          4,
+          3,
+          0
+        ],
+        [
+          7,
+          2,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          0,
+          1,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          4,
+          0
+        ],
+        [
+          9,
+          4,
+          3,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 9,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 9,
+        "fromCol": 4,
+        "toCol": 5,
+        "w": 3,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          2,
+          0,
+          3,
+          0
+        ],
+        [
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          3,
+          2,
+          3,
+          0
+        ],
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          1
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          3,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": -374.35,
+        "samples": 374,
+        "losses": 352
+      },
+      "bellsAfter": 0,
+      "gifts": [
+        [
+          7,
+          0
+        ]
+      ],
+      "lost": false,
+      "rowsDestroyedCounter": 485,
+      "scoreAfter": 29046
+    },
+    {
+      "index": 604,
+      "turn": 606,
+      "at": "2026-12-25T20:54:38.190Z",
+      "kind": "player",
+      "board": [
+        [
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          2,
+          0,
+          3,
+          0
+        ],
+        [
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          3,
+          2,
+          3,
+          0
+        ],
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          1
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          3,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          0,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          4,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 8,
+        "fromCol": 0,
+        "toCol": 1,
+        "w": 4,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 8,
+        "fromCol": 0,
+        "toCol": 1,
+        "w": 4,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          4,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [
+        {
+          "rows": 1,
+          "destroyedByWidth": [
+            1,
+            0,
+            1,
+            1
+          ],
+          "destroyedByBlast": 0,
+          "bombsDetonated": 0,
+          "stage": "move"
+        }
+      ],
+      "rowsDestroyed": 1,
+      "blocksDestroyed": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "boardAfter": [
+        [
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          2,
+          0,
+          3,
+          0
+        ],
+        [
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          3,
+          2,
+          3,
+          0
+        ],
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          1
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          3,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          1,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": -386.57,
+        "samples": 2412,
+        "losses": 2346
+      },
+      "bellsAfter": 0,
+      "lost": false,
+      "rowsDestroyedCounter": 486,
+      "scoreAfter": 29101
+    },
+    {
+      "index": 605,
+      "turn": 607,
+      "at": "2026-12-25T20:54:46.104Z",
+      "kind": "player",
+      "board": [
+        [
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          2,
+          0,
+          3,
+          0
+        ],
+        [
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          3,
+          2,
+          3,
+          0
+        ],
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          3,
+          1
+        ],
+        [
+          4,
+          5,
+          3,
+          0
+        ],
+        [
+          5,
+          0,
+          4,
+          0
+        ],
+        [
+          5,
+          4,
+          3,
+          0
+        ],
+        [
+          6,
+          2,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          0
+        ],
+        [
+          7,
+          5,
+          2,
+          0
+        ],
+        [
+          8,
+          1,
+          4,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0
+        ],
+        [
+          9,
+          1,
+          1,
+          0
+        ],
+        [
+          9,
+          2,
+          2,
+          0
+        ],
+        [
+          9,
+          4,
+          4,
+          0
+        ]
+      ],
+      "boardEdited": false,
+      "move": {
+        "row": 1,
+        "fromCol": 2,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "moveSource": "bot",
+      "analysisRank": 1,
+      "analysisTop": {
+        "row": 1,
+        "fromCol": 2,
+        "toCol": 0,
+        "w": 2,
+        "bomb": false
+      },
+      "nextRow": [
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          4,
+          4,
+          0
+        ]
+      ],
+      "nextRowRandomized": false,
+      "clears": [],
+      "rowsDestroyed": 0,
+      "blocksDestroyed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "boardAfter": [
+        [
+          0,
+          0,
+          2,
+          0
+        ],
+        [
+          1,
+          0,
+          3,
+          0
+        ],
+        [
+          1,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          3,
+          0
+        ],
+        [
+          2,
+          5,
+          3,
+          0
+        ],
+        [
+          3,
+          0,
+          3,
+          1
+        ],
+        [
+          3,
+          5,
+          3,
+          0
+        ],
+        [
+          4,
+          0,
+          4,
+          0
+        ],
+        [
+          4,
+          4,
+          3,
+          0
+        ],
+        [
+          5,
+          2,
+          3,
+          0
+        ],
+        [
+          5,
+          5,
+          3,
+          0
+        ],
+        [
+          6,
+          1,
+          4,
+          0
+        ],
+        [
+          6,
+          5,
+          2,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          1,
+          0
+        ],
+        [
+          8,
+          2,
+          2,
+          0
+        ],
+        [
+          8,
+          4,
+          4,
+          0
+        ],
+        [
+          9,
+          0,
+          3,
+          0
+        ],
+        [
+          9,
+          4,
+          4,
+          0
+        ]
+      ],
+      "search": {
+        "value": -400,
+        "samples": 0,
+        "losses": 0
+      },
+      "boardAfterPredicted": true,
+      "lost": true,
+      "rowsDestroyedCounter": 486,
+      "scoreAfter": 29101
     }
   ],
   "events": [
@@ -153577,6 +166163,149 @@
       "turn": 544,
       "file": "weights-candidate-priced-20min.json",
       "id": "1141de55c46c"
+    },
+    {
+      "type": "block-split",
+      "at": "2026-12-25T20:53:23.515Z",
+      "turn": 595,
+      "turnsRecorded": 593,
+      "block": [
+        9,
+        3,
+        4,
+        0
+      ],
+      "source": "advised",
+      "clears": [],
+      "boardAfter": [
+        [
+          2,
+          6,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          2,
+          0
+        ],
+        [
+          3,
+          3,
+          3,
+          0
+        ],
+        [
+          3,
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          1,
+          4,
+          0
+        ],
+        [
+          4,
+          6,
+          2,
+          0
+        ],
+        [
+          5,
+          0,
+          3,
+          0
+        ],
+        [
+          5,
+          4,
+          4,
+          0
+        ],
+        [
+          6,
+          0,
+          3,
+          0
+        ],
+        [
+          6,
+          5,
+          3,
+          0
+        ],
+        [
+          7,
+          2,
+          3,
+          0
+        ],
+        [
+          7,
+          5,
+          3,
+          0
+        ],
+        [
+          8,
+          1,
+          3,
+          1
+        ],
+        [
+          8,
+          4,
+          3,
+          0
+        ],
+        [
+          9,
+          0,
+          1,
+          0
+        ],
+        [
+          9,
+          1,
+          2,
+          0
+        ],
+        [
+          9,
+          3,
+          1,
+          0
+        ],
+        [
+          9,
+          4,
+          1,
+          0
+        ],
+        [
+          9,
+          5,
+          1,
+          0
+        ],
+        [
+          9,
+          6,
+          1,
+          0
+        ]
+      ],
+      "rowsDestroyedCounter": 477
+    },
+    {
+      "type": "stopped",
+      "at": "2026-12-25T20:54:46.116Z",
+      "reason": "Game over: the round was lost."
     }
-  ]
+  ],
+  "endedAt": "2026-12-25T20:54:46.116Z"
 }

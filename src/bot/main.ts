@@ -99,7 +99,7 @@ const { values: args } = parseArgs({
     /** From this score on, no bells and no restarts (0: no target). */
     "target-score": { type: "string", default: "0" },
     /** Restarts for a new Next Row that a Little Bell is worth (0: never restart). */
-    "bell-worth": { type: "string", default: "0" },
+    "bell-worth": { type: "string", default: String(BELL_WORTH) },
     /** Restart the game for a new Next Row once, before the first move (to test it). */
     "reload-now": { type: "boolean", default: false },
     /** Lookahead rows and compared moves of the search (also adjustable in the panel). */
@@ -1328,6 +1328,11 @@ async function main(): Promise<number> {
   log(
     `Model ${MODEL_FILE} (${MODEL_ID}): Very safe from value ${thresholds.verySafe}, Watch below ${thresholds.watch}, Danger below ${thresholds.danger}` +
       (calibrated ? "" : " (not calibrated for this model: the first model's defaults; run npm run calibrate-safety)"),
+  );
+  const { bellWorth, keepBells, targetScore } = control.settings;
+  log(
+    `Restarts for a new Next Row: ${args.trial ? "not possible in Trial Mode" : bellWorth > 0 ? `on (a Little Bell is worth ${bellWorth})` : "OFF: a board that no move survives is lost without a bell"}; ` +
+      `bells to keep: ${keepBells}; ${targetScore > 0 ? `nothing is spent from ${targetScore} points on` : "no target score"}`,
   );
   if (model.priced) log("This model chooses between playing on, a restart and a Little Bell itself (docs/next-model.md)");
   control.update({ device: SERIAL });
