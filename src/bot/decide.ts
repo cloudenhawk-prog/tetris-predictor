@@ -57,6 +57,10 @@ export interface DecideOptions {
    * its own `thinkMs`.
    */
   earlySplits?: boolean;
+  /** Whether a Little Bell may still be used: the futures count on one only then (default true). */
+  bells?: boolean;
+  /** Restarts for another Next Row the futures may count on, per lost board (default 0). */
+  redraws?: number;
   /** The model's value below which a move is Watch or worse (its calibrated threshold). */
   lowValue?: number;
 }
@@ -89,11 +93,11 @@ export function decide(
   incoming: RowCell[],
   turn: number,
   model: BoardValueModel,
-  { thinkMs, seed, depth = 3, candidates = 6, earlySplits = false, lowValue = LOW_VALUE }: DecideOptions,
+  { thinkMs, seed, depth = 3, candidates = 6, earlySplits = false, bells = true, redraws = 0, lowValue = LOW_VALUE }: DecideOptions,
 ): Decision {
   const deadline = Date.now() + thinkMs;
   let ranking: SearchedMove[] = [];
-  for (const latest of searchMoves(blocks, incoming, turn, model, seed, { candidates, depth, rescueSplits: true })) {
+  for (const latest of searchMoves(blocks, incoming, turn, model, seed, { candidates, depth, rescueSplits: bells, redraws, searchAlone: true })) {
     ranking = latest;
     if (Date.now() >= deadline) break;
   }

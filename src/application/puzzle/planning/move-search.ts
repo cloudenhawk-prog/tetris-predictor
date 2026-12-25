@@ -26,6 +26,11 @@ export interface MoveSearchOptions {
    * resort: when no reply survives a sampled row (see `bestRescueSplit`).
    */
   rescueSplits?: boolean;
+  /**
+   * Other rows the simulated player may draw when no reply survives a sampled one (the bot
+   * restarts the game for that), before a last-resort split.
+   */
+  redraws?: number;
 }
 
 export const DEFAULT_SEARCH_OPTIONS: MoveSearchOptions = { candidates: 6, depth: 3 };
@@ -121,9 +126,15 @@ export function* searchMoves(
       let factor = 1;
       let rescued = false;
       for (let d = 0; d < options.depth; d++) {
-        const row = generateRow(rows, t, planner.rowGeneration);
-        const replies = planMoves(board, row, t, valueModel, roundSeed + d, replyPlanner);
-        let best = replies.reduce((a, b) => (b.value > a.value ? b : a));
+        let row = generateRow(rows, t, planner.rowGeneration);
+        const reply = () => planMoves(board, row, t, valueModel, roundSeed + d, replyPlanner).reduce((a, b) => (b.value > a.value ? b : a));
+        let best = reply();
+        // From their own sequence: the rows after these stay the same for every candidate.
+        const others = best.result.lost && options.redraws ? createRng(roundSeed + 7919 * (d + 1)) : null;
+        for (let i = 0; others && best.result.lost && i < options.redraws!; i++) {
+          row = generateRow(others, t, planner.rowGeneration, false);
+          best = reply();
+        }
         if (best.result.lost && options.rescueSplits && !rescued) {
           const rescue = bestRescueSplit(board, row, t, valueModel, roundSeed + d, replyPlanner);
           if (rescue) {

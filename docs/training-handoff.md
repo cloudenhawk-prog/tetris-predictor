@@ -47,13 +47,15 @@ model has the same bias. Both changes should help; neither is tested yet.
 
 ## Steps
 
-0. **Check the simulation against the real games first.** `evaluate-bells` searches with `rescueSplits: true`
-   (it assumes a bell will save it), while the bot doesn't for its normal moves, so it may play riskier than
-   the bot. Run it both ways on the same seeds, keep what the bot does, and measure the current model again.
+0. **Check the simulation against the real games first.** *Corrected 25 December, 18:00:* an earlier version of this
+   note said the bot doesn't plan with `rescueSplits: true`. It did, and still counted on a bell when none could be
+   used, so doomed moves looked safe (it lost Beta's game at 29,211). The bot now plans with `rescueSplits` only while
+   a bell may be used, and with `redraws` (new option in `move-search.ts`) for its restarts. Do the same in
+   `evaluate-bells`: `rescueSplits` only while bells are left. Then measure the current model again.
    **Add restarts too:** the bot can now reopen the game to replace a Next Row that no move survives (same board,
    new random row, about 2 minutes). Use its own rules in `src/bot/reload.ts`
    (`chanceNewRowHelps`, `shouldRestart`, `targetReached`): some restarts, then a bell, then more restarts once no
-   bell is left, and nothing more from 56,000 on. There is no limit per game, so show what 0, 5 and unlimited
+   bell is left, also early (`chanceNewRowIsSafer`) while a row can still save the board, and nothing more from 56,000 on. There is no limit per game, so show what 0, 5 and unlimited
    restarts each give. Report bells and restarts used.
 1. **Let the model see dogs coming.** Give the network one new input, rows until the next dog, with its
    weights starting at zero so the current model can be kept. In planning and search, mark the dog in

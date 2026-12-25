@@ -176,13 +176,13 @@ export const PANEL_HTML = String.raw`<!doctype html>
       </div>
       <div class="hint" id="onSplitHint"></div>
       <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="keepBells">Always keep this many Little Bells</label><input type="number" id="keepBells" min="0" max="99" step="1"></div>
-      <h2 style="margin-top:14px">When no move survives</h2>
+      <h2 style="margin-top:14px">When no move survives, or soon won't</h2>
       <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="restartsFirst">1. Restart the game for a new Next Row, up to</label><input type="number" id="restartsFirst" min="0" max="99" step="1"></div>
       <div class="setting" style="grid-template-columns: 1fr;"><label>2. If that didn't help: use a Little Bell (as set above)</label></div>
       <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="restartsAfter">3. If no bell may be used: more restarts, up to</label><input type="number" id="restartsAfter" min="0" max="99" step="1"></div>
       <div class="setting" style="grid-template-columns: 1fr;"><label><input type="checkbox" id="restartsNoLimit"> No limit for step 3</label></div>
       <div class="setting" style="grid-template-columns: 1fr 90px;"><label for="targetScore">Target score: from here, no bells and no restarts (0 = none)</label><input type="number" id="targetScore" min="0" max="999999" step="1000"></div>
-      <div class="hint">Counted anew for every lost board. A restart takes about 2 minutes; 0 = none. Step 1 is skipped when a new row would rarely help. With "Ask me" you're asked after the restarts.</div>
+      <div class="hint">Counted anew for every lost board. A restart takes about 2 minutes; 0 = none. It also restarts before a board is lost, when the best move loses in 20% of its futures or more and a new row is likely to be safer. Step 1 is skipped when a new row would rarely help. With "Ask me" you're asked after the restarts.</div>
     </div>
     <div class="card">
       <h2>Move</h2>

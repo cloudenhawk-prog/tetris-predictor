@@ -1,5 +1,7 @@
 import { type Block, legalMoves, resolvePlayerMove } from "@/domain/puzzle/engine";
 import { createRng, generateRow } from "@/domain/puzzle/row-generator";
+import type { BoardValueModel } from "@/application/puzzle/contracts/move-analysis";
+import { searchMovesFor } from "@/application/puzzle/planning/move-search";
 
 /**
  * Reopening the game gives a new Next Row on the same board (docs/game-findings.md). It takes
@@ -44,4 +46,35 @@ export function chanceNewRowHelps(blocks: Block[], turn: number, seed: number, r
  */
 export function targetReached(target: number, score: number | null, previous: number | null): boolean {
   return target > 0 && score !== null && score >= target && previous !== null && previous >= target - 2000;
+}
+
+/** Restarts the planning counts on per lost board: enough to stand for "no limit", and quick to simulate. */
+export const PLANNED_REDRAWS = 8;
+/** Share of a move's futures that are lost from which another Next Row is worth a look. */
+export const RISKY = 0.2;
+/** Most restarts on one board that isn't lost yet. */
+export const MAX_EARLY_RESTARTS = 10;
+
+/**
+ * Whether another Next Row is likely to be clearly better, on a board that isn't lost yet but
+ * where the best move often loses. Restarting can't change the board, so it has to come while
+ * some row can still save it. Returns the share of random rows that halve the risk.
+ */
+export function chanceNewRowIsSafer(
+  blocks: Block[],
+  turn: number,
+  risk: number,
+  model: BoardValueModel,
+  seed: number,
+  { bells, redraws }: { bells: boolean; redraws: number },
+  rows = 12,
+): number {
+  const rng = createRng(seed);
+  let safer = 0;
+  for (let i = 0; i < rows; i++) {
+    const row = generateRow(rng, turn, undefined, false);
+    const [best] = searchMovesFor(12, blocks, row, turn, model, seed + i, { candidates: 3, depth: 3, rescueSplits: bells, redraws, searchAlone: true });
+    if (best && !best.result.lost && best.losses / Math.max(1, best.samples) <= risk / 2) safer++;
+  }
+  return safer / rows;
 }

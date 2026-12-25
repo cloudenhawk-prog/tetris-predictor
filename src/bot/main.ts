@@ -64,7 +64,7 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
-import { chanceNewRowHelps, shouldRestart, targetReached } from "@/bot/reload";
+import { MAX_EARLY_RESTARTS, MIN_HELP, PLANNED_REDRAWS, RISKY, chanceNewRowHelps, chanceNewRowIsSafer, shouldRestart, targetReached } from "@/bot/reload";
 import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
 
@@ -890,6 +890,54 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const { keepBells } = control.settings;
     return mode !== "play" && mode !== "stop" && splitsThisTurn < MAX_SPLITS_PER_TURN && !(keepBells > 0 && bellsLeft !== null && bellsLeft <= keepBells);
   };
+  /** Reopens the game and reads the same board with its new Next Row. */
+  const reopenOnBoard = async (blocks: Block[], next: RowCell[]): Promise<void> => {
+    control.setStatus("reading", "Restarting the game for a new Next Row (about 2 minutes)");
+    await reopenGame();
+    reading = await readSettled();
+    if (layoutKey(reading.blocks) !== layoutKey(blocks)) reading = await readSettled();
+    if (layoutKey(reading.blocks) !== layoutKey(blocks)) {
+      const shown = await readScore(reading.frame, `reopened-${pad(turn)}`);
+      const folder = await report("board-changed", `The board isn't the same after restarting the game (score ${score}, now ${shown}).`, reading.frame);
+      if (shown === null || shown !== score) {
+        noteOutcome(folder, "stopped: the score isn't the same either");
+        stop("The board and score aren't the same after restarting the game. Check it, then: npm run bot -- --resume", reading.frame);
+      }
+      noteOutcome(folder, "same score, so the same round: went on with the board as it is now");
+    }
+    recording?.addReload(turn, next, reading.next);
+    log(rowKey(reading.next) === rowKey(next) ? "The same Next Row came back" : "The board is the same, with a new Next Row");
+  };
+  /** Restarts the settings allow on one lost board, as far as the planning looks. */
+  const plannedRedraws = () => {
+    if (recording?.session.trialMode === true || done()) return 0;
+    const { restartsFirst: first, restartsAfter: after } = control.settings;
+    const all = bellAllowed() ? first : after < 0 ? PLANNED_REDRAWS : first + after;
+    return Math.min(PLANNED_REDRAWS, all);
+  };
+  /**
+   * Not lost yet, but the best move often loses: restarts while another row can still save the
+   * board. Once nothing survives, it may be too late for any row.
+   */
+  const restartEarly = async (blocks: Block[], next: RowCell[], move: SearchedMove): Promise<boolean> => {
+    const redraws = plannedRedraws();
+    const risk = move.samples > 0 ? move.losses / move.samples : 0;
+    if (redraws === 0 || risk < RISKY) return false;
+    const key = `${turn} ${layoutKey(blocks)}`;
+    if (lostBoard.key !== key) Object.assign(lostBoard, { key, tried: recording?.reloadsAt(turn) ?? 0 });
+    const { restartsFirst: first, restartsAfter: after } = control.settings;
+    const limit = Math.min(MAX_EARLY_RESTARTS, bellAllowed() ? first : after < 0 ? Infinity : first + after);
+    const safer = lostBoard.tried < limit ? chanceNewRowIsSafer(blocks, turn, risk, model, seed++, { bells: bellAllowed(), redraws }) : 0;
+    const why = `The best move loses in ${Math.round(100 * risk)}% of its futures; ${Math.round(100 * safer)}% of new Next Rows halve that`;
+    if (safer < MIN_HELP) {
+      log(`${why}: playing on after ${lostBoard.tried} restarts`);
+      return false;
+    }
+    lostBoard.tried++;
+    log(`${why}: restarting the game early (${lostBoard.tried} of at most ${limit})`);
+    await reopenOnBoard(blocks, next);
+    return true;
+  };
   /** Reopens the game for a new Next Row when the settings allow it and it can help; true when it did. */
   const reloadForNewRow = async (blocks: Block[], next: RowCell[], bellHelps: boolean): Promise<boolean> => {
     if (recording?.session.trialMode === true) return false;
@@ -908,21 +956,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     lostBoard.tried++;
     const limit = bell ? first : after < 0 ? "no limit" : first + after;
     log(`${asked ? "As asked" : "No move survives"}: restarting the game for a new Next Row (${lostBoard.tried} of ${asked ? 1 : limit}; helps ${Math.round(100 * chance)}% of the time)`);
-    control.setStatus("reading", "Restarting the game for a new Next Row (about 2 minutes)");
-    await reopenGame();
-    reading = await readSettled();
-    if (layoutKey(reading.blocks) !== layoutKey(blocks)) reading = await readSettled();
-    if (layoutKey(reading.blocks) !== layoutKey(blocks)) {
-      const shown = await readScore(reading.frame, `reopened-${pad(turn)}`);
-      const folder = await report("board-changed", `The board isn't the same after restarting the game (score ${score}, now ${shown}).`, reading.frame);
-      if (shown === null || shown !== score) {
-        noteOutcome(folder, "stopped: the score isn't the same either");
-        stop("The board and score aren't the same after restarting the game. Check it, then: npm run bot -- --resume", reading.frame);
-      }
-      noteOutcome(folder, "same score, so the same round: went on with the board as it is now");
-    }
-    recording?.addReload(turn, next, reading.next);
-    log(rowKey(reading.next) === rowKey(next) ? "The same Next Row came back" : "The board is the same, with a new Next Row");
+    await reopenOnBoard(blocks, next);
     return true;
   };
   // After a split the board is decided afresh, and that may be another split (needed or
@@ -983,7 +1017,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const started = Date.now();
     // Early splits: only when the setting may split, and within the bells-per-turn limit.
     const earlySplits = (splitMode() === "ask" || splitMode() === "split") && splitsThisTurn < MAX_SPLITS_PER_TURN;
-    const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, lowValue: thresholds.watch };
+    const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, bells: bellAllowed(), redraws: plannedRedraws(), lowValue: thresholds.watch };
     let decision =
       options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
     const shot = await look;
@@ -1001,6 +1035,10 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     };
     // Nothing survives this Next Row: another one may do, without a bell.
     if ((reloadNow || decision.kind === "lost" || (decision.kind === "split" && !decision.early)) && options.length === 1 && (await reloadForNewRow(blocks, next, decision.kind === "split"))) {
+      moveNo--;
+      continue;
+    }
+    if (decision.kind === "move" && options.length === 1 && (await restartEarly(blocks, next, decision.move))) {
       moveNo--;
       continue;
     }
