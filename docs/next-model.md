@@ -1,7 +1,8 @@
 # The next model: design
 
 **Status (25 December 2026, evening): built, not trained yet.** Training follows
-[training-handoff.md](training-handoff.md). The bot doesn't use the three-way choice yet (step 5 of the order of work).
+[training-handoff.md](training-handoff.md). The bot can play with such a model
+(`src/bot/three-way.ts`): it recognises one by its inputs, and older models keep today's rules.
 The evidence is in [game-findings.md](game-findings.md).
 
 **Aim:** settle what the model sees, what it is rewarded for and how the bot uses it, so that later training only
