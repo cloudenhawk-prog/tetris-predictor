@@ -39,7 +39,7 @@ The codebase follows a light clean-architecture split:
 - **Player move**: from one decision point to the next. The player must slide one block
   (staying put is not a move); the slide is played
   against the known incoming row, then forced refill rows keep spawning while the board is too
-  empty (≤ 1 occupied row, then until 3 rows are occupied). See `resolvePlayerMove` in
+  empty (until 3 rows are occupied; a round itself starts with two). See `resolvePlayerMove` in
   `src/domain/puzzle/engine.ts`.
 - **Loss**: a block is in the top row once everything has settled, i.e. at the start of the
   next turn (or a block is pushed out of the grid).

@@ -335,7 +335,7 @@ export function freeRows(blocks: Block[]): number {
   return blocks.reduce((top, b) => Math.min(top, b.row), ROWS);
 }
 
-/** Once the board drops to one occupied row, rows keep spawning until this many are occupied. */
+/** The game tops the board up to this many occupied rows (docs/game-findings.md). */
 export const REFILL_TARGET_ROWS = 3;
 
 /** No block moves. Only used for forced refill pushes, never as a player choice. */
@@ -345,10 +345,21 @@ export function occupiedRowCount(blocks: Block[]): number {
   return new Set(blocks.map((b) => b.row)).size;
 }
 
-/** Whether the next turn is a forced refill push (no player choice). */
-export function isRefillRequired(blocks: Block[], wasRefilling: boolean): boolean {
+/**
+ * Whether the next turn is a forced refill push (no player choice): always with one occupied row or
+ * fewer, and with two when the board is being topped up (`toppingUp`).
+ */
+export function isRefillRequired(blocks: Block[], toppingUp: boolean): boolean {
   const rows = occupiedRowCount(blocks);
-  return rows <= 1 || (wasRefilling && rows < REFILL_TARGET_ROWS);
+  return rows <= 1 || (toppingUp && rows < REFILL_TARGET_ROWS);
+}
+
+/**
+ * Whether a push from this board is topped up to `REFILL_TARGET_ROWS`. Not in the first turns of a
+ * round, which starts with two rows: only once the board has been that high.
+ */
+export function topsUpAfterPush(before: Block[]): boolean {
+  return occupiedRowCount(before) >= REFILL_TARGET_ROWS;
 }
 
 export interface PushStep {
@@ -378,7 +389,7 @@ export function resolvePlayerMove(
 ): PlayerMoveResult {
   let turn = playTurn(blocks, move, incoming);
   const steps: PushStep[] = [{ cleared: turn.cleared, lost: turn.lost }];
-  let refilling = false;
+  let refilling = topsUpAfterPush(blocks);
   for (let i = 0; i < maxRefills && !turn.lost; i++) {
     refilling = isRefillRequired(turn.blocks, refilling);
     if (!refilling) break;

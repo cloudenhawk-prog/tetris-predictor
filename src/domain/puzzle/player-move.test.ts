@@ -11,7 +11,7 @@ let nextId = 1000;
 const refillRow = (): RowCell[] => [{ id: nextId++, col: 0, w: 4 }, { id: nextId++, col: 4, w: 3 }];
 
 describe("refill rule", () => {
-  test("starts at one occupied row and continues until three", () => {
+  test("one occupied row always needs a refill, two only while topping up", () => {
     expect(isRefillRequired([], false)).toBe(true);
     expect(isRefillRequired([{ id: 1, row: B, col: 0, w: 1 }], false)).toBe(true);
     const twoRows = [{ id: 1, row: B, col: 0, w: 1 }, { id: 2, row: B - 1, col: 0, w: 1 }];
@@ -32,6 +32,19 @@ describe("resolvePlayerMove", () => {
     const result = resolvePlayerMove(fullRowOf(B, 1), HOLD, [{ id: 3, col: 0, w: 3 }], refillRow);
     expect(result.steps[0]?.cleared).toBe(1);
     expect(result.steps).toHaveLength(3);
+    expect(new Set(result.blocks.map((b) => b.row)).size).toBe(3);
+  });
+
+  test("a board that drops from three rows to two gets one more row", () => {
+    // The lower 1-wide block drops into the gap and clears the bottom row: one row left, two after the push.
+    const blocks = [
+      { id: 1, row: B, col: 0, w: 4 },
+      { id: 2, row: B, col: 4, w: 3 },
+      { id: 3, row: B - 1, col: 6, w: 1 },
+      { id: 4, row: B - 2, col: 6, w: 1 },
+    ];
+    const result = resolvePlayerMove(blocks, { blockId: 3, delta: 1 }, [{ id: 6, col: 4, w: 3 }], refillRow);
+    expect(result.steps.map((s) => s.cleared)).toEqual([1, 0]);
     expect(new Set(result.blocks.map((b) => b.row)).size).toBe(3);
   });
 

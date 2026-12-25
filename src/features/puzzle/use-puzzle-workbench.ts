@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Bomb, Eraser, MoveHorizontal, Scissors } from "lucide-react";
-import { COLS, ROWS, type Block, type Move, type RowCell, applyMove as engineApplyMove, blockAt, canPlace, canPlaceRun, isRefillRequired, newId, occupiedRowCount, pushUp, settleWithPhases, splitBlock } from "@/domain/puzzle/engine";
+import { COLS, ROWS, type Block, type Move, type RowCell, applyMove as engineApplyMove, blockAt, canPlace, canPlaceRun, isRefillRequired, newId, occupiedRowCount, pushUp, settleWithPhases, splitBlock, topsUpAfterPush } from "@/domain/puzzle/engine";
 import { generateRow } from "@/domain/puzzle/row-generator";
 import { summarizeClears } from "@/domain/puzzle/clear-summary";
 import type { ScoredMove } from "@/application/puzzle/contracts/move-analysis";
@@ -534,7 +534,7 @@ export function usePuzzleWorkbench() {
     });
     setNextRowRandomized(false);
     analysisForRef.current = null;
-    setRefilling(!lost && isRefillRequired(second.blocks, refilling));
+    setRefilling(!lost && isRefillRequired(second.blocks, refilling || topsUpAfterPush(blocks)));
     setStatus(lost ? "lost" : "ready");
     resetAnalysis();
     setAnimating(false);
