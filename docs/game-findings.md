@@ -20,9 +20,11 @@ Check them against all recordings with `npm run compare-rows`. Last checked 25 D
 **Not known yet**
 
 - Whether anything changes after turn 600 or so.
-- What gives a free Little Bell. Likely the red gift boxes on some 1-wide blocks: one was there shortly
-  before 4 of the 6 seen so far, but several gifts gave no bell. None seen in Trial Mode. Every turn
-  now records the bell count and the gifts (`bellsAfter`, `gifts`).
+- How often a gift box gives a Little Bell. In the first real game that recorded gifts, 3 of 7 destroyed
+  gifts gave one, and all 3 free bells came in the turn a gift was destroyed. It is not a fixed number of
+  points: bells came at 2,115, 4,228 and 6,435 in one game and 5,324, 6,712 and 11,252 in another.
+- When gifts come. The 7 appeared at turns 28, 58, 120, 150, 181, 212 and 242, so perhaps about every
+  30 rows. One game only, and none seen in Trial Mode yet. Not in the generator.
 - Whether Trial Mode and real rounds have the same rows. They look alike so far.
 
 Dogs on turns marked `unexplained` don't count as evidence: some are old dogs that fell to the
