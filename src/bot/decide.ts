@@ -1,7 +1,8 @@
 import { type Block, type RowCell, freeRows } from "@/domain/puzzle/engine";
 import type { BoardValueModel } from "@/application/puzzle/contracts/move-analysis";
 import { bestRescueSplit, type SearchedMove, searchMoves } from "@/application/puzzle/planning/move-search";
-import { type PlannedMove, planMoves } from "@/application/puzzle/planning/move-planner";
+import { type MovePlannerOptions, type PlannedMove, planMoves } from "@/application/puzzle/planning/move-planner";
+import type { Conditions } from "@/application/puzzle/planning/prices";
 import {
   DEFAULT_SPLIT_POLICY,
   type SplitAnalysis,
@@ -63,6 +64,9 @@ export interface DecideOptions {
   redraws?: number;
   /** The model's value below which a move is Watch or worse (its calibrated threshold). */
   lowValue?: number;
+  /** For models trained with prices (see src/bot/three-way.ts): the choices the futures may make, and the return to plan for. */
+  conditions?: Conditions;
+  planner?: MovePlannerOptions;
 }
 
 /**
@@ -93,11 +97,11 @@ export function decide(
   incoming: RowCell[],
   turn: number,
   model: BoardValueModel,
-  { thinkMs, seed, depth = 3, candidates = 6, earlySplits = false, bells = true, redraws = 0, lowValue = LOW_VALUE }: DecideOptions,
+  { thinkMs, seed, depth = 3, candidates = 6, earlySplits = false, bells = true, redraws = 0, lowValue = LOW_VALUE, conditions, planner }: DecideOptions,
 ): Decision {
   const deadline = Date.now() + thinkMs;
   let ranking: SearchedMove[] = [];
-  for (const latest of searchMoves(blocks, incoming, turn, model, seed, { candidates, depth, rescueSplits: bells, redraws, searchAlone: true })) {
+  for (const latest of searchMoves(blocks, incoming, turn, model, seed, { candidates, depth, rescueSplits: bells, redraws, searchAlone: true, conditions }, planner)) {
     ranking = latest;
     if (Date.now() >= deadline) break;
   }
@@ -135,7 +139,7 @@ export function decide(
 
   const fallbackBlock = best && blocks.find((b) => b.id === best.move.blockId);
   const fallback = best && fallbackBlock ? { block: fallbackBlock, move: best } : undefined;
-  const rescue = bestRescueSplit(blocks, incoming, turn, model, seed);
+  const rescue = bestRescueSplit(blocks, incoming, turn, model, seed, planner);
   return rescue ? { kind: "split", block: rescue.block, fallback } : { kind: "lost", fallback };
 }
 
@@ -158,7 +162,7 @@ export function decideAmong(
 
   const byMove = new Map<string, { planned: PlannedMove; total: number; lost: boolean }>();
   for (const row of rows) {
-    for (const planned of planMoves(blocks, row, turn, model, options.seed)) {
+    for (const planned of planMoves(blocks, row, turn, model, options.seed, options.planner)) {
       const key = `${planned.move.blockId}:${planned.move.delta}`;
       const entry = byMove.get(key) ?? { planned, total: 0, lost: false };
       entry.total += planned.value;

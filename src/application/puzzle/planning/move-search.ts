@@ -38,7 +38,7 @@ export interface MoveSearchOptions {
    * For models trained with prices, instead of the two above: the simulated player chooses between
    * playing, a restart and a bell at every step, and pays for them. The model must have the same conditions.
    */
-  conditions?: Conditions;
+  conditions?: Conditions | undefined;
 }
 
 export const DEFAULT_SEARCH_OPTIONS: MoveSearchOptions = { candidates: 6, depth: 3 };

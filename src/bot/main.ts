@@ -39,7 +39,7 @@ import {
 import { type Frame, darkest, encodePng } from "@/bot/frame";
 import { BLUESTACKS_CONF, Device, parseBlueStacksConf, serialForInstance } from "@/bot/device";
 import { isDog } from "@/bot/bombs";
-import { decide, decideAmong } from "@/bot/decide";
+import { type Decision, decide, decideAmong } from "@/bot/decide";
 import { BotRecording, type BotTurn, unseenDog } from "@/bot/recording";
 import { type EarlySplit, confirmSplit, rowsToGo } from "@/bot/decide";
 import { modelId, thresholdsFor } from "@/bot/safety";
@@ -64,6 +64,7 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
+import { type PricedDecision, decideThreeWay, nextDogTurn, pricesNow } from "@/bot/three-way";
 import { BELL_WORTH, HOPELESS, MAX_BELL_ROW_RESTARTS, MAX_EARLY_RESTARTS, MIN_BETTER_ROWS, MIN_SAFER, PLANNED_REDRAWS, RECENT_TURNS, RISKY, bellRow, chanceNewRowHelps, newRowSafety, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
 import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
@@ -225,10 +226,10 @@ const describeOutlook = (early: EarlySplit) =>
   `Waiting: ${fmtRows(early.waitValue)} rows to go, ${Math.round(early.trouble * 100)}% of futures in trouble; ` +
   `splitting now: ${fmtRows(early.splitValue)} rows to go`;
 
-async function askOnSplit(block: Block, turn: number, early?: EarlySplit): Promise<SplitAnswer> {
+async function askOnSplit(block: Block, turn: number, early?: EarlySplit, why?: string): Promise<SplitAnswer> {
   const text = early
     ? `Turn ${turn}: not lost yet, but in trouble. ${describeOutlook(early)}. Split ${describeBlock(block)} now?`
-    : `Turn ${turn}: no move survives the Next Row without a split: without it the game is over. Split ${describeBlock(block)}?`;
+    : `Turn ${turn}: ${why ? `a Little Bell is advised, ${why}` : "no move survives the Next Row without a split: without it the game is over"}. Split ${describeBlock(block)}?`;
   let box: ReturnType<typeof spawn> | null = null;
   const fromBox = new Promise<SplitAnswer>((resolve) => {
     // The panel asks; the Windows box only with --popup, or when there's no panel to ask in.
@@ -1045,7 +1046,13 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const settings = control.settings;
     // How hard to search: the network's quick value of the best move (milliseconds) and how
     // the last move's futures went place this board on the settings' ranges.
-    const quick = planMoves(blocks, next, turn, model, seed).filter((m) => !m.result.lost);
+    // Models trained with prices also know what restarts and bells cost now, and when the next dog comes.
+    const conditions = {
+      ...pricesNow({ restarts: plannedRedraws() > 0, bells: bellAllowed(), bellWorth: settings.bellWorth }),
+      nextDog: nextDogTurn(recording?.session.turns ?? [], turn),
+    };
+    model.conditions = conditions;
+    const quick = planMoves(blocks, next, turn, model, seed, { ...DEFAULT_PLANNER_OPTIONS, returnConfig: model.returnConfig }).filter((m) => !m.result.lost);
     const quickValue = quick.length ? Math.max(...quick.map((m) => m.value)) : null;
     const strength = strengthFor(settings, dangerLevel(quickValue, lastLoss, thresholds));
     // Shown before the search starts: it blocks the bot (and the panel's updates) while it thinks.
@@ -1072,8 +1079,9 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     // Early splits: only when the setting may split, and within the bells-per-turn limit.
     const earlySplits = (splitMode() === "ask" || splitMode() === "split") && splitsThisTurn < MAX_SPLITS_PER_TURN;
     const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, bells: plannedBells(), redraws: plannedRedraws(), lowValue: thresholds.watch };
-    let decision =
-      options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
+    const priced: PricedDecision | null = model.priced ? decideThreeWay(blocks, options, turn, model, conditions, triedNow(), searchOptions) : null;
+    let decision: Decision =
+      priced ? (priced.kind === "restart" ? { kind: "lost" } : priced) : options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
     const shot = await look;
     if (!(await confirmBoard(shot))) {
       moveNo--;
@@ -1092,13 +1100,20 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       moveNo--;
       continue;
     }
+    if (priced && (priced.kind === "restart" || (reloadNow && options.length === 1))) {
+      log(`Restarting the game for a new Next Row: ${reloadNow || priced.kind !== "restart" ? "as asked" : priced.why} (${triedNow() + 1} this turn, ${triedLately() + 1} lately)`);
+      reloadNow = false;
+      await reopenOnBoard(blocks, next);
+      moveNo--;
+      continue;
+    }
     // Nothing survives this Next Row: another one may do, without a bell.
-    if ((reloadNow || decision.kind === "lost" || (decision.kind === "split" && !decision.early)) && options.length === 1 && (await reloadForNewRow(blocks, next, decision.kind === "split"))) {
+    if (!priced && (reloadNow || decision.kind === "lost" || (decision.kind === "split" && !decision.early)) && options.length === 1 && (await reloadForNewRow(blocks, next, decision.kind === "split"))) {
       moveNo--;
       continue;
     }
     // Not into a board that hardly any row can save, while another move avoids it.
-    if (decision.kind === "move") {
+    if (!priced && decision.kind === "move") {
       const after = (m: SearchedMove) => restartsNeeded(m.result.blocks, turn + m.result.steps.length, seed);
       const needed = after(decision.move);
       if (needed >= 4) {
@@ -1113,13 +1128,13 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
         }
       }
     }
-    if (decision.kind === "move" && options.length === 1 && (await restartEarly(blocks, next, decision.move))) {
+    if (!priced && decision.kind === "move" && options.length === 1 && (await restartEarly(blocks, next, decision.move))) {
       moveNo--;
       continue;
     }
     // Splits are rare and costly: before asking or splitting, confirm the choice with a
     // longer, stronger search over every splittable block.
-    if (decision.kind === "split" && ["ask", "split", "rescue"].includes(splitMode())) {
+    if (!priced && decision.kind === "split" && ["ask", "split", "rescue"].includes(splitMode())) {
       const confirm = {
         thinkMs: Math.min(15_000, Math.max(8_000, 2 * settings.thinkMs[1])),
         depth: settings.depth[1],
@@ -1167,8 +1182,8 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     } else if (decision.kind === "split") {
       const mode = splitMode();
       control.setStatus("asking", mode === "ask" ? "Split needed: waiting for your answer" : "Split needed");
-      const choice = splitsThisTurn >= MAX_SPLITS_PER_TURN ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn) : mode === "rescue" ? "split" : mode;
-      log(`No move survives without splitting ${describeBlock(decision.block)}: ${choice === "split" ? "splitting it" : choice === "play" ? "playing the best move without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
+      const choice = splitsThisTurn >= MAX_SPLITS_PER_TURN ? "stop" : mode === "ask" ? await askOnSplit(decision.block, turn, undefined, priced?.kind === "split" ? priced.why : undefined) : mode === "rescue" ? "split" : mode;
+      log(`${priced?.kind === "split" ? `A bell for ${describeBlock(decision.block)}, ${priced.why}` : `No move survives without splitting ${describeBlock(decision.block)}`}: ${choice === "split" ? "splitting it" : choice === "play" ? "playing the best move without splitting" : "stopping"}${mode === "ask" ? " (your choice)" : ` (split setting: ${mode})`}`);
       if (choice === "split") {
         if (!(await stillFresh())) {
           moveNo--;
@@ -1313,6 +1328,7 @@ async function main(): Promise<number> {
     `Model ${MODEL_FILE} (${MODEL_ID}): Very safe from value ${thresholds.verySafe}, Watch below ${thresholds.watch}, Danger below ${thresholds.danger}` +
       (calibrated ? "" : " (not calibrated for this model: the first model's defaults; run npm run calibrate-safety)"),
   );
+  if (model.priced) log("This model chooses between playing on, a restart and a Little Bell itself (docs/next-model.md)");
   control.update({ device: SERIAL });
   if (!args["no-panel"] && !args["dry-run"]) {
     try {
