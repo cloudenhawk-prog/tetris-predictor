@@ -98,6 +98,8 @@ export type RecordingEvent = { at: string } & (
   | { type: "page-loaded" }
   /** The bot continued this recording after stopping mid-game (`npm run bot -- --resume`), at `turn`. */
   | { type: "resumed"; turn: number }
+  /** The bot reopened the game before `turn` to replace its Next Row (`from`) with a new one (`to`). */
+  | { type: "reload"; turn: number; from: RecordedCell[]; to: RecordedCell[] }
   /** The value network the bot plays with from `turn` on (file name and a hash of its weights). */
   | { type: "model"; turn: number; file: string; id: string }
   | { type: "turn-set"; from: number; to: number }

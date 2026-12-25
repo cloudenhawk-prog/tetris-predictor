@@ -230,7 +230,13 @@ in between. The panel sets each range with two handles and marks what the curren
 
 **Bells.** `--max-bells N` limits the Little Bells per game (Trial Mode: its 5 free ones). The bot taps
 a block only after the game asks for one. It plays on without splitting only when the game's counter
-shows 0 bells; if the prompt doesn't come, it stops with the board untouched.
+shows no bells it may use; if the prompt doesn't come, it stops with the board untouched. `--keep-bells N`
+(or the panel) keeps automatic splits from going below N; with "Ask me" you can still choose to.
+
+**Restarts.** `--reloads N` (or the panel; 0 = off) lets the bot restart the game when no move survives:
+the same board comes back with a new Next Row. It tries this before a bell, about 2 minutes each: one
+per 4,000 points up to N, twice N from 45,000, and only if a new row is likely to help. It stops if the board
+isn't the same afterwards, and never starts a new round. `--reload-now` does it once at the start.
 
 **Early splits.** Besides splitting when nothing else survives, the bot weighs splitting early
 when the stack is high (under 5 free rows) and the chosen move looks weak: rated Watch or

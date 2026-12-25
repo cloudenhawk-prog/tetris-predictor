@@ -211,6 +211,11 @@ export class BotRecording {
     this.save();
   }
 
+  addReload(turn: number, from: RowCell[], to: RowCell[]): void {
+    this.session.events.push({ type: "reload", at: new Date().toISOString(), turn, from: toRecordedCells(from), to: toRecordedCells(to) });
+    this.save();
+  }
+
   addSplit(turn: number, board: Block[], block: Block, boardAfter: Block[]): void {
     const settled = settleWithPhases(splitBlock(board, block.id));
     const clears = summarizeClears(settled.phases);

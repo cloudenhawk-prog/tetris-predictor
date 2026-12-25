@@ -83,6 +83,14 @@ export class Device {
     }
   }
 
+  async stopApp(name: string): Promise<void> {
+    await this.exec(["-s", this.serial, "shell", "am", "force-stop", name]);
+  }
+
+  async startApp(name: string): Promise<void> {
+    await this.exec(["-s", this.serial, "shell", "monkey", "-p", name, "1"]);
+  }
+
   async tap(x: number, y: number): Promise<void> {
     await this.exec(["-s", this.serial, "shell", "input", "tap", `${Math.round(x)}`, `${Math.round(y)}`]);
   }

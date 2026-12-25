@@ -35,6 +35,11 @@ export function loadRows(dir: string, source?: string): RowSample[] {
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
     const session = JSON.parse(readFileSync(join(dir, file), "utf8")) as RecordingSession;
     if (source && (session.source ?? "workbench") !== source) continue;
+    // Rows replaced by reopening the game were drawn like any other (whether they had a bomb is unknown);
+    // the row that was played is in its turn.
+    for (const e of session.events) {
+      if (e.type === "reload" && e.from.join(" ") !== e.to.join(" ")) rows.push({ turn: e.turn, cells: e.from, unexplained: true });
+    }
     for (const t of session.turns) {
       if (t.nextRowRandomized || t.nextRow.length === 0) continue;
       // On an unexplained turn a "new" bomb can be an old one that fell to the bottom row.

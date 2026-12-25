@@ -73,6 +73,12 @@ model has the same bias. Both changes should help; neither is tested yet.
 7. **If it wins:** back up `weights.json`, replace it, and run `npm run calibrate-safety` (the
    bot's danger levels depend on it). Either way, update the numbers here, commit and push.
 
+**Restarts for a new Next Row.** The bot can now reopen the game to replace a Next Row that no move survives
+(`src/bot/reload.ts`: about 2 minutes each, limited by score, only when a new row is likely to help). Add the
+same rules to `evaluate-bells` before comparing models, so both bells and restarts count. Then train with them
+in a limited way: in self-play, let a lost board draw a new row a few times per game (5-10, not until it
+fits), so the model learns which boards a new row can still save. Keep a run without this to compare.
+
 If time allows, also run the same training without step 3, to see whether the extra late practice
 is what helped.
 

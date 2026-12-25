@@ -61,6 +61,8 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
+import { MIN_HELP, chanceNewRowHelps, reloadsAllowed } from "@/bot/reload";
+import { restartGame } from "@/bot/restart";
 
 const { values: args } = parseArgs({
   options: {
@@ -85,6 +87,11 @@ const { values: args } = parseArgs({
     "on-split": { type: "string", default: "ask" },
     /** Most Little Bells to use in a game. Default: the 5 free ones in Trial Mode, else no limit. */
     "max-bells": { type: "string" },
+    /** Little Bells never used without asking, and most restarts for a new Next Row (also in the panel). */
+    "keep-bells": { type: "string", default: "0" },
+    reloads: { type: "string", default: "0" },
+    /** Restart the game for a new Next Row once, before the first move (to test it). */
+    "reload-now": { type: "boolean", default: false },
     /** Lookahead rows and compared moves of the search (also adjustable in the panel). */
     depth: { type: "string", default: "3-4" },
     candidates: { type: "string", default: "6-8" },
@@ -105,7 +112,7 @@ if (!["ask", "split", "rescue", "play", "stop"].includes(ON_SPLIT)) throw new Er
  * The search settings and the split mode are read from here before every move.
  */
 const control = new Control(
-  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT },
+  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, reloads: Number(args.reloads) || 0, keepBells: Number(args["keep-bells"]) || 0 },
   { instance: args.instance ?? "Wuwa", device: "" },
 );
 // The panel's settings survive restarts (per instance): saved on every change, restored at start.
@@ -119,6 +126,8 @@ const SETTINGS_FILE = join("bot-logs", `settings-${(args.instance ?? "Wuwa").rep
     if (given("depth")) delete saved.depth;
     if (given("candidates")) delete saved.candidates;
     if (given("on-split") || given("no-split")) delete saved.onSplit;
+    if (given("reloads")) delete saved.reloads;
+    if (given("keep-bells")) delete saved.keepBells;
     control.restoreSettings(saved);
   } catch {
     // No saved settings yet (or unreadable): the command line's.
@@ -275,9 +284,13 @@ const TRIAL_BELLS = 5;
 let maxBells = Infinity;
 /** Set when tapping the Little Bell didn't bring up its prompt: none left. */
 let bellsOut = false;
-/** The split setting, or "play" (don't split) once the bells are used up. */
+/** The split setting, or "play" (don't split) once the bells that may be used are used up. */
 const splitMode = (): OnSplit => {
-  const mode = control.settings.onSplit;
+  const { onSplit: mode, keepBells } = control.settings;
+  if (keepBells > 0 && (mode === "split" || mode === "rescue")) {
+    if (bellsLeft === null) return "ask";
+    if (bellsLeft <= keepBells) return "play";
+  }
   return mode !== "stop" && (bellsOut || bellsLeft === 0 || control.state.bells.length >= maxBells) ? "play" : mode;
 };
 
@@ -430,7 +443,6 @@ const readingKey = (r: Reading) => `${layoutKey(r.blocks)} | ${r.options.map(row
  */
 function stillAsRead(reading: Reading, shot: Frame): boolean {
   if (classifyPage(shot) !== "playing") return false;
-  if (playAreaDiff(reading.frame, shot) <= 0.5) return true;
   const { blocks } = readBoard(shot, isBomb);
   if (layoutKey(blocks) !== layoutKey(reading.blocks)) return false;
   // The hint hand can hide part of the Next Row: then any row that fits is fine.
@@ -721,6 +733,40 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     // Only one screenshot was off (e.g. the hint hand over a block): the decision stands.
     return readingKey(reading) === readingKey(before);
   };
+  let reloads = recording?.session.events.filter((e) => e.type === "reload").length ?? 0;
+  /** Reopens the game for a new Next Row when that is allowed and likely to help; true when it did. */
+  let reloadNow = args["reload-now"];
+  const reloadForNewRow = async (blocks: Block[], next: RowCell[]): Promise<boolean> => {
+    const max = reloadNow ? Infinity : control.settings.reloads;
+    if (max <= 0 || recording?.session.trialMode === true) return false;
+    const allowed = reloadNow ? reloads + 1 : reloadsAllowed(score, max);
+    if (reloads >= allowed) {
+      log(`No move survives, and the restarts for this score are used up (${reloads} of ${allowed})`);
+      return false;
+    }
+    const chance = chanceNewRowHelps(blocks, turn, seed++);
+    if (chance < MIN_HELP && !reloadNow) {
+      log(`No move survives, and a new Next Row would rarely help (${Math.round(100 * chance)}%): not restarting`);
+      return false;
+    }
+    reloads++;
+    const asked = reloadNow;
+    reloadNow = false;
+    log(`${asked ? "As asked" : "No move survives"}: restarting the game for a new Next Row (${reloads} of ${allowed}; helps ${Math.round(100 * chance)}% of the time)`);
+    control.setStatus("reading", "Restarting the game for a new Next Row (about 2 minutes)");
+    try {
+      await restartGame(device, false, log);
+    } catch (error) {
+      stop(`Restarting the game failed: ${error instanceof Error ? error.message : String(error)} Go back to the board, then: npm run bot -- --resume`, await device.screenshot());
+    }
+    reading = await readSettled();
+    if (layoutKey(reading.blocks) !== layoutKey(blocks)) {
+      stop("The board isn't the same after restarting the game. Check it, then: npm run bot -- --resume", reading.frame);
+    }
+    recording?.addReload(turn, next, reading.next);
+    log(rowKey(reading.next) === rowKey(next) ? "The same Next Row came back" : "The board is the same, with a new Next Row");
+    return true;
+  };
   // After a split the board is decided afresh, and that may be another split (needed or
   // early); declining an early split plays the move, so it isn't asked again that turn.
   // At most MAX_SPLITS_PER_TURN bells a turn, in case something keeps advising them.
@@ -795,6 +841,11 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       lookedAt = Date.now();
       return confirmBoard(await device.screenshot());
     };
+    // Nothing survives this Next Row: another one may do, without a bell.
+    if ((reloadNow || decision.kind === "lost" || (decision.kind === "split" && !decision.early)) && options.length === 1 && (await reloadForNewRow(blocks, next))) {
+      moveNo--;
+      continue;
+    }
     // Splits are rare and costly: before asking or splitting, confirm the choice with a
     // longer, stronger search over every splittable block.
     if (decision.kind === "split" && ["ask", "split", "rescue"].includes(splitMode())) {
