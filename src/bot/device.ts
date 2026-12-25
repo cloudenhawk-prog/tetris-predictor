@@ -43,7 +43,15 @@ export class Device {
 
   async screenshot(): Promise<Frame> {
     // Copying the raw RGBA (8 MB) is the slow part: compressed it takes about a third less time.
-    return decodeRawScreencap(gunzipSync(await this.exec(["-s", this.serial, "exec-out", "screencap | gzip -1"])));
+    // A busy PC sometimes gives an empty or cut-off screenshot: try again before giving up.
+    for (let tries = 1; ; tries++) {
+      try {
+        return decodeRawScreencap(gunzipSync(await this.exec(["-s", this.serial, "exec-out", "screencap | gzip -1"])));
+      } catch (error) {
+        if (tries >= 5) throw error;
+        await new Promise((done) => setTimeout(done, 500 * tries));
+      }
+    }
   }
 
   private shots = 0;
