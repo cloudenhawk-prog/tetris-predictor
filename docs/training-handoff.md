@@ -1,6 +1,7 @@
 # Model training: status and next run
 
-**Status (25 December 2026): don't train yet.** More real games are being recorded first. This line changes when it's time.
+**Status (25 December 2026): ready, start with step 0.** The event ends 27 December at 22:00, so a model is most
+useful before then: if time is short, do steps 0, 2, 3 and 5-7, and leave step 1 for later.
 The game's rules as we know them are in [game-findings.md](game-findings.md); how the model works is in the README.
 
 ## The goal
@@ -49,6 +50,9 @@ model has the same bias. Both changes should help; neither is tested yet.
 0. **Check the simulation against the real games first.** `evaluate-bells` searches with `rescueSplits: true`
    (it assumes a bell will save it), while the bot doesn't for its normal moves, so it may play riskier than
    the bot. Run it both ways on the same seeds, keep what the bot does, and measure the current model again.
+   **Add restarts too:** the bot can now reopen the game to replace a Next Row that no move survives (same board,
+   new random row, about 2 minutes). Use its own rules, `reloadsAllowed`, `chanceNewRowHelps` and `MIN_HELP` in
+   `src/bot/reload.ts`, with at most 10 per game, before a bell is used. Report bells and restarts used.
 1. **Let the model see dogs coming.** Give the network one new input, rows until the next dog, with its
    weights starting at zero so the current model can be kept. In planning and search, mark the dog in
    the incoming row when one is due (`BombClock` and `bombCell` in `row-generator.ts`). In real games
@@ -60,6 +64,9 @@ model has the same bias. Both changes should help; neither is tested yet.
 3. **Practise the late game more:** in `src/training/train.ts`, start more episodes past turn 257
    until about half of the practised turns are there. Raising `maxStartTurn` alone isn't enough
    (600 gives 21%); raise `randomStartChance` too. Keep full games from turn 0 in the mix.
+   **Practise with restarts, in a limited way:** when a board is lost, let it draw a new row a few times per game
+   (5-10 in all, not until one fits), so the model learns which boards a new row can still save. Also train once
+   without this and keep the better model: it could just as well make the model careless.
 4. **Evaluate the late game too:** add a start turn to `playGame` and `npm run evaluate`, and
    pick the best network on both full games and games starting at turn 300.
 5. **Train into a separate file,** continuing from the current model:
@@ -72,12 +79,6 @@ model has the same bias. Both changes should help; neither is tested yet.
    `calibrate-safety` for the candidate first). Switch only if its best round is clearly higher.
 7. **If it wins:** back up `weights.json`, replace it, and run `npm run calibrate-safety` (the
    bot's danger levels depend on it). Either way, update the numbers here, commit and push.
-
-**Restarts for a new Next Row.** The bot can now reopen the game to replace a Next Row that no move survives
-(`src/bot/reload.ts`: about 2 minutes each, limited by score, only when a new row is likely to help). Add the
-same rules to `evaluate-bells` before comparing models, so both bells and restarts count. Then train with them
-in a limited way: in self-play, let a lost board draw a new row a few times per game (5-10, not until it
-fits), so the model learns which boards a new row can still save. Keep a run without this to compare.
 
 If time allows, also run the same training without step 3, to see whether the extra late practice
 is what helped.

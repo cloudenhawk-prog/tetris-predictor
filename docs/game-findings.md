@@ -22,11 +22,10 @@ Check them against all recordings with `npm run compare-rows`. Last checked 25 D
 
 - Whether a restart moves the dog or gift schedule.
 - Whether anything changes after turn 600 or so.
-- How often a gift box gives a Little Bell. In the first real game that recorded gifts, 3 of 7 destroyed
-  gifts gave one, and all 3 free bells came in the turn a gift was destroyed. It is not a fixed number of
-  points: bells came at 2,115, 4,228 and 6,435 in one game and 5,324, 6,712 and 11,252 in another.
-- When gifts come. The 7 appeared at turns 28, 58, 120, 150, 181, 212 and 242, so perhaps about every
-  30 rows. One game only, and none seen in Trial Mode yet. Not in the generator.
+- How often a gift box gives a Little Bell: 6 of 16 destroyed gifts so far (three games). Every free bell came in
+  the turn a gift was destroyed; it is not a fixed number of points.
+- When gifts come: in the longest game about every 30-32 rows (turns 28, 58, 120, 150, 181, 212, 242, 274, 303,
+  335, 365, then 420 and 450). None seen in Trial Mode yet. Not in the generator.
 - Whether the order of rows matters. Probably not: replaying real rows in order (30 simulated games) went no
   better than the same rows shuffled.
 - Whether Trial Mode and real rounds have the same rows. They look alike so far.

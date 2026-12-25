@@ -11,7 +11,7 @@ export const POINTS_PER_RELOAD = 4000;
 /** From here the game is close enough to 56,000 to allow twice the setting. */
 export const CLOSE_TO_GOAL = 45_000;
 /** Below this chance that a new row helps, reloading is a waste of time. */
-export const MIN_HELP = 0.15;
+export const MIN_HELP = 0.1;
 
 /** How many reloads a game may have used in total at this score. */
 export function reloadsAllowed(score: number | null, max: number): number {
