@@ -19,7 +19,9 @@ The game's rules as we know them are in [game-findings.md](game-findings.md); ho
 
 - **Do now:** `calibrate-safety` for `late`, then `evaluate-bells` for `weights.json` and `late` on the same seeds with
   `--restarts 5:-1`. Its restart rules are older than the bot's, but the same for both, so the comparison is fair.
-  Push the results. Leave `restarts` out.
+  Write the results under this list and push them. Leave `restarts` out. Don't replace `weights.json`.
+- **Then wait, and don't change code:** the main computer is building the new design (encoder, self-play, training,
+  `evaluate-bells`) and will hand over the training run here. All training happens on the training computer.
 - **Don't run the old plan's restart-decision training** (point 3 under Next). A lost game costs it at most 50 turns, so
   with a restart cost of 10 it would rather lose than restart five times. The new design,
   [next-model.md](next-model.md), adds a price for losing.
