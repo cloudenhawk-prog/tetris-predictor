@@ -71,12 +71,21 @@ model has the same bias. Both changes should help; neither is tested yet.
    **Let the model decide when to restart for a new row** (*new, 25 December, 18:20*). A restart changes the Next Row,
    never the board, so waiting until a board is lost is often too late: Beta's last game had no row left that could
    save it. In self-play, at every decision:
-   - Compare the best move's value with the current row to the average best value over some random rows, minus a
-     cost for the restart (2 minutes; tune it so a game uses few restarts). Restart when that is higher.
+   - Compare the best move's value with the current row to the average best value over some random rows, minus the
+     cost of a restart (see the work units below). Restart when that is higher.
    - Let it restart on calm boards too, for a better row, not only near a loss. The bot's own rule starts at 20% risk,
      which was too late for Recoil: at turn 646 its board was 9 rows high with 17 of 18 blocks 3 or 4 wide, and only
      6-8% of new rows could be survived. Simulated from there without bells (3 games, one cut short), 25 turns took
      56 and 108 restarts. Measure restarts per turn as well as score, and compare a few restart costs.
+   - **Count work, not only points.** With enough restarts and 5-10 bells most games might reach 56,000, so the
+     better model is the one that gets there with the least work. 1 unit = 1 turn (about 12 s on Recoil).
+     A restart = 13 units: measured 136 s (median of 30; 150 s on average with one hang). A full game to 56,000 is
+     about 1,180 units without restarts. Make the restart cost a setting: at Beta's 6 s a turn it is about 25.
+   - Bells aren't work, they are a budget: at most 10 over 3 rounds. Report for each model the chance of 56,000 within
+     3 rounds and 10 bells, then the average work, including the rounds that failed.
+   - **Giving up a bad round** may be worth it: compare the expected work and bells to finish from this board with
+     those of a new round, which also uses up one of the 3. Try it in the simulation, together with saving bells for
+     better rounds. The bot must never give up a real round by itself: it may only suggest it.
    - Learn board values from games played this way, so a board that a good row can still save is worth more than
      one that no row can save. That teaches the model to stay out of the second kind. No extra output is needed.
    - Cap it at 5-10 restarts per lost or dangerous board, and count on bells only in games that have some left.
