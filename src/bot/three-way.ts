@@ -9,7 +9,7 @@ import { type Decision, type DecideOptions, type Fallback, decideAmong } from "@
 import { MAX_EARLY_RESTARTS, MIN_HELP_NO_BELL, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock } from "@/bot/reload";
 
 /**
- * How the bot plays with a model trained with prices (docs/next-model.md): the model weighs playing on,
+ * How the bot plays with a model trained with prices (docs/model.md): the model weighs playing on,
  * restarting and using a bell, the search picks the move. Two rules stay as a safety net, and say so when
  * they overrule the model: never lose while a new row or a bell can help, and never move into a deadlock
  * while something else is possible.

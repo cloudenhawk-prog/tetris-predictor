@@ -1343,7 +1343,7 @@ async function main(): Promise<number> {
     `Restarts for a new Next Row: ${args.trial ? "not possible in Trial Mode" : bellWorth > 0 ? `on (a Little Bell is worth ${bellWorth})` : "OFF: a board that no move survives is lost without a bell"}; ` +
       `bells to keep: ${keepBells}; ${targetScore > 0 ? `from ${targetScore} points on no bells, and at most ${restartsAfterTarget} restarts per board` : "no target score"}`,
   );
-  if (model.priced) log("This model chooses between playing on, a restart and a Little Bell itself (docs/next-model.md)");
+  if (model.priced) log("This model chooses between playing on, a restart and a Little Bell itself (docs/model.md)");
   control.update({ device: SERIAL });
   if (!args["no-panel"] && !args["dry-run"]) {
     try {

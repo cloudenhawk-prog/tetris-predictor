@@ -9,7 +9,7 @@
  * - `bot`: today's rules (src/bot/main.ts, src/bot/reload.ts): restart on a lost board while that's
  *   cheaper than a bell, restart early when the next turn or the search looks bad, and look for a
  *   better row before a bell.
- * - `three-way`: the model weighs playing, a restart and a bell by their prices (docs/next-model.md);
+ * - `three-way`: the model weighs playing, a restart and a bell by their prices (docs/model.md);
  *   only for models trained with prices, and their default.
  * - `none`: bells only, on a lost board.
  * `--from recording.json` continues a real game from its last board, to compare what each model spends.

@@ -2,7 +2,7 @@
 
 Interactive rising-row puzzle workbench and move analyzer.
 
-**Training the model?** Status and the next run: [docs/training-handoff.md](docs/training-handoff.md).
+**Working on the model?** Direction and ideas: [docs/model.md](docs/model.md). The current training job: [docs/training-handoff.md](docs/training-handoff.md).
 
 ## Stack
 

@@ -39,7 +39,7 @@ export function bestRescueSplit(
 }
 
 /**
- * Play, restart or use a bell, whichever is worth most (docs/next-model.md). The model values a board
+ * Play, restart or use a bell, whichever is worth most (docs/model.md). The model values a board
  * before its Next Row is known, which is what a restart gives back: that value minus the price.
  * `value` of the choice is also the training target of the board: averaged over rows it is what the
  * board is worth to a player who chooses like this. All three come from the network alone, so they

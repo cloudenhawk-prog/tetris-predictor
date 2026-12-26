@@ -5,7 +5,7 @@
  *   npm run train -- --minutes 10    # shorter session
  *   npm run train -- --fresh         # start over from random weights
  *   npm run train -- --late-start 0.6   # more late-game practice
- *   npm run train -- --priced --out path/to/new.json   # the new design (docs/next-model.md)
+ *   npm run train -- --priced --out path/to/new.json   # the new design (docs/model.md)
  *
  * Workers play games with the current network (ε-greedy) and produce TD
  * targets; the main thread fits the network on a replay buffer and broadcasts
@@ -62,7 +62,7 @@ const { values: args } = parseArgs({
     /** Share of the other episodes starting at a random early turn. */
     "random-start": { type: "string", default: "0.5" },
     /**
-     * The new design (docs/next-model.md): the model knows and weighs the prices of a restart, a bell and losing.
+     * The new design (docs/model.md): the model knows and weighs the prices of a restart, a bell and losing.
      * Continues from an older model by adding the new inputs. Changes the defaults of the options marked (priced).
      */
     priced: { type: "boolean", default: false },

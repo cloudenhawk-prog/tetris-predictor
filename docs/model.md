@@ -1,0 +1,73 @@
+# The model: where we are and where we're going
+
+A live snapshot. **Read this before writing a training handoff.** Replace what's outdated instead of adding history;
+details are in the code and git. The game itself: [game-findings.md](game-findings.md). The job in progress:
+[training-handoff.md](training-handoff.md).
+
+## Goal
+
+1. 56,000 points in a single round (about 1,180 turns), within 3 rounds and 10 Little Bells.
+2. After that: more rounds without any bells, for total score and to save bells for the next event.
+
+The current event ends 27 December 2026 at 22:00.
+
+## Models
+
+In `src/infrastructure/puzzle/value-network/`. All three reach 56,000 in every simulated session.
+
+| File | What it is |
+| --- | --- |
+| `weights-candidate-priced.json` | **Plays on Recoil.** Decides itself when to play on, restart or use a bell |
+| `weights-candidate-late.json` | Older design with more late practice; the bot's rules decide on restarts and bells |
+| `weights.json` | The app's default, older design. Never overwrite it in training |
+
+## How the priced design works
+
+- The network values a board before its Next Row is known. A restart gives back just that, so the bot compares:
+  **play** (best move), **restart** (the board's value minus its price) and **bell** (best split minus its price).
+- Prices in turns: restart 13 (measured time), bell 130 (our choice), losing 400 (a guess). See `prices.ts`.
+- Restart and bell prices are inputs, varied in practice between half and double, or "not available" (restarts 25%,
+  bells 50% of games). So **other prices can be tried without training** (`evaluate-bells --restart-price`).
+- It learns from self-play only. A third of the games start on real recorded boards; two long games are held out.
+- Safety net in the bot (`three-way.ts`): restart rather than lose, and stay out of boards no row can save.
+
+**Judge by total cost to 56,000**: turns + 13 per restart + 130 per bell, same seeds (`evaluate-bells`). Reaching the
+goal no longer separates the models.
+
+## Concerns
+
+- **It may restart too late.** On Recoil, turns 850-857 brought eight wide rows and the stack went from 6 to 9 rows,
+  followed by 5 restarts on one board. Turn 854 looked like the moment to restart: about 40% of other rows were
+  clearly better, but playing on won, -13.8 against -20.3. One case, not proof.
+- **Likely cause: practice was too easy late in a round.** Real rows are harder from turn 400, most of all at 600-700, and
+  combine blocks differently. Only partly fixed in the generator: see [game-findings.md](game-findings.md).
+  Our simulated comparisons share this flaw: they rank models, but the real game will take more restarts.
+- **Bells don't seem to be the cause.** Replaying Recoil's 258 turns from turn 600 with other prices: 15 restarts now,
+  15 without bells, 20 without bells at restart price 8. None of them restarted at turn 854. (The replay only has the
+  rows that were finally played.)
+- **It overrates boards when it can use neither restarts nor bells** (+42 turns).
+- Least total cost can hide risky play: the bad stretches are what we worry about, so measure them too.
+
+## Ideas for the next training run
+
+Decide after the comparison in the handoff. In order of expected gain:
+
+1. **Fix the row generator first**: whole-row combinations, harder rows from turn 400, and the order of rows. Then train
+   from the priced model. The most important step, since every model learns from these rows.
+2. **Bells unavailable in more practice games** (80% instead of 50%), so it doesn't lean on them. Keep some with bells.
+3. **Cheaper restarts in more of the practice**, so it learns what restarting early gains.
+4. **A higher price for losing** (`--loss-price`, now 400). Short trial first: too high may mean endless restarts.
+5. **Report bad stretches in `evaluate-bells`**: how often the stack reaches 9 rows, and the most restarts on one board.
+
+Depending on the results:
+
+- A lower restart price wins: use it on Recoil right away, and centre the practice prices on it.
+- A higher one wins: it doesn't restart too rarely on average; look at bad stretches before changing prices.
+- `late` or `weights.json` wins: find out why before training the priced design further.
+
+Further away:
+
+- Let the search weigh play, restart and bell, instead of the network alone.
+- Reward points instead of survival, once there are more recordings (points per block in game-findings).
+- Suggest giving up a hopeless round. Only ever a suggestion.
+- A larger network: a fresh 256,128 did worse in a 20-minute trial; it may need much longer.

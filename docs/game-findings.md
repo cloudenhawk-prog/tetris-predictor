@@ -1,52 +1,91 @@
-# What we know about the real game
+# The game and our simulated data
 
-The row generator (`src/domain/puzzle/row-generator.ts`) is built on these findings, and the model
-trains on its rows. **When new recordings disagree with a line here: change the line, change the
-setting next to it, then retrain** ([training-handoff.md](training-handoff.md)).
+A live snapshot: what we observed, what the simulation assumes, and what doesn't match yet. Models learn almost only
+from simulated games, so **this decides how good they can get**. When recordings disagree with a line: change the line,
+the setting next to it, and train again. Checked 26 December 2026: 22 games, about 10,250 rows.
 
-Check them against all recordings with `npm run compare-rows`. Last checked 26 December 2026:
-10,061 rows, 1,015 of them from turn 600 on.
+## How the data is made
 
-| Finding | Evidence | Generator setting |
+- `row-generator.ts` makes the rows, `engine.ts` has the rules, `priced-play.ts` and `self-play.ts` play the games.
+- **A row:** first the gaps (`emptyLayouts`), then each free run is filled from the left with blocks drawn one by one
+  from the width odds of that turn (`schedule`), with a bonus for a block that fills the run (`exactFitBonus`).
+- **Dogs** come from a clock per game (`BombClock`), not by chance.
+- **Practice games** (priced design) start on: a real recorded board (33%); else late, turn 257-1100 (25%); else half
+  at a random turn up to 307, half at turn 0. Late and random starts get their board from random moves, so those
+  boards are less natural.
+- Recordings fit the generator (`npm run calibrate-rows`) and check it (`npm run compare-rows`). Two long games are held
+  out from the starting boards (`real-boards.ts`), not from the fit.
+
+## What doesn't match yet (fix before the next long training)
+
+1. **Whole rows are put together differently.** Average block sizes match, but the combinations don't (checked
+   from turn 300). `compare-rows` only looks at averages, so it misses this. Share of rows, real / simulated:
+
+   | Blocks in the row | Turns 300-399 | 400-599 | 600-800 |
+   | --- | --- | --- | --- |
+   | 3+3 | 14 / 7% | 19 / 7% | 24 / 11% |
+   | 1+2+4 | 30 / 17% | 26 / 18% | 22 / 13% |
+   | 2+2+2 | 8 / 4% | 9 / 4% | 7 / 2% |
+   | 2+4 | 12 / 17% | 11 / 17% | 8 / 17% |
+   | 2+2+3 | 4 / 11% | 5 / 11% | 4 / 9% |
+   | 1+2+3 | 5 / 10% | 4 / 10% | 2 / 9% |
+
+2. **Late rows are harder than simulated, from turn 400 already.** Rows with only 3- and 4-wide blocks, real / simulated:
+   24 / 26% at 300-399, 35 / 25% at 400-599, 55 / 37% at 600-699, 45 / 37% from 700 on. These are what fill a board.
+3. **Rows aren't independent.** At turns 400-599 a row of only 3-4 wide blocks follows another one 28% of the time, and
+   any other row 40%. The generator draws each row on its own.
+
+Likely fix: draw whole rows from recorded combinations per stage, with the previous row taken into account, and make
+`compare-rows` check combinations and pairs of rows.
+
+## What we observed
+
+| Finding | How sure | Setting |
 | --- | --- | --- |
-| Rows get harder, then level off around turn 200-260. 1-wide blocks go from about 42% to 19%, 3- and 4-wide from about 22% to 47%. | Strong | `schedule` |
-| **Rows get harder again from about turn 600.** 3-wide goes from about 27% to 33%, 2-wide from 33% to 28%, 1-wide from 19% to 15%. On the same boards, real rows were worse than simulated ones (which stayed level) by 7.7 ± 1.4 turns of value; before turn 600 there was no difference. | Good: 1,015 rows, seen in all 4 trial games that got there. Unsure: the shape. It looks strongest at 600-700, and may ease off after | `schedule.lastStage`, since 26 December. No model has been trained with it yet |
-| One gap in about 58% of rows, otherwise two, and this doesn't change over time. Gaps favour the edges, and pairs sit side by side about half the time. | Strong | `emptyLayouts` |
-| A run of 2-4 free cells is mostly filled by one block. | Strong | `exactFitBonus` |
-| A dog (bomb) comes about every 24 rows pushed, the first around turn 21. | Strong: 103 of 105 gaps are within one row of 24 or a multiple of it (a dog in between went off unseen) | `bombGaps`, `firstBombTurn` |
-| The gap varies by a row now and then (23 or 25). | Unsure: about 1 in 6, and our turn count may have slipped instead | `bombGaps` |
-| The dog is the leftmost of the row's narrowest blocks. | Strong: 114 of 114 | `bombCell` |
-| Rows don't depend on the board (height, filled cells, number of blocks). | Good: 966 late rows, two games | None needed |
-| **A nearly empty board is topped up to three rows.** After the first turns, a push that leaves fewer than three rows is followed by extra rows until there are three. | Strong: 90 of 91 (the exception is probably a misread). In the first two turns the board stayed at two rows (5 of 5) | `topsUpAfterPush` in `engine.ts`, since 26 December. The model trained on 25 December did not have it yet. Turn counts in older recordings slip by a row each time |
-| Closing the game **on the board** and reopening it keeps the board, score and bells, but draws a new Next Row. Leaving with Back first keeps the row. | Good: new row 4 of 4 times on the board, same row 3 of 3 times after Back | Not in the simulation yet (see the handoff) |
+| Rows get harder until about turn 257, then stay level until about 400 | Strong | `schedule` |
+| They get harder again from about 400-600, hardest around 600-700 | Good; the shape is unsure | `schedule.lastStage`, one step at 600. No model trained on it yet |
+| Always one gap (57%) or two (43%), at every stage | Strong | `emptyLayouts` |
+| Gaps favour the edges, and pairs sit side by side half the time | Strong | `emptyLayouts` |
+| A run of 2-4 free cells is mostly filled by one block | Strong | `exactFitBonus` |
+| A dog comes every 24 rows, first around turn 21 | Strong: 334 of 356 gaps within a row of 24 or a multiple | `bombGaps`, `firstBombTurn` |
+| The dog is the leftmost of the row's narrowest blocks, never 4 wide | Strong: 376 of 377 | `bombCell` |
+| Trial Mode and real rounds have the same rows | Good: sizes match at every stage from turn 257 | none needed |
+| Rows don't depend on the board (height, filled cells, blocks) | Good | none needed |
+| A board left with fewer than three rows is topped up to three, except in the first turns | Strong: 90 of 91 | `topsUpAfterPush` |
+| Restarting on the board changes only the Next Row; leaving with Back first keeps the row too | Good; 2 of 43 on Recoil gave the same row | `priced-play.ts` |
+| A restart takes about 2 minutes, about 13 turns of play | Good | `RESTART_PRICE` |
+| Many 3- and 4-wide blocks on the board warn earlier than height | Good, but 6 games | an input of the priced model |
+| With 9 rows some boards can't be saved by any row (6 of 80), with 8 rows none (0 of 91) | Fair | `isDeadlock` |
+| Points per destroyed block, 1 to 4 wide: 5, 12, 20, 30; about 1.2x for two rows in a turn, 1.3x for three | Points good, bonus weak | not used in training |
 
-## Playing and training well
+## What the simulation assumes (unproven)
 
-What this means for using a model and training the next one (steps in [training-handoff.md](training-handoff.md)).
-No model has been trained with these yet; the bot already follows those on restarts and bells.
+- Difficulty depends only on the turn: not on score, rows cleared, account or date.
+- Difficulty rises in a straight line to turn 257, and jumps at 600.
+- **Rows after turn 960 are like those of 600-960.** We have no rows from there, and only 2 games past 850, while
+  56,000 takes about 1,180 turns.
+- Gap positions don't change with the turn, and don't influence the block sizes beyond the run they leave.
+- A row after a restart is a normal, new row. A dog that was due stays due.
+- Dogs keep their rhythm after a restart, a bell or a top-up. The model knows the next dog in 80% of practice games.
+- Rows of a top-up are normal rows and count as turns.
+- A bell works the same at any time, and its use doesn't change later rows.
 
-| Finding | Evidence | Use |
-| --- | --- | --- |
-| **Too many 3- and 4-wide blocks is the real warning sign**, more than height. At height 5-6, the third of boards with the fewest 1-2 wide blocks got to 9 rows or more within 20 turns 50% of the time, the third with the most 7%. The current model undervalues this. | Good: 1,064 boards from turn 260 on, but only 6 games | Give the model the mix of block sizes |
-| **Act two rows from the top, not one.** With one row left, some boards can't be saved by any Next Row. | Fair: 6 of 80 boards 9 rows high, 0 of 91 boards 8 rows high | Restart early; count such boards as lost in training |
-| **A restart costs about 13 turns of time** (136 s, against about 12 s a turn on Recoil). | Good: 31 restarts | Count work in turns; restart when it saves more than it costs |
-| **Bells are the last resort**: when no move survives and restarts would cost more than about 10. | A choice, not a measurement | `BELL_WORTH`; never let the search count on a bell as free |
-| **On a bad board, use a bell with a decent Next Row.** The next 12 turns took 3.4 restarts after a bell on a poor row, 2.1 on a middling and 1.4 on a good one. On most other stuck boards the row made no difference. | Weak: 8 simulated boards | Leave a poor row, don't wait for the best |
+## Not simulated
 
-Still open: how early restarting pays off on calm boards, and whether giving up a bad round can be worth one of the
-three attempts.
+- **Gifts and the bells in them.** About every 30 rows; 6 of the first 16 destroyed gave a bell. So the real game is
+  slightly kinder than ours.
+- Misreads, lag and turns the bot counts wrongly.
+- Points: `evaluate-bells` counts a flat 47.4 per turn, and practice rewards turns.
 
-**Not known yet**
+## Open questions
 
-- Whether a restart moves the dog or gift schedule.
-- Whether rows ease off again after turn 700 (only 470 rows so far).
-- How often a gift box gives a Little Bell: 6 of 16 destroyed gifts so far (three games). Every free bell came in
-  the turn a gift was destroyed; it is not a fixed number of points.
-- When gifts come: in the longest game about every 30-32 rows (turns 28, 58, 120, 150, 181, 212, 242, 274, 303,
-  335, 365, then 420 and 450). None seen in Trial Mode yet. Not in the generator.
-- Whether the order of rows matters. Probably not: replaying real rows in order (30 simulated games) went no
-  better than the same rows shuffled.
-- Whether Trial Mode and real rounds have the same rows. They look alike so far.
+- Is there a pattern behind the order of rows, such as fixed row types taking turns?
+- Do rows ease off after turn 700, or was 600-700 bad luck? What comes after 960? Recoil's round will show some of it.
+- Does a restart really leave the dog and gift rhythm alone? Rejected rows don't show whether they had a dog.
+- Are bad stretches (many wide rows in a row, as on Recoil from turn 850) as common in the simulation?
 
-Dogs on turns marked `unexplained` don't count as evidence: some are old dogs that fell to the
-bottom row.
+## Reading recordings
+
+- `nextRow` is reliable. Extra rows of a top-up aren't in it, only their number (`refillPushes`).
+- Rows rejected by a restart are in the `reload` events: count them too, or the rows look easier than they are.
+- Skip turns marked `unexplained` or `boardAfterPredicted` when checking rules or dogs.

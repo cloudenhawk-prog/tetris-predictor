@@ -30,7 +30,7 @@ export interface SelfPlayConfig {
   realStartChance?: number;
   realBoards?: RealBoard[];
   /**
-   * Play with restarts and bells at prices that vary per episode (docs/next-model.md): each board is trained
+   * Play with restarts and bells at prices that vary per episode (docs/model.md): each board is trained
    * towards the best of playing, restarting and using a bell. The model needs inputs for the prices.
    */
   priced?: boolean;
