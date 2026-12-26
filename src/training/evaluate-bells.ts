@@ -20,8 +20,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { cpus } from "node:os";
 import { parseArgs } from "node:util";
-import { type Block, HOLD, type RowCell, isRefillRequired, resolvePlayerMove, settle, splitBlock } from "@/domain/puzzle/engine";
-import { BombClock, DEFAULT_ROW_GENERATION, createRng, generateRow, historyOf, rowsUntilDog } from "@/domain/puzzle/row-generator";
+import { type Block, HOLD, ROWS, type RowCell, isRefillRequired, resolvePlayerMove, settle, splitBlock } from "@/domain/puzzle/engine";
+import { BombClock, GiftClock, DEFAULT_ROW_GENERATION, createRng, generateRow, historyOf, rowsUntilDog } from "@/domain/puzzle/row-generator";
 import { DEFAULT_PLANNER_OPTIONS } from "@/application/puzzle/planning/move-planner";
 import { type MoveSearchOptions, type SearchedMove, bestRescueSplit, searchMoves } from "@/application/puzzle/planning/move-search";
 import { BELL_PRICE, RESTART_PRICE } from "@/application/puzzle/planning/prices";
@@ -44,6 +44,7 @@ import {
   restartsNeeded,
   shouldRestart,
 } from "@/bot/reload";
+import { decideLostBoard } from "@/bot/lost-board";
 import { nextDogTurn } from "@/bot/three-way";
 import type { RecordingSession } from "@/features/puzzle/recording/game-recording";
 import { refillUntilPlayable } from "@/training/game-simulation";
@@ -115,6 +116,9 @@ interface Session {
   early: number;
   /** In the first round: the turn of the first bell (or the round's end). */
   firstBell: number;
+  /** The bad stretches: most restarts on one board, and turns with the stack at 9 rows or more. */
+  worstBoard: number;
+  highTurns: number;
 }
 
 function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, verySafe: number): Session {
@@ -122,7 +126,7 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
   const newSeed = () => Math.floor(pick() * 2 ** 32);
   const rows = DEFAULT_ROW_GENERATION;
   const planner = { ...DEFAULT_PLANNER_OPTIONS, returnConfig: model.returnConfig };
-  const session: Session = { rules, seed, rounds: [], turns: 0, bells: 0, restarts: 0, early: 0, firstBell: 0 };
+  const session: Session = { rules, seed, rounds: [], turns: 0, bells: 0, restarts: 0, early: 0, firstBell: 0, worstBoard: 0, highTurns: 0 };
   let bellsLeft = Number(args.bells);
   const [maxRounds, minRounds] = [Number(args.rounds), Number(args["min-rounds"])];
   /** Thinks at least a little on every board, more when the network isn't sure it's safe. */
@@ -143,6 +147,7 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
     const rng = createRng(seed * 31 + round);
     const bombs = new BombClock(rng, rows, FROM?.turn ?? 0, FROM?.nextDog);
     history = historyOf(FROM?.rows ?? []);
+    const gifts = new GiftClock(rng, FROM?.turn ?? 0);
     let { blocks, turn, lost } = refillUntilPlayable(FROM ? toBlocks({ turn: FROM.turn, blocks: FROM.board as RealBoard["blocks"] }) : [], FROM?.turn ?? 0, rng, rows, bombs, history);
     let firstBell: number | null = null;
     /** The turns of this round's restarts. */
@@ -180,31 +185,33 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
         if (rules === "three-way") {
           const conditions = { restart: TOLD_PRICE, bell: bellAllowed ? BELL_PRICE : null, nextDog };
           model.conditions = conditions;
+          model.history = history;
           const choice = chooseThreeWay(blocks, incoming, turn, model, conditions, newSeed(), planner);
-          if (choice?.kind === "bell") {
+          if (!choice || choice.planned.every((p) => p.result.lost)) {
+            // As in src/bot/three-way.ts.
+            const best = decideLostBoard(blocks, incoming, turn, model, conditions, triedNow(), newSeed(), planner);
+            if (best.kind === "restart") {
+              restart("restarts");
+              continue;
+            }
+            if (best.kind === "bell") {
+              ringBell(best.block);
+              continue;
+            }
+            lost = true;
+            break;
+          }
+          if (choice.kind === "bell") {
             ringBell(choice.block);
             continue;
           }
-          if (choice?.kind === "restart" && triedNow() < MAX_RESTARTS_PER_TURN) {
-            restart(choice.best.result.lost ? "restarts" : "early");
+          if (choice.kind === "restart" && triedNow() < MAX_EARLY_RESTARTS) {
+            restart("early");
             continue;
           }
           const best = think(blocks, incoming, turn, { conditions });
-          if (best && !best.result.lost) {
-            move = best;
-            break;
-          }
-          // The safety net: never lose while a row or a bell can still help, whatever the model says.
-          if (chanceNewRowHelps(blocks, turn, newSeed()) >= 0.01 && triedNow() < MAX_RESTARTS_PER_TURN) {
-            restart("restarts");
-            continue;
-          }
-          const rescue = bellAllowed ? bestRescueSplit(blocks, incoming, turn, model, newSeed(), planner) : null;
-          if (rescue) {
-            ringBell(rescue.block);
-            continue;
-          }
-          lost = true;
+          move = best && !best.result.lost ? best : null;
+          lost = move === null;
           break;
         }
 
@@ -253,10 +260,12 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
         }
         ringBell(rescue.block);
       }
+      session.worstBoard = Math.max(session.worstBoard, triedNow());
       if (lost) break;
+      if (blocks.some((b) => b.row <= ROWS - 9)) session.highTurns++;
       const firstRefill = turn + 1;
-      history.push(turn, incoming);
-      const result = resolvePlayerMove(blocks, move?.move ?? HOLD, incoming, (i) => history.push(firstRefill + i, generateRow(rng, firstRefill + i, rows, bombs.isDue(firstRefill + i), history)));
+      const pushed = gifts.mark(turn, history.push(turn, incoming));
+      const result = resolvePlayerMove(blocks, move?.move ?? HOLD, pushed, (i) => gifts.mark(firstRefill + i, history.push(firstRefill + i, generateRow(rng, firstRefill + i, rows, bombs.isDue(firstRefill + i), history))));
       blocks = result.blocks;
       lost = result.lost;
       turn += result.steps.length;
@@ -324,6 +333,13 @@ if (args.jobs) {
         ` best round ${Math.round(mean(best))} ± ${Math.round(stderr(best))},` +
         ` ${mean(own.map((s) => s.bells)).toFixed(1)} bells, ${mean(own.map((s) => s.restarts)).toFixed(1)} restarts on lost boards + ${mean(own.map((s) => s.early)).toFixed(1)} early,` +
         ` ${mean(own.map((s) => s.rounds.length)).toFixed(1)} rounds, ${mean(hours).toFixed(1)} hours of play; first bell at turn ${Math.round(mean(own.map((s) => s.firstBell)))}`,
+    );
+    const at = (list: number[], share: number) => Math.round([...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(share * list.length))] ?? 0);
+    const worst = own.map((s) => s.worstBoard);
+    const high = (100 * mean(own.map((s) => s.highTurns))) / Math.max(1, mean(own.map((s) => s.turns)));
+    console.log(
+      `    bad stretches: middle session cost ${at(cost, 0.5)}, worst tenth ${at(cost, 0.9)} or more; most restarts on one board: ${at(worst, 0.5)} in the middle session, ${at(worst, 1)} at worst;` +
+        ` stack at 9 rows or more in ${high.toFixed(1)}% of turns`,
     );
   }
 }

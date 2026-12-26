@@ -72,7 +72,20 @@ export function planMoves(
   options: MovePlannerOptions = DEFAULT_PLANNER_OPTIONS,
 ): PlannedMove[] {
   const visible = hideBombs(incoming);
-  return legalMoves(blocks).map((move) => planMove(blocks, move, visible, turn, valueModel, seed, options));
+  return afterRow(valueModel, turn, visible, () => legalMoves(blocks).map((move) => scoreMove(blocks, move, visible, turn, valueModel, seed, options)));
+}
+
+/** Runs `plan` with `row` added to the model's history: the boards it values come after that row. */
+function afterRow<T>(valueModel: BoardValueModel, turn: number, row: RowCell[], plan: () => T): T {
+  const before = valueModel.history;
+  if (!before) return plan();
+  valueModel.history = before.copy();
+  valueModel.history.push(turn, row);
+  try {
+    return plan();
+  } finally {
+    valueModel.history = before;
+  }
 }
 
 /** `planMoves` for a single move, e.g. `HOLD` for a forced push. */
@@ -86,6 +99,10 @@ export function planMove(
   options: MovePlannerOptions = DEFAULT_PLANNER_OPTIONS,
 ): PlannedMove {
   const visible = hideBombs(incoming);
+  return afterRow(valueModel, turn, visible, () => scoreMove(blocks, move, visible, turn, valueModel, seed, options));
+}
+
+function scoreMove(blocks: Block[], move: Move, visible: RowCell[], turn: number, valueModel: BoardValueModel, seed: number, options: MovePlannerOptions): PlannedMove {
   const evaluate = (sample: number) => {
     const result = resolvePlayerMove(
       blocks,

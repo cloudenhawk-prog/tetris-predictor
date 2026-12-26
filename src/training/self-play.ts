@@ -1,5 +1,5 @@
 import { type Block, type RowCell, legalMoves, playTurn, resolvePlayerMove } from "@/domain/puzzle/engine";
-import { BombClock, RowHistory, type Rng, generateRow } from "@/domain/puzzle/row-generator";
+import { BombClock, GiftClock, RowHistory, type Rng, generateRow } from "@/domain/puzzle/row-generator";
 import type { MovePlannerOptions } from "@/application/puzzle/planning/move-planner";
 import { type Conditions, NO_CONDITIONS, type Prices } from "@/application/puzzle/planning/prices";
 import { chooseThreeWay } from "@/application/puzzle/planning/three-way";
@@ -68,6 +68,7 @@ interface Episode {
   bombs: BombClock;
   /** The rows it pushed lately. */
   history: RowHistory;
+  gifts: GiftClock;
   blocks: Block[];
   turn: number;
   startTurn: number;
@@ -105,6 +106,7 @@ export class SelfPlayGenerator {
       const episode = (this.episode ??= this.startEpisode());
       const decision = (episode.decision ??= this.startDecision(episode));
       this.model.conditions = decision.conditions;
+      this.model.history = episode.history;
       const incoming: RowCell[] = generateRow(this.rng, episode.turn, rows, decision.bombDue, episode.history);
       const seed = Math.floor(this.rng() * 2 ** 32);
       // Planning (and so the target) can't see bombs in the incoming row.
@@ -134,11 +136,12 @@ export class SelfPlayGenerator {
       }
       // The real row reveals its bombs once pushed, and real refill rows follow this game's bombs.
       const firstRefill = episode.turn + 1;
-      episode.history.push(episode.turn, incoming);
+      const pushed = episode.gifts.mark(episode.turn, incoming);
+      episode.history.push(episode.turn, pushed);
       const result =
-        chosen.result.steps.length > 1 || incoming.some((cell) => cell.bomb)
-          ? resolvePlayerMove(episode.blocks, chosen.move, incoming, (i) =>
-              episode.history.push(firstRefill + i, generateRow(this.rng, firstRefill + i, rows, episode.bombs.isDue(firstRefill + i), episode.history)),
+        chosen.result.steps.length > 1 || pushed.some((cell) => cell.bomb || cell.gift)
+          ? resolvePlayerMove(episode.blocks, chosen.move, pushed, (i) =>
+              episode.gifts.mark(firstRefill + i, episode.history.push(firstRefill + i, generateRow(this.rng, firstRefill + i, rows, episode.bombs.isDue(firstRefill + i), episode.history))),
             )
           : chosen.result;
       episode.blocks = result.blocks;
@@ -180,7 +183,8 @@ export class SelfPlayGenerator {
     const { realBoards = [], realStartChance = 0 } = this.config;
     if (realBoards.length && this.rng() < realStartChance) {
       const board = realBoards[Math.floor(this.rng() * realBoards.length)]!;
-      return { ...player, bombs: new BombClock(this.rng, rows, board.turn), history: new RowHistory(rows), blocks: toBlocks(board), turn: board.turn, startTurn: board.turn };
+      const gifts = new GiftClock(this.rng, board.turn);
+      return { ...player, bombs: new BombClock(this.rng, rows, board.turn), history: new RowHistory(rows), gifts, blocks: gifts.markBoard(toBlocks(board)), turn: board.turn, startTurn: board.turn };
     }
     for (;;) {
       const [lateFrom, lateTo] = this.config.lateStartTurns ?? [0, 0];
@@ -207,7 +211,8 @@ export class SelfPlayGenerator {
           if (!lost) ({ blocks, turn, lost } = refillUntilPlayable(blocks, turn, this.rng, rows, bombs, history));
         }
       }
-      if (!lost) return { ...player, bombs, history, blocks, turn, startTurn: turn };
+      const gifts = new GiftClock(this.rng, turn);
+      if (!lost) return { ...player, bombs, history, gifts, blocks: turn > 50 ? gifts.markBoard(blocks) : blocks, turn, startTurn: turn };
     }
   }
 }

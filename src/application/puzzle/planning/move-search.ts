@@ -100,6 +100,7 @@ export function* searchMoves(
   const { conditions } = options;
   const dogAt = (t: number) => (conditions && conditions.nextDog !== null ? rowsUntilDog(conditions.nextDog, t) === 0 : undefined);
   const totals = new Map<SearchedMove, number>();
+  const known = valueModel.history;
 
   for (let round = 0; ; round++) {
     const roundSeed = (seed ^ Math.imul(round + 1, 0x9e3779b1)) >>> 0;
@@ -110,8 +111,9 @@ export function* searchMoves(
       let future = 0;
       let factor = 1;
       let rescued = false;
-      const history = options.history?.copy();
+      const history = (options.history ?? known)?.copy();
       history?.push(turn, incoming);
+      if (known) valueModel.history = history ?? null;
       for (let d = 0; d < options.depth; d++) {
         let row = generateRow(rows, t, planner.rowGeneration, dogAt(t), history);
         const choice = conditions ? chooseThreeWay(board, row, t, valueModel, conditions, roundSeed + d, replyPlanner) : null;
@@ -158,6 +160,7 @@ export function* searchMoves(
       candidate.samples = round + 1;
       candidate.value = total / candidate.samples;
     }
+    if (known) valueModel.history = known;
     yield ranked();
   }
 }

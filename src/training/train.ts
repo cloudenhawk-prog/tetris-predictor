@@ -19,14 +19,14 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_ROW_GENERATION, createRng } from "@/domain/puzzle/row-generator";
 import { DEFAULT_PLANNER_OPTIONS } from "@/application/puzzle/planning/move-planner";
-import { BELL_PRICE, LOSS_PRICE, type Prices, RESTART_PRICE } from "@/application/puzzle/planning/prices";
+import { BELL_PRICE, GIFT_PRICE, LOSS_PRICE, type Prices, RESTART_PRICE } from "@/application/puzzle/planning/prices";
 import {
   DEFAULT_HIDDEN_LAYERS,
   NeuralBoardValueModel,
   type ValueNetworkFile,
 } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 import { AdamTrainer, Mlp } from "@/infrastructure/puzzle/value-network/mlp";
-import { BOARD_INPUT_SIZE, PRICED_INPUT_SIZE } from "@/infrastructure/puzzle/value-network/board-encoder";
+import { AWARE_INPUT_SIZE, BOARD_INPUT_SIZE } from "@/infrastructure/puzzle/value-network/board-encoder";
 import { type PricedStart, summarizePriced } from "@/training/priced-play";
 import { loadRealBoards } from "@/training/real-boards";
 import { ReplayBuffer } from "@/training/replay-buffer";
@@ -91,7 +91,7 @@ const iterations = num("iterations");
 const priced = args.priced;
 /** An option whose default depends on the design. */
 const either = (key: "late-start" | "real-start" | "average", plain: number, withPrices: number) => (args[key] === undefined ? (priced ? withPrices : plain) : Number(args[key]));
-const returnConfig = priced ? { ...DEFAULT_PLANNER_OPTIONS.returnConfig, lossPrice: num("loss-price") } : DEFAULT_PLANNER_OPTIONS.returnConfig;
+const returnConfig = priced ? { ...DEFAULT_PLANNER_OPTIONS.returnConfig, lossPrice: num("loss-price"), giftPrice: GIFT_PRICE } : DEFAULT_PLANNER_OPTIONS.returnConfig;
 
 const config: SelfPlayConfig = {
   planner: { ...DEFAULT_PLANNER_OPTIONS, rowGeneration: DEFAULT_ROW_GENERATION, returnConfig },
@@ -113,7 +113,7 @@ function loadStartingModel(): NeuralBoardValueModel | null {
     const loaded = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync(path, "utf8")) as ValueNetworkFile);
     // Keep the network, but train against the current game config.
     console.log(`Continuing from ${path}`);
-    const network = priced && !loaded.priced ? loaded.network.widenInput(PRICED_INPUT_SIZE) : loaded.network;
+    const network = priced && loaded.network.inputSize < AWARE_INPUT_SIZE ? loaded.network.widenInput(AWARE_INPUT_SIZE) : loaded.network;
     return new NeuralBoardValueModel(network, config.planner.returnConfig, config.planner.rowGeneration.schedule);
   } catch (error) {
     console.log(`Cannot continue from ${path} (${(error as Error).message}); starting fresh`);
@@ -123,7 +123,7 @@ function loadStartingModel(): NeuralBoardValueModel | null {
 const continued = loadStartingModel();
 const model =
   continued ??
-  NeuralBoardValueModel.create(args.hidden.split(",").map(Number), rng, config.planner.returnConfig, config.planner.rowGeneration.schedule, priced ? PRICED_INPUT_SIZE : BOARD_INPUT_SIZE);
+  NeuralBoardValueModel.create(args.hidden.split(",").map(Number), rng, config.planner.returnConfig, config.planner.rowGeneration.schedule, priced ? AWARE_INPUT_SIZE : BOARD_INPUT_SIZE);
 if (model.priced !== priced) throw new Error(priced ? "The model has no inputs for prices" : "This model was trained with prices: use --priced");
 /** Plays the games, is evaluated and saved: follows the trained network slowly, so its own value estimates can't run away. */
 const player = new NeuralBoardValueModel(new Mlp([...model.network.sizes], model.network.params.slice()), model.returnConfig, model.schedule);

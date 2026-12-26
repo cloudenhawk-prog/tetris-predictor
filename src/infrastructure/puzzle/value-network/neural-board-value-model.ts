@@ -1,5 +1,5 @@
 import type { Block } from "@/domain/puzzle/engine";
-import { DEFAULT_ROW_GENERATION, type DifficultySchedule } from "@/domain/puzzle/row-generator";
+import { DEFAULT_ROW_GENERATION, type DifficultySchedule, type RowHistory } from "@/domain/puzzle/row-generator";
 import type { BoardValueModel } from "@/application/puzzle/contracts/move-analysis";
 import {
   DEFAULT_RETURN_CONFIG,
@@ -7,7 +7,7 @@ import {
   maxReturn,
 } from "@/application/puzzle/planning/return-model";
 import { type Conditions, NO_CONDITIONS } from "@/application/puzzle/planning/prices";
-import { BOARD_INPUT_SIZE, PRICED_INPUT_SIZE, encodeBoard } from "@/infrastructure/puzzle/value-network/board-encoder";
+import { AWARE_INPUT_SIZE, BOARD_INPUT_SIZE, PRICED_INPUT_SIZE, encodeBoard } from "@/infrastructure/puzzle/value-network/board-encoder";
 import { Mlp, type MlpSnapshot } from "@/infrastructure/puzzle/value-network/mlp";
 
 export const DEFAULT_HIDDEN_LAYERS = [128, 64];
@@ -30,6 +30,8 @@ export class NeuralBoardValueModel implements BoardValueModel {
   private readonly input: Float32Array;
   /** What applies now: prices and the next dog. Set before planning; models without inputs for it ignore it. */
   conditions: Conditions = NO_CONDITIONS;
+  /** The rows pushed so far; only models with inputs for it use it. */
+  history: RowHistory | null = null;
   readonly scale: number;
 
   constructor(
@@ -37,8 +39,9 @@ export class NeuralBoardValueModel implements BoardValueModel {
     readonly returnConfig: ReturnConfig = DEFAULT_RETURN_CONFIG,
     readonly schedule: DifficultySchedule = DEFAULT_ROW_GENERATION.schedule,
   ) {
-    if (network.inputSize !== BOARD_INPUT_SIZE && network.inputSize !== PRICED_INPUT_SIZE) {
-      throw new Error(`Network expects ${network.inputSize} inputs, encoder produces ${BOARD_INPUT_SIZE} or ${PRICED_INPUT_SIZE}`);
+    const sizes = [BOARD_INPUT_SIZE, PRICED_INPUT_SIZE, AWARE_INPUT_SIZE];
+    if (!sizes.includes(network.inputSize)) {
+      throw new Error(`Network expects ${network.inputSize} inputs, encoder produces ${sizes.join(", ")}`);
     }
     this.input = new Float32Array(network.inputSize);
     this.scale = maxReturn(returnConfig);
@@ -71,11 +74,11 @@ export class NeuralBoardValueModel implements BoardValueModel {
 
   /** Whether it was trained with prices, so it can choose between playing, restarting and a bell. */
   get priced(): boolean {
-    return this.network.inputSize === PRICED_INPUT_SIZE;
+    return this.network.inputSize >= PRICED_INPUT_SIZE;
   }
 
   encode(blocks: Block[], turn: number, out: Float32Array = new Float32Array(this.network.inputSize)): Float32Array {
-    return encodeBoard(blocks, turn, this.schedule, out, this.conditions);
+    return encodeBoard(blocks, turn, this.schedule, out, this.conditions, this.history);
   }
 
   /**

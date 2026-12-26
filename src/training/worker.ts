@@ -45,7 +45,7 @@ port.on("message", (message: WorkerRequest) => {
       break;
     }
     case "evaluate": {
-      if (model) model.conditions = NO_CONDITIONS;
+      if (model) Object.assign(model, { conditions: NO_CONDITIONS, history: null });
       const policy = policyFor(message.policy, message.search);
       const rows = config?.planner.rowGeneration;
       if (!rows) throw new Error("Worker not initialised");

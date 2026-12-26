@@ -17,7 +17,7 @@ A live snapshot: how much we know, what we observed, what we assume. Models lear
 ## Changed since the last training
 
 The playing model (`priced`, 25 December) learned from easier, simpler rows. It hasn't seen: the topped-up boards, the
-stages from turn 400, real combinations of boxes, or the balance with earlier rows. **It needs a new training.**
+stages from turn 400, real combinations of boxes, the balance with earlier rows, or gifts. **It needs a new training.**
 
 ## How much data we have
 
@@ -102,10 +102,11 @@ The left column is what the recordings show and stays true. The reading is ours,
 | --- | --- | --- | --- |
 | 346 of 373 gaps between dogs were within a row of 24 or a multiple; the first came around turn 21 | A dog every 24 rows. Multiples are dogs we missed; the other 27 are unexplained | Rule | `bombGaps`, `firstBombTurn` |
 | 390 of 394 dogs were in the leftmost of the row's narrowest boxes, none in a 4-wide one | That is how the game places them; the 4 others are probably misreads | Rule | `bombCell` |
-| In 5 real rounds a gift first showed around turn 28, then every 30-31 rows. A few weren't seen, mostly ones that were gone at once | A gift comes on a clock, like the dogs | Likely | Not simulated |
-| 95 gifts were due by that clock, and 19 bells were gained, nearly all as a gift disappeared. Per round: 6 of 28, 5 of 20, 1 of 20, 5 of 21, 2 of 6 | About 20% of gifts hold a bell (13-29%); a round to 56,000 gives about 8 bells. The rest give small rewards | Hypothesis: 5 rounds, and readings can miss a bell | Not simulated |
+| In 5 real rounds a gift first showed around turn 28, then every 30-31 rows. A few weren't seen, mostly ones that were gone at once | A gift comes on a clock, like the dogs | Likely | `GiftClock` |
+| All 82 gifts first seen in the bottom row were on a 1-wide box | Only 1-wide boxes carry gifts. A row without one probably passes the gift on | Rule; passing on is a hypothesis | `GiftClock`, on a random 1-wide box |
+| 95 gifts were due by that clock, and 19 bells were gained, nearly all as a gift disappeared. Per round: 6 of 28, 5 of 20, 1 of 20, 5 of 21, 2 of 6 | About 20% of gifts hold a bell (13-29%); a round to 56,000 gives about 8 bells. The rest give small rewards | Hypothesis: 5 rounds, and readings can miss a bell | Only as a price: 40 turns for each gift left at a loss |
 | Of 673 moves with a gift on the board, the engine was right about whether it broke in 672 | A gift goes when its box is destroyed | Rule | `src/bot/gifts.ts` (bot only) |
-| A gift was on the board in 24% of turns, mostly for under 15. Two rounds were seen to the loss, neither with a gift left | Gifts get broken in normal play; at most one or two are left at the end | Hypothesis | Not simulated |
+| A gift was on the board in 24% of turns, mostly for under 15. Two rounds were seen to the loss, neither with a gift left | Gifts get broken in normal play; at most one or two are left at the end | Hypothesis | Boards joined mid-game have one in 24% of cases |
 | Boards left with fewer than three rows got more rows at once, 90 of 91 times, but not in the first turns | The game tops up to three rows | Rule | `topsUpAfterPush` |
 | Restarting on the board gave a new Next Row, except 2 of 43 times. Leaving with Back first kept the row | A restart draws a new row, which can be the same by chance | Likely | `priced-play.ts` |
 | A restart took about 2 minutes, sometimes over 4 | Costs about 13 turns of play | Likely | `RESTART_PRICE` |
@@ -128,7 +129,7 @@ Nothing we saw contradicts these, but nothing proves them either.
 
 ## Not simulated
 
-- **Gifts and the bells in them** (see above). So the real game is slightly kinder than ours.
+- **The bells that gifts give.** So the real game is slightly kinder than ours.
 - Misreads, lag and turns the bot counts wrongly.
 - Points: `evaluate-bells` counts a flat 47.4 per turn, and practice rewards turns.
 

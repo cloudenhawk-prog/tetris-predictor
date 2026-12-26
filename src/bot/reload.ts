@@ -10,7 +10,10 @@ import { bestRescueSplit, searchMovesFor } from "@/application/puzzle/planning/m
 
 /** Restarts a Little Bell is worth by default (about 25 minutes): bells are the last resort. */
 export const BELL_WORTH = 10;
-/** Without a bell it's a restart or a lost game: only not when a new row (nearly) never helps. */
+/**
+ * Without a bell it's a restart or a lost game: only not when a new row (nearly) never helps. At 1% it takes about
+ * 100 restarts, or 1,300 turns of work, which is what playing a new round to 56,000 costs.
+ */
 export const MIN_HELP_NO_BELL = 0.01;
 /** Restarts of the last this many turns count towards a bell: a board that keeps needing them is a bad one. */
 export const RECENT_TURNS = 10;

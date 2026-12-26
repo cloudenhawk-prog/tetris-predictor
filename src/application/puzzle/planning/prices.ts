@@ -10,6 +10,8 @@ export const RESTART_PRICE = 13;
 export const BELL_PRICE = 130;
 /** Losing the round. Far above a bell; a first guess. */
 export const LOSS_PRICE = 400;
+/** A gift box left on a lost board: a 20% chance of a bell, counted as 30% for the small rewards. */
+export const GIFT_PRICE = 40;
 
 /** What a model may know besides the board and the turn. */
 export interface Conditions extends Prices {

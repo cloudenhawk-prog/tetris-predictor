@@ -10,6 +10,8 @@ export interface ReturnConfig {
   clearReward: number;
   /** What losing costs on top of the turns that are missed (0 or left out in older models). */
   lossPrice?: number;
+  /** What each gift box still on the board costs on top when the round is lost. */
+  giftPrice?: number;
 }
 
 export const DEFAULT_RETURN_CONFIG: ReturnConfig = {
@@ -30,7 +32,7 @@ export function moveReturn(result: PlayerMoveResult, valueAfter: number, config:
   let total = 0;
   let factor = 1;
   for (const step of result.steps) {
-    if (step.lost) return total - factor * (config.lossPrice ?? 0);
+    if (step.lost) return total - factor * ((config.lossPrice ?? 0) + (config.giftPrice ?? 0) * (step.giftsLeft ?? 0));
     total += factor * (config.survivalReward + config.clearReward * step.cleared);
     factor *= config.discount;
   }

@@ -1071,6 +1071,8 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       nextDog: nextDogTurn(recording?.session.turns ?? [], turn),
     };
     model.conditions = conditions;
+    model.history = historyOf(recording?.session.turns.slice(-10) ?? []);
+    for (const b of giftBlocks(blocks, readGifts(frame))) b.gift = true;
     const quick = planMoves(blocks, next, turn, model, seed, { ...DEFAULT_PLANNER_OPTIONS, returnConfig: model.returnConfig }).filter((m) => !m.result.lost);
     const quickValue = quick.length ? Math.max(...quick.map((m) => m.value)) : null;
     const strength = strengthFor(settings, dangerLevel(quickValue, lastLoss, thresholds));

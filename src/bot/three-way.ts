@@ -6,11 +6,13 @@ import { BELL_PRICE, type Conditions, RESTART_PRICE } from "@/application/puzzle
 import { bestRescueSplit, chooseThreeWay } from "@/application/puzzle/planning/three-way";
 import type { NeuralBoardValueModel } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 import { type Decision, type DecideOptions, type Fallback, decideAmong } from "@/bot/decide";
-import { MAX_EARLY_RESTARTS, MIN_HELP_NO_BELL, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock } from "@/bot/reload";
+import { decideLostBoard } from "@/bot/lost-board";
+import { MAX_EARLY_RESTARTS, chanceToAvoidDeadlock, isDeadlock } from "@/bot/reload";
 
 /**
  * How the bot plays with a model trained with prices (docs/model.md): the model weighs playing on,
- * restarting and using a bell, the search picks the move. Two rules stay as a safety net, and say so when
+ * restarting and using a bell, the search picks the move. On a lost board the prices decide with measured
+ * chances (`lost-board.ts`). Two rules stay as a safety net, and say so when
  * they overrule the model: never lose while a new row or a bell can help, and never move into a deadlock
  * while something else is possible.
  */
@@ -65,9 +67,16 @@ export function decideThreeWay(
     const block = blocks.find((b) => b.id === planned.move.blockId);
     return block && { block, move: { ...planned, baseValue: planned.value, samples: 0, losses: 0, rescues: 0 } };
   };
+  // Lost on this Next Row: another one, a bell or neither, by what they really cost here.
+  if (choice && choice.planned.every((p) => p.result.lost)) {
+    const lost = decideLostBoard(blocks, next, turn, model, conditions, tried, seed, planner);
+    const fallback = unsearched(choice.planned.reduce((a, b) => (b.value > a.value ? b : a)));
+    if (lost.kind === "restart") return { kind: "restart", why: lost.why };
+    return lost.kind === "bell" ? { kind: "split", block: lost.block, fallback, why: lost.why } : { kind: "lost", fallback };
+  }
   if (choice) {
     const compared = `playing on ${n(choice.planned.reduce((a, p) => Math.max(a, p.value), -Infinity))}, ${choice.kind === "restart" ? "a restart" : "a bell"} ${n(choice.value)}`;
-    if (choice.kind === "restart" && (choice.best.result.lost || tried < MAX_EARLY_RESTARTS) && (!choice.best.result.lost || chanceNewRowHelps(blocks, turn, seed) >= MIN_HELP_NO_BELL)) {
+    if (choice.kind === "restart" && tried < MAX_EARLY_RESTARTS) {
       return { kind: "restart", why: `the model prefers it (${compared})` };
     }
     if (choice.kind === "bell") return { kind: "split", block: choice.block, fallback: unsearched(choice.planned.reduce((a, b) => (b.value > a.value ? b : a))), why: `the model prefers it (${compared})` };
@@ -75,9 +84,7 @@ export function decideThreeWay(
 
   const decision = decideAmong(blocks, rows, turn, model, { ...options, earlySplits: false, bells: false, redraws: 0, conditions, planner });
   if (decision.kind !== "move") {
-    if (rows.length === 1 && canRestart && chanceNewRowHelps(blocks, turn, seed) >= MIN_HELP_NO_BELL) {
-      return { kind: "restart", why: "no move survives this Next Row (the model would have played on)" };
-    }
+    // Only with part of the row hidden.
     const rescue = bell === null ? null : bestRescueSplit(blocks, next, turn, model, seed, planner);
     return rescue
       ? { kind: "split", block: rescue.block, fallback: decision.fallback, why: "no move survives without it (the model would have played on)" }

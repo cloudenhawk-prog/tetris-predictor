@@ -1,5 +1,5 @@
 import { type Block, resolvePlayerMove } from "@/domain/puzzle/engine";
-import { BombClock, RowHistory, type Rng, createRng, generateRow } from "@/domain/puzzle/row-generator";
+import { BombClock, GiftClock, RowHistory, type Rng, createRng, generateRow } from "@/domain/puzzle/row-generator";
 import type { MovePlannerOptions } from "@/application/puzzle/planning/move-planner";
 import { BELL_PRICE, type Prices, RESTART_PRICE } from "@/application/puzzle/planning/prices";
 import { moveReturn } from "@/application/puzzle/planning/return-model";
@@ -12,7 +12,8 @@ import { type RealBoard, toBlocks } from "@/training/real-boards";
 export const MAX_RESTARTS_PER_BOARD = 30;
 
 const NO_RESTARTS = 0.25;
-const NO_BELLS = 0.5;
+/** High, so it learns to get by without: bells are for later events, and rounds after the 56k one use none. */
+const NO_BELLS = 0.8;
 const between = (rng: Rng, low: number, high: number) => low * (high / low) ** rng();
 
 /** Prices for one practice game: around the real ones, or not available, so one model fits every situation. */
@@ -32,6 +33,8 @@ export interface PricedResult {
   restarts: number;
   bells: number;
   lost: boolean;
+  /** Gift boxes still on the board when it was lost. */
+  giftsLeft: number;
   /** Turns, minus what restarts, bells and losing cost: what models are compared on. */
   score: number;
   /** What the model expected minus what came, averaged over the boards of the game: near 0 on average. */
@@ -45,6 +48,8 @@ export function playPriced(model: NeuralBoardValueModel, planner: MovePlannerOpt
   const from = start.board?.turn ?? 0;
   const bombs = new BombClock(rng, rows, from);
   const history = new RowHistory(rows);
+  const gifts = new GiftClock(rng, from);
+  let giftsLeft = 0;
   let blocks: Block[] = start.board ? toBlocks(start.board) : [];
   let turn = from;
   let lost = false;
@@ -55,6 +60,7 @@ export function playPriced(model: NeuralBoardValueModel, planner: MovePlannerOpt
   const steps: { expected: number; actual: (next: number) => number }[] = [];
   const look = () => {
     model.conditions = { ...prices, nextDog: bombs.nextTurn };
+    model.history = history;
     return model.evaluate(blocks, turn);
   };
 
@@ -77,13 +83,14 @@ export function playPriced(model: NeuralBoardValueModel, planner: MovePlannerOpt
         blocks = choice.board;
       }
       const firstRefill = turn + 1;
-      history.push(turn, incoming);
-      const result = resolvePlayerMove(blocks, choice.best.move, incoming, (i) => history.push(firstRefill + i, generateRow(rng, firstRefill + i, rows, bombs.isDue(firstRefill + i), history)));
+      const pushed = gifts.mark(turn, history.push(turn, incoming));
+      const result = resolvePlayerMove(blocks, choice.best.move, pushed, (i) => gifts.mark(firstRefill + i, history.push(firstRefill + i, generateRow(rng, firstRefill + i, rows, bombs.isDue(firstRefill + i), history))));
       const cost = paid;
       steps.push({ expected, actual: (next) => moveReturn(result, next, planner.returnConfig) - cost });
       blocks = result.blocks;
       turn += result.steps.length;
       lost = result.lost;
+      giftsLeft = result.steps.at(-1)?.giftsLeft ?? 0;
       break;
     }
   }
@@ -96,7 +103,7 @@ export function playPriced(model: NeuralBoardValueModel, planner: MovePlannerOpt
   }
   const turns = turn - from;
   const score = turns - restarts * (prices.restart ?? 0) - bells * (prices.bell ?? 0) - (lost ? planner.returnConfig.lossPrice ?? 0 : 0);
-  return { turns, restarts, bells, lost, score, bias: bias / Math.max(1, steps.length) };
+  return { turns, restarts, bells, lost, giftsLeft, score, bias: bias / Math.max(1, steps.length) };
 }
 
 /** Averages, and one line of text for the log. */
@@ -107,6 +114,6 @@ export function summarizePriced(results: PricedResult[]) {
   const lost = mean((r) => Number(r.lost));
   const text =
     `score ${score.toFixed(0)} ± ${error.toFixed(0)}, ${turns.toFixed(0)} turns, ${(100 * lost).toFixed(0)}% lost, ` +
-    `${restarts.toFixed(1)} restarts, ${bells.toFixed(1)} bells, expected ${bias >= 0 ? "+" : ""}${bias.toFixed(1)} too much`;
+    `${restarts.toFixed(1)} restarts, ${bells.toFixed(1)} bells, ${(mean((r) => r.giftsLeft) / Math.max(lost, 1e-9)).toFixed(2)} gifts left per loss, expected ${bias >= 0 ? "+" : ""}${bias.toFixed(1)} too much`;
   return { score, error, turns, lost, restarts, bells, bias, text };
 }

@@ -1,4 +1,4 @@
-import { type RowCell, newId } from "@/domain/puzzle/engine";
+import { type Block, type RowCell, newId } from "@/domain/puzzle/engine";
 import { ROW_LAYOUTS, ROW_STAGES } from "@/domain/puzzle/row-tables";
 
 export type Rng = () => number;
@@ -92,6 +92,9 @@ function wideShare(mixes: Readonly<Record<string, number>>): number {
   return share;
 }
 
+/** Share of rows at `turn` with only 3- and 4-wide blocks: how hard this stretch is. */
+export const bigRowShare = (turn: number, config: RowGenerationConfig = DEFAULT_ROW_GENERATION): number => wideShare(mixesAt(turn, config.stages));
+
 const sameRow = (a: ReadonlyArray<RowCell>, b: ReadonlyArray<RowCell>) => a.length === b.length && a.every((cell, i) => cell.col === b[i]!.col && cell.w === b[i]!.w);
 
 /** The rows a game pushed lately, which change the odds of the next one. One per game. */
@@ -110,9 +113,14 @@ export class RowHistory {
     return row;
   }
 
+  /** Big rows lately, above (or below) what is normal for their turns. */
+  get extraBig(): number {
+    return this.excess.reduce((sum, e) => sum + e, 0);
+  }
+
   /** What the odds of a wide row are multiplied by now. */
   get wideOdds(): number {
-    return Math.exp(-this.config.balance.strength * this.excess.reduce((sum, e) => sum + e, 0));
+    return Math.exp(-this.config.balance.strength * this.extraBig);
   }
 
   copy(): RowHistory {
@@ -172,6 +180,44 @@ export class BombClock {
     if (turn < this.next) return false;
     this.next = turn + this.gap();
     return true;
+  }
+}
+
+/** The first gift box, and the rows between two. */
+const FIRST_GIFT = 28;
+const GIFT_GAP = 30.45;
+/** Share of turns with a gift on the board in real games. */
+const GIFT_ON_BOARD = 0.24;
+
+/**
+ * When a game's gift boxes come: on a clock like the dogs, always on a 1-wide block (82 of 82). We assume that a row
+ * without one passes the gift on to the next row.
+ */
+export class GiftClock {
+  private next = FIRST_GIFT;
+
+  constructor(private readonly rng: Rng, startTurn = 0) {
+    while (this.next < startTurn) this.next += GIFT_GAP;
+  }
+
+  /** The row pushed at `turn`, with its gift when one is due. Only for rows that are really pushed: players can't see it coming. */
+  mark(turn: number, row: RowCell[]): RowCell[] {
+    if (turn < this.next) return row;
+    const single = this.pick(row);
+    if (!single) return row;
+    this.next += GIFT_GAP;
+    return row.map((cell) => (cell === single ? { ...cell, gift: true } : cell));
+  }
+
+  /** Puts a gift on a board joined mid-game, as often as real boards have one. */
+  markBoard(blocks: Block[]): Block[] {
+    const single = this.rng() < GIFT_ON_BOARD ? this.pick(blocks) : undefined;
+    return single ? blocks.map((b) => (b === single ? { ...b, gift: true } : b)) : blocks;
+  }
+
+  private pick<T extends { w: number }>(list: T[]): T | undefined {
+    const singles = list.filter((b) => b.w === 1);
+    return singles[Math.floor(this.rng() * singles.length)];
   }
 }
 

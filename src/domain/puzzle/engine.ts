@@ -7,6 +7,8 @@ export interface Block {
   col: number;
   w: number;
   bomb?: boolean;
+  /** Carries a gift box, which may hold a Little Bell. Doesn't change how the block moves. */
+  gift?: boolean;
 }
 
 export interface RowCell {
@@ -14,6 +16,7 @@ export interface RowCell {
   col: number;
   w: number;
   bomb?: boolean;
+  gift?: boolean;
 }
 
 let idCounter = 1;
@@ -208,6 +211,7 @@ export function pushUp(
       col: c.col,
       w: c.w,
       ...(c.bomb === undefined ? {} : { bomb: c.bomb }),
+      ...(c.gift ? { gift: true } : {}),
     })),
   ];
   return { blocks: withRow, overflow };
@@ -253,6 +257,8 @@ export interface TurnResult {
   blocks: Block[];
   cleared: number;
   lost: boolean;
+  /** Gifts still on the board when a losing turn's row came. */
+  giftsLeft?: number;
 }
 
 /** move -> settle -> push incoming row -> settle. */
@@ -265,6 +271,7 @@ export function playTurn(blocks: Block[], move: Move, incoming: RowCell[]): Turn
     blocks: second.blocks,
     cleared: first.cleared + second.cleared,
     lost,
+    ...(lost ? { giftsLeft: first.blocks.filter((b) => b.gift).length } : {}),
   };
 }
 
@@ -365,6 +372,7 @@ export function topsUpAfterPush(before: Block[]): boolean {
 export interface PushStep {
   cleared: number;
   lost: boolean;
+  giftsLeft?: number;
 }
 
 export interface PlayerMoveResult {
@@ -374,6 +382,8 @@ export interface PlayerMoveResult {
   cleared: number;
   lost: boolean;
 }
+
+const stepOf = ({ cleared, lost, giftsLeft }: TurnResult): PushStep => ({ cleared, lost, ...(giftsLeft ? { giftsLeft } : {}) });
 
 /**
  * A full player move: from one decision point to the next. Plays the chosen move
@@ -388,13 +398,13 @@ export function resolvePlayerMove(
   maxRefills = 2 * ROWS,
 ): PlayerMoveResult {
   let turn = playTurn(blocks, move, incoming);
-  const steps: PushStep[] = [{ cleared: turn.cleared, lost: turn.lost }];
+  const steps: PushStep[] = [stepOf(turn)];
   let refilling = topsUpAfterPush(blocks);
   for (let i = 0; i < maxRefills && !turn.lost; i++) {
     refilling = isRefillRequired(turn.blocks, refilling);
     if (!refilling) break;
     turn = playTurn(turn.blocks, HOLD, refillRow(i));
-    steps.push({ cleared: turn.cleared, lost: turn.lost });
+    steps.push(stepOf(turn));
   }
   return {
     blocks: turn.blocks,

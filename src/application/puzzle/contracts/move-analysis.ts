@@ -1,4 +1,5 @@
 import type { Block, Move, RowCell } from "@/domain/puzzle/engine";
+import type { RowHistory } from "@/domain/puzzle/row-generator";
 
 export interface ScoredMove {
   move: Move;
@@ -46,4 +47,6 @@ export interface PuzzleMoveAnalyzer {
  */
 export interface BoardValueModel {
   evaluate(blocks: Block[], turn: number): number;
+  /** The rows pushed so far, for models that weigh them. Set before planning; planning adds the rows it plays. */
+  history?: RowHistory | null;
 }

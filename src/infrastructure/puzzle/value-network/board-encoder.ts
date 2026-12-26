@@ -1,5 +1,5 @@
 import { type Block, COLS, ROWS } from "@/domain/puzzle/engine";
-import { DOG_GAP, type DifficultySchedule, difficultyProgress, rowsUntilDog } from "@/domain/puzzle/row-generator";
+import { DOG_GAP, type DifficultySchedule, type RowHistory, bigRowShare, difficultyProgress, rowsUntilDog } from "@/domain/puzzle/row-generator";
 import { BELL_PRICE, type Conditions, NO_CONDITIONS, RESTART_PRICE } from "@/application/puzzle/planning/prices";
 
 const CELLS = ROWS * COLS;
@@ -12,6 +12,13 @@ export const BOARD_INPUT_SIZE = CELLS * CELL_CHANNELS + SUMMARY_FEATURES;
 const CONDITION_FEATURES = 10;
 /** Inputs of models trained with prices: the board's, then the conditions. Older models have only the board's. */
 export const PRICED_INPUT_SIZE = BOARD_INPUT_SIZE + CONDITION_FEATURES;
+
+/** Share of big rows now and later (3), big rows lately, gifts (how many, and how deep and how open the lowest one's row is). */
+const AWARE_FEATURES = 7;
+/** Inputs of models that also know what rows to expect, and the gift boxes. */
+export const AWARE_INPUT_SIZE = PRICED_INPUT_SIZE + AWARE_FEATURES;
+/** Turns ahead at which the share of big rows is given: a hard stretch lasts 40 to 90 turns. */
+const LOOK_AHEAD = [0, 20, 50];
 
 /**
  * Turns a decision-point board into the network input. The raw grid carries
@@ -26,6 +33,7 @@ export function encodeBoard(
   schedule: DifficultySchedule,
   out: Float32Array = new Float32Array(BOARD_INPUT_SIZE),
   conditions: Conditions = NO_CONDITIONS,
+  history: RowHistory | null = null,
 ): Float32Array {
   out.fill(0);
   const rowFill = new Array<number>(ROWS).fill(0);
@@ -83,5 +91,14 @@ export function encodeBoard(
   out[offset++] = restart === null ? 0 : restart / RESTART_PRICE;
   out[offset++] = bell === null ? 0 : 1;
   out[offset++] = bell === null ? 0 : bell / BELL_PRICE;
+  if (out.length < AWARE_INPUT_SIZE) return out;
+
+  for (const ahead of LOOK_AHEAD) out[offset++] = bigRowShare(turn + ahead);
+  out[offset++] = (history?.extraBig ?? 0) / 3;
+  const gifts = blocks.filter((b) => b.gift);
+  const lowest = gifts.length ? Math.max(...gifts.map((b) => b.row)) : 0;
+  out[offset++] = gifts.length / 2;
+  out[offset++] = gifts.length ? (lowest + 1) / ROWS : 0;
+  out[offset++] = gifts.length ? 1 - (rowFill[lowest] ?? 0) / COLS : 0;
   return out;
 }
