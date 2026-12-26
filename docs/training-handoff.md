@@ -70,4 +70,28 @@ the results together first.
 
 ## Results
 
-None yet.
+<!-- training-computer results -->
+**Training computer, 26 December.** Step 1: typecheck clean, 135 tests passed.
+- `step 2: priced, 0 bells`:
+  ```
+  src/infrastructure/puzzle/value-network/weights-candidate-priced.json: 88 sessions per rule set (seeds 1000-1087), 0 bells, 1 rounds, search 4-20 rounds, told restart price 13, 25.5 min
+    three-way choice   goal 87/88 (99%), total cost 1678 ± 25 turns, best round 55725 ± 302, 0.0 bells, 1.8 restarts on lost boards + 36.8 early, 1.0 rounds, 5.4 hours of play; first bell at turn 1176
+      bad stretches: middle session cost 1676, worst tenth 2027 or more; most restarts on one board: 6 in the middle session, 10 at worst; stack at 9 rows or more in 4.2% of turns
+  ```
+- `step 2: priced, 4 bells`:
+  ```
+  src/infrastructure/puzzle/value-network/weights-candidate-priced.json: 88 sessions per rule set (seeds 1000-1087), 4 bells, 1 rounds, search 4-20 rounds, told restart price 13, 31.4 min
+    three-way choice   goal 88/88 (100%), total cost 1719 ± 34 turns, best round 56027 ± 0, 0.2 bells, 2.5 restarts on lost boards + 36.9 early, 1.0 rounds, 5.4 hours of play; first bell at turn 1119
+      bad stretches: middle session cost 1663, worst tenth 2170 or more; most restarts on one board: 5 in the middle session, 11 at worst; stack at 9 rows or more in 4.0% of turns
+  ```
+- **Step 3, trial (19:06-19:27), healthy enough to go on:** loss flat at about 0.042 (0.024 at the very start, then
+  0.04-0.045). "Expected … too much" came down from +62 to +45 (real boards from +93 to +78). Score from −796 to about
+  −600, 6-27% lost. Restarts per 1,000 moves in training rose from 100 to 120 in the first half, then levelled off;
+  in the evaluations they stayed at 125-139 per round. Last evaluation:
+  ```
+  eval: score -604 ± 44, 1125 turns, 12% lost, 129.4 restarts, 0.0 bells, 0.23 gifts left per loss, expected +45.1 too much
+    300 turns from real boards: score -426 ± 40, 293 turns, 5% lost, 53.6 restarts, 0.0 bells, 0.00 gifts left per loss, expected +78.2 too much
+    nothing to spend: score -99 ± 12, 301 turns, 100% lost, 0.0 restarts, 0.0 bells, 0.35 gifts left per loss, expected +31.3 too much
+  ```
+- **Step 4, the 5-hour run, started at about 19:30.** Ends around 00:30, then steps 5 and 6 (about 1.5 hours).
+<!-- end of training-computer results -->
