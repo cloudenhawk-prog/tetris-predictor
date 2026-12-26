@@ -90,6 +90,13 @@ After it, depending on the results:
 - **A higher price for losing** (`--loss-price`, now 400; a new round really costs about 1,300). Short trial first: it may
   mean endless restarts, or an unstable training.
 - Still too late with restarts: look at the bad stretches it reports before changing prices.
+- **A model that never uses bells, with a separate way out** (a thought, not decided). Well-timed restarts should cover nearly
+  everything; a bell is only needed on a board that no row, or hardly any, can save. So: train without bells, and only when
+  the round is really stuck let a rescue step find the fewest bells that bring back a board the normal model can play from.
+  - For it: in the last comparison the playing model used 0.0 bells in 44 games at a restart price of 13.
+  - Against it: the live round to 56,000 took 4 bells. Were those boards beyond restarts, or restarted too late?
+  - Partly there: `lost-board.ts` already keeps bells for lost boards, but looks at one split, not at the way back.
+  - Decide with the handoff's runs with 0 and 4 bells: if they reach 56,000 equally often and cheaply, bells add little.
 
 Further away:
 
