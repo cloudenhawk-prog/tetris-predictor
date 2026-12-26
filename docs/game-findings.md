@@ -4,12 +4,13 @@ The row generator (`src/domain/puzzle/row-generator.ts`) is built on these findi
 trains on its rows. **When new recordings disagree with a line here: change the line, change the
 setting next to it, then retrain** ([training-handoff.md](training-handoff.md)).
 
-Check them against all recordings with `npm run compare-rows`. Last checked 25 December 2026:
-10 games, 3,370 rows; two games go past turn 526 (639 and 959).
+Check them against all recordings with `npm run compare-rows`. Last checked 26 December 2026:
+10,061 rows, 1,015 of them from turn 600 on.
 
 | Finding | Evidence | Generator setting |
 | --- | --- | --- |
 | Rows get harder, then level off around turn 200-260. 1-wide blocks go from about 42% to 19%, 3- and 4-wide from about 22% to 47%. | Strong | `schedule` |
+| **Rows get harder again from about turn 600.** 3-wide goes from about 27% to 33%, 2-wide from 33% to 28%, 1-wide from 19% to 15%. On the same boards, real rows were worse than simulated ones (which stayed level) by 7.7 ± 1.4 turns of value; before turn 600 there was no difference. | Good: 1,015 rows, seen in all 4 trial games that got there. Unsure: the shape. It looks strongest at 600-700, and may ease off after | `schedule.lastStage`, since 26 December. No model has been trained with it yet |
 | One gap in about 58% of rows, otherwise two, and this doesn't change over time. Gaps favour the edges, and pairs sit side by side about half the time. | Strong | `emptyLayouts` |
 | A run of 2-4 free cells is mostly filled by one block. | Strong | `exactFitBonus` |
 | A dog (bomb) comes about every 24 rows pushed, the first around turn 21. | Strong: 103 of 105 gaps are within one row of 24 or a multiple of it (a dog in between went off unseen) | `bombGaps`, `firstBombTurn` |
@@ -38,7 +39,7 @@ three attempts.
 **Not known yet**
 
 - Whether a restart moves the dog or gift schedule.
-- Whether anything changes after turn 600 or so.
+- Whether rows ease off again after turn 700 (only 470 rows so far).
 - How often a gift box gives a Little Bell: 6 of 16 destroyed gifts so far (three games). Every free bell came in
   the turn a gift was destroyed; it is not a fixed number of points.
 - When gifts come: in the longest game about every 30-32 rows (turns 28, 58, 120, 150, 181, 212, 242, 274, 303,

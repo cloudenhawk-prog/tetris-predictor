@@ -8,7 +8,7 @@ as we know them: [game-findings.md](game-findings.md). The event ends 27 Decembe
 The training computer does all training and long tests; the main computer writes the code and plays. Never replace
 `weights.json`: the main computer switches models after testing. `W` below is `src/infrastructure/puzzle/value-network`.
 
-## Now: which model spends the least on Recoil's board (about an hour)
+## Now: which model spends the least on Recoil's board (an hour or two)
 
 All three models reach 56,000 in every simulated session, so compare what they **spend**: the turns played, plus 13 for
 each restart and 130 for each bell ("total cost" in the output, lower is better). These games continue Recoil's real
@@ -21,8 +21,19 @@ npm run evaluate-bells -- --from recordings/2026-12-25T14-02-16Z-xlhn.json --bel
 npm run evaluate-bells -- --from recordings/2026-12-25T14-02-16Z-xlhn.json --bells 4 --attempts 1 --games 44 --weights src/infrastructure/puzzle/value-network/weights.json
 ```
 
-Run them one after another, in this order; the first is the quickest. Put the output lines here and push after each one.
-The engine changed since last night (a nearly empty board is topped up to three rows), so older results don't compare.
+Then the restart price. It's an input of the priced model, so telling it a lower price makes it restart sooner, without
+training. The total cost still counts every restart as 13, so the lowest total shows whether it restarts too rarely
+(8 or 10 wins) or too often (16 or 20 wins):
+
+```
+npm run evaluate-bells -- --from recordings/2026-12-25T14-02-16Z-xlhn.json --bells 4 --attempts 1 --games 88 --weights src/infrastructure/puzzle/value-network/weights-candidate-priced.json --restart-price 8
+```
+
+The same with 10, 13, 16 and 20. Same seeds each time, so the differences count more than the ± suggests.
+
+Run everything one after another, in this order; the priced runs are the quickest. Put the output lines here and push after each one.
+The simulator changed since last night (rows get harder from turn 600, as in the real game, and a nearly empty board is
+topped up to three rows), so older results don't compare. If you already ran some of this, pull and run it again.
 Last night's sessions by the same measure, whole rounds: `late` about 1,307, `priced` 1,325, `weights.json` 1,343.
 That's too close to call.
 

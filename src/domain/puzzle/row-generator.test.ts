@@ -37,7 +37,8 @@ describe("generateRow", () => {
     expect(difficultyProgress(0, schedule)).toBe(0);
     expect(difficultyProgress(schedule.rampEndTurn + 100, schedule)).toBe(1);
     expect(widthWeightsAt(0, schedule)).toEqual(schedule.earlyWidthWeights);
-    expect(widthWeightsAt(10_000, schedule)).toEqual(schedule.lateWidthWeights);
+    expect(widthWeightsAt(599, schedule)).toEqual(schedule.lateWidthWeights);
+    expect(widthWeightsAt(600, schedule)).toEqual(schedule.lastStage?.widthWeights);
 
     const meanWidth = (turn: number) => {
       const rng = createRng(11);

@@ -26,6 +26,8 @@ export interface DifficultySchedule {
   rampEndTurn: number;
   earlyWidthWeights: WidthWeights;
   lateWidthWeights: WidthWeights;
+  /** Another step up, late in a round: these weights from this turn on. */
+  lastStage?: { fromTurn: number; widthWeights: WidthWeights };
 }
 
 export interface RowGenerationConfig {
@@ -65,6 +67,7 @@ export const DEFAULT_ROW_GENERATION: RowGenerationConfig = {
     rampEndTurn: 257,
     earlyWidthWeights: [0.407, 0.349, 0.117, 0.128],
     lateWidthWeights: [0.046, 0.302, 0.266, 0.385],
+    lastStage: { fromTurn: 600, widthWeights: [0.012, 0.179, 0.385, 0.424] },
   },
   bombRowChance: 1 / 24,
   firstBombTurn: 21,
@@ -126,6 +129,7 @@ export function difficultyProgress(turn: number, schedule: DifficultySchedule): 
 }
 
 export function widthWeightsAt(turn: number, schedule: DifficultySchedule): WidthWeights {
+  if (schedule.lastStage && turn >= schedule.lastStage.fromTurn) return schedule.lastStage.widthWeights;
   const t = difficultyProgress(turn, schedule);
   const [a, b] = [schedule.earlyWidthWeights, schedule.lateWidthWeights];
   return [0, 1, 2, 3].map((i) => (a[i] ?? 0) * (1 - t) + (b[i] ?? 0) * t) as unknown as WidthWeights;

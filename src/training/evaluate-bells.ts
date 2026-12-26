@@ -68,6 +68,8 @@ const { values: args } = parseArgs({
     goal: { type: "string", default: "56000" },
     /** Continue this real game from its last board, instead of whole rounds (use with --attempts 1). */
     from: { type: "string" },
+    /** Restart price a priced model is told, to restart sooner (lower) or later. The total cost still counts the real price. */
+    "restart-price": { type: "string", default: String(RESTART_PRICE) },
     /** Internal: play these `rules/seed` jobs and print one JSON line per session. */
     jobs: { type: "string" },
   },
@@ -96,6 +98,9 @@ function lastBoard(path: string) {
   const dog = nextDogTurn(turns, turn);
   return { board: last.boardAfter, turn, score, nextDog: dog === null ? undefined : turn + rowsUntilDog(dog, turn) };
 }
+
+const TOLD_PRICE = Number(args["restart-price"]);
+if (!(TOLD_PRICE > 0)) throw new Error("--restart-price must be above 0");
 
 interface Session {
   rules: Rules;
@@ -171,7 +176,7 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
         if (isRefillRequired(blocks, false)) break;
 
         if (rules === "three-way") {
-          const conditions = { restart: RESTART_PRICE, bell: bellAllowed ? BELL_PRICE : null, nextDog };
+          const conditions = { restart: TOLD_PRICE, bell: bellAllowed ? BELL_PRICE : null, nextDog };
           model.conditions = conditions;
           const choice = chooseThreeWay(blocks, incoming, turn, model, conditions, newSeed(), planner);
           if (choice?.kind === "bell") {
@@ -289,7 +294,7 @@ if (args.jobs) {
   const output = await Promise.all(
     Array.from({ length: workers }, async (_, w) => {
       const own = jobs.filter((_, i) => i % workers === w).join(",");
-      const script = [fileURLToPath(import.meta.url), "--jobs", own, "--weights", args.weights, "--rounds", args.rounds, "--min-rounds", args["min-rounds"], "--bells", args.bells, "--attempts", args.attempts, "--goal", args.goal, ...(args.from ? ["--from", args.from] : [])];
+      const script = [fileURLToPath(import.meta.url), "--jobs", own, "--weights", args.weights, "--rounds", args.rounds, "--min-rounds", args["min-rounds"], "--bells", args.bells, "--attempts", args.attempts, "--goal", args.goal, "--restart-price", args["restart-price"], ...(args.from ? ["--from", args.from] : [])];
       const child = spawn(process.execPath, [...process.execArgv, ...script], { stdio: ["ignore", "pipe", "inherit"] });
       let text = "";
       child.stdout.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
@@ -301,7 +306,7 @@ if (args.jobs) {
   const sessions = output.join("").trim().split("\n").map((line) => JSON.parse(line) as Session);
   console.log(
     `${args.weights}: ${seeds.length} sessions per rule set (seeds ${seeds[0]}-${seeds.at(-1)}), ${args.bells} bells, ${args.attempts} rounds,` +
-      ` search ${args["min-rounds"]}-${args.rounds} rounds, ${((Date.now() - started) / 60_000).toFixed(1)} min`,
+      ` search ${args["min-rounds"]}-${args.rounds} rounds, told restart price ${TOLD_PRICE}, ${((Date.now() - started) / 60_000).toFixed(1)} min`,
   );
   for (const setting of settings) {
     const own = sessions.filter((s) => s.rules === setting);
