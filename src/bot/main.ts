@@ -833,8 +833,8 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     if (shown) log(`The board still shows the previous game's score (${shown}): counting it as 0 until the first rows are destroyed`);
   }
   if (args.resume && !args["dry-run"] && !args["no-record"]) {
-    recording = BotRecording.resumeLatest(RECORDINGS_DIR, turn, SERIAL);
-    if (!recording) stop(`--resume: no unfinished recording from ${SERIAL} in ${RECORDINGS_DIR} to continue.`);
+    recording = BotRecording.resumeLatest(RECORDINGS_DIR, turn, SERIAL, args.trial);
+    if (!recording) stop(`--resume: no unfinished ${args.trial ? "trial game" : "real round"} from ${SERIAL} in ${RECORDINGS_DIR} to continue.`);
     turn = recording.nextTurn;
     log(`Continuing ${recording.path} at turn ${turn}`);
     recording.noteModel(turn, MODEL_FILE, MODEL_ID);

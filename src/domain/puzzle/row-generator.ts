@@ -148,14 +148,15 @@ function pickWeighted(rng: Rng, weights: readonly number[]): number {
 export class BombClock {
   private next: number;
 
-  /** A game from the start, or (startTurn > 0) one joined at a random point between two bombs. */
+  /** A game from the start, or (startTurn > 0) one joined at a random point between two bombs, or at `next` when known. */
   constructor(
     private readonly rng: Rng,
     private readonly config: RowGenerationConfig = DEFAULT_ROW_GENERATION,
     startTurn = 0,
+    next?: number,
   ) {
     const gap = this.gap();
-    this.next = startTurn > 0 ? startTurn + Math.floor(rng() * gap) : config.firstBombTurn + gap - 24;
+    this.next = next ?? (startTurn > 0 ? startTurn + Math.floor(rng() * gap) : config.firstBombTurn + gap - 24);
   }
 
   private gap(): number {

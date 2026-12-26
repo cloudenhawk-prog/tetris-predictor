@@ -112,8 +112,10 @@ export class BotRecording {
   /**
    * Continues the newest recording in `dir` (after the bot stopped mid-game, e.g. for a
    * split): appends a "resumed" event. Null when there's none or it ended with a lost game.
+   * `trial` picks the newest trial game or the newest real round: a paused real round stays
+   * open while trials are played on the same device.
    */
-  static resumeLatest(dir: string, turn: number, device?: string): BotRecording | null {
+  static resumeLatest(dir: string, turn: number, device?: string, trial = false): BotRecording | null {
     let files: string[];
     try {
       files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
@@ -123,7 +125,7 @@ export class BotRecording {
     // The newest recording from the same device (recordings from before `device` was saved match any).
     const session = files
       .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as RecordingSession)
-      .filter((r) => r.source === "bot" && (!device || !r.device || r.device === device))
+      .filter((r) => r.source === "bot" && (!device || !r.device || r.device === device) && (r.trialMode === true) === trial)
       .at(-1);
     if (!session || session.turns.at(-1)?.lost) return null;
     return new BotRecording(dir, null, turn, null, session);

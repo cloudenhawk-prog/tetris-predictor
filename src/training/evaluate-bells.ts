@@ -12,6 +12,7 @@
  * - `three-way`: the model weighs playing, a restart and a bell by their prices (docs/next-model.md);
  *   only for models trained with prices, and their default.
  * - `none`: bells only, on a lost board.
+ * `--from recording.json` continues a real game from its last board, to compare what each model spends.
  * From 56,000 on nothing is spent. Use the same `--first-seed` to compare models.
  */
 import { spawn } from "node:child_process";
@@ -20,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { cpus } from "node:os";
 import { parseArgs } from "node:util";
 import { type Block, HOLD, type RowCell, isRefillRequired, resolvePlayerMove, settle, splitBlock } from "@/domain/puzzle/engine";
-import { BombClock, DEFAULT_ROW_GENERATION, createRng, generateRow } from "@/domain/puzzle/row-generator";
+import { BombClock, DEFAULT_ROW_GENERATION, createRng, generateRow, rowsUntilDog } from "@/domain/puzzle/row-generator";
 import { DEFAULT_PLANNER_OPTIONS } from "@/application/puzzle/planning/move-planner";
 import { type MoveSearchOptions, type SearchedMove, bestRescueSplit, searchMoves } from "@/application/puzzle/planning/move-search";
 import { BELL_PRICE, RESTART_PRICE } from "@/application/puzzle/planning/prices";
@@ -43,7 +44,10 @@ import {
   restartsNeeded,
   shouldRestart,
 } from "@/bot/reload";
+import { nextDogTurn } from "@/bot/three-way";
+import type { RecordingSession } from "@/features/puzzle/recording/game-recording";
 import { refillUntilPlayable } from "@/training/game-simulation";
+import { type RealBoard, toBlocks } from "@/training/real-boards";
 import { NeuralBoardValueModel, type ValueNetworkFile } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 
 const { values: args } = parseArgs({
@@ -62,6 +66,8 @@ const { values: args } = parseArgs({
     attempts: { type: "string", default: "3" },
     /** Points that count as reached; lower it for a quick check. */
     goal: { type: "string", default: "56000" },
+    /** Continue this real game from its last board, instead of whole rounds (use with --attempts 1). */
+    from: { type: "string" },
     /** Internal: play these `rules/seed` jobs and print one JSON line per session. */
     jobs: { type: "string" },
   },
@@ -72,13 +78,24 @@ const RULES: Record<Rules, string> = { bot: "today's bot rules", "three-way": "t
 
 /** Real games score about 47.4 points per turn (45,476 in 959 turns). */
 const POINTS_PER_TURN = 47.4;
-const GOAL_TURNS = Math.ceil(Number(args.goal) / POINTS_PER_TURN);
+const FROM = args.from ? lastBoard(args.from) : null;
+const GOAL_TURNS = (FROM?.turn ?? 0) + Math.ceil((Number(args.goal) - (FROM?.score ?? 0)) / POINTS_PER_TURN);
 const MAX_SPLITS_PER_TURN = 3;
 /** Restarts on one turn, standing for "no limit" (a row that fits nearly always comes well before). */
 const MAX_RESTARTS_PER_TURN = 1000;
 /** Measured in real games. */
 const SECONDS_PER_TURN = 12;
 const SECONDS_PER_RESTART = 136;
+
+/** Where a recorded game stands: its last board, turn, score and next dog. */
+function lastBoard(path: string) {
+  const { turns } = JSON.parse(readFileSync(path, "utf8")) as RecordingSession;
+  const last = turns.at(-1)!;
+  const turn = last.turn + 1 + (last.refillPushes ?? 0);
+  const score = [...turns].reverse().find((t) => t.scoreAfter != null)?.scoreAfter ?? 0;
+  const dog = nextDogTurn(turns, turn);
+  return { board: last.boardAfter, turn, score, nextDog: dog === null ? undefined : turn + rowsUntilDog(dog, turn) };
+}
 
 interface Session {
   rules: Rules;
@@ -118,8 +135,8 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
   for (let round = 0; round < Number(args.attempts); round++) {
     // The same games for all rules and models: the rows come from the seed and round alone.
     const rng = createRng(seed * 31 + round);
-    const bombs = new BombClock(rng, rows);
-    let { blocks, turn, lost } = refillUntilPlayable([], 0, rng, rows, bombs);
+    const bombs = new BombClock(rng, rows, FROM?.turn ?? 0, FROM?.nextDog);
+    let { blocks, turn, lost } = refillUntilPlayable(FROM ? toBlocks({ turn: FROM.turn, blocks: FROM.board as RealBoard["blocks"] }) : [], FROM?.turn ?? 0, rng, rows, bombs);
     let firstBell: number | null = null;
     /** The turns of this round's restarts. */
     let restartTurns: number[] = [];
@@ -238,7 +255,7 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
     }
     if (round === 0) session.firstBell = firstBell ?? turn;
     session.rounds.push(Math.min(turn, GOAL_TURNS));
-    session.turns += turn;
+    session.turns += turn - (FROM?.turn ?? 0);
     if (turn >= GOAL_TURNS) break;
   }
   return session;
@@ -272,7 +289,7 @@ if (args.jobs) {
   const output = await Promise.all(
     Array.from({ length: workers }, async (_, w) => {
       const own = jobs.filter((_, i) => i % workers === w).join(",");
-      const script = [fileURLToPath(import.meta.url), "--jobs", own, "--weights", args.weights, "--rounds", args.rounds, "--min-rounds", args["min-rounds"], "--bells", args.bells, "--attempts", args.attempts, "--goal", args.goal];
+      const script = [fileURLToPath(import.meta.url), "--jobs", own, "--weights", args.weights, "--rounds", args.rounds, "--min-rounds", args["min-rounds"], "--bells", args.bells, "--attempts", args.attempts, "--goal", args.goal, ...(args.from ? ["--from", args.from] : [])];
       const child = spawn(process.execPath, [...process.execArgv, ...script], { stdio: ["ignore", "pipe", "inherit"] });
       let text = "";
       child.stdout.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));
@@ -288,11 +305,14 @@ if (args.jobs) {
   );
   for (const setting of settings) {
     const own = sessions.filter((s) => s.rules === setting);
-    const best = own.map((s) => Math.max(...s.rounds) * POINTS_PER_TURN);
+    const best = own.map((s) => (FROM?.score ?? 0) + (Math.max(...s.rounds) - (FROM?.turn ?? 0)) * POINTS_PER_TURN);
     const reached = own.filter((s) => Math.max(...s.rounds) >= GOAL_TURNS).length;
     const hours = own.map((s) => (s.turns * SECONDS_PER_TURN + (s.restarts + s.early) * SECONDS_PER_RESTART) / 3600);
+    // What it all cost in turns: the measure to compare models by, among those that reach the goal.
+    const cost = own.map((s) => s.turns + (s.restarts + s.early) * RESTART_PRICE + s.bells * BELL_PRICE);
     console.log(
       `  ${RULES[setting].padEnd(18)} goal ${reached}/${own.length} (${Math.round((100 * reached) / own.length)}%),` +
+        ` total cost ${Math.round(mean(cost))} ± ${Math.round(stderr(cost))} turns,` +
         ` best round ${Math.round(mean(best))} ± ${Math.round(stderr(best))},` +
         ` ${mean(own.map((s) => s.bells)).toFixed(1)} bells, ${mean(own.map((s) => s.restarts)).toFixed(1)} restarts on lost boards + ${mean(own.map((s) => s.early)).toFixed(1)} early,` +
         ` ${mean(own.map((s) => s.rounds.length)).toFixed(1)} rounds, ${mean(hours).toFixed(1)} hours of play; first bell at turn ${Math.round(mean(own.map((s) => s.firstBell)))}`,

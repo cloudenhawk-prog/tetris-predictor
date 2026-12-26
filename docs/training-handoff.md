@@ -1,11 +1,30 @@
 # Model training: status and next run
 
-**Status (26 December 2026, morning): "Tonight" is done; results under its list. `weights-candidate-priced.json` is ready to test.** It
+**Status (26 December 2026, afternoon): one more comparison to run, "Now" below. No training.** Last night's
+results are under "Tonight". This
 replaces the older steps 0, 1 and 3 further down. What it is and why: [next-model.md](next-model.md). The game's rules
 as we know them: [game-findings.md](game-findings.md). The event ends 27 December at 22:00.
 
 The training computer does all training and long tests; the main computer writes the code and plays. Never replace
 `weights.json`: the main computer switches models after testing. `W` below is `src/infrastructure/puzzle/value-network`.
+
+## Now: which model spends the least on Recoil's board (about an hour)
+
+All three models reach 56,000 in every simulated session, so compare what they **spend**: the turns played, plus 13 for
+each restart and 130 for each bell ("total cost" in the output, lower is better). These games continue Recoil's real
+round from its last board (turn 773, 36,692 points) with the 4 bells it may still use.
+
+```
+git pull
+npm run evaluate-bells -- --from recordings/2026-12-25T14-02-16Z-xlhn.json --bells 4 --attempts 1 --games 44 --weights src/infrastructure/puzzle/value-network/weights-candidate-priced.json
+npm run evaluate-bells -- --from recordings/2026-12-25T14-02-16Z-xlhn.json --bells 4 --attempts 1 --games 44 --weights src/infrastructure/puzzle/value-network/weights-candidate-late.json
+npm run evaluate-bells -- --from recordings/2026-12-25T14-02-16Z-xlhn.json --bells 4 --attempts 1 --games 44 --weights src/infrastructure/puzzle/value-network/weights.json
+```
+
+Run them one after another, in this order; the first is the quickest. Put the output lines here and push after each one.
+The engine changed since last night (a nearly empty board is topped up to three rows), so older results don't compare.
+Last night's sessions by the same measure, whole rounds: `late` about 1,307, `priced` 1,325, `weights.json` 1,343.
+That's too close to call.
 
 ## Tonight
 

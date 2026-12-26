@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -27,6 +27,18 @@ describe("bot recording", () => {
     const move = { blockId: mover.id, delta: -1 };
     expect(unseenDog(before, move, next, after)?.map((c) => c.bomb === true)).toEqual([true, false, false]);
     expect(unseenDog(before, move, next, before)).toBeNull();
+  });
+
+  it("continues the paused real round, not a trial played after it on the same device", () => {
+    const dir = mkdtempSync(join(tmpdir(), "bot-rec-"));
+    dirs.push(dir);
+    const save = (id: string, trialMode: boolean | null) =>
+      writeFileSync(join(dir, `${id}.json`), JSON.stringify({ ...new BotRecording(dir, trialMode, 0, 0, undefined, "a").session, id }));
+    save("8-real", false);
+    save("9-trial", true);
+    expect(BotRecording.resumeLatest(dir, 0, "a")?.path).toBe(join(dir, "8-real.json"));
+    expect(BotRecording.resumeLatest(dir, 0, "a", true)?.path).toBe(join(dir, "9-trial.json"));
+    expect(BotRecording.resumeLatest(dir, 0, "b")).toBeNull();
   });
 
   it("writes turns with simulated clears, the score and the stop reason", () => {
