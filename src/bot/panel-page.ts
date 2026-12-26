@@ -58,6 +58,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
   .chip.watch { background: var(--warn-soft); color: var(--warn); } .chip.high { background: var(--danger-soft); color: var(--danger); }
   .chip.very { background: var(--accent); color: var(--bg, #fff); }
   .stat .label { color: var(--muted); font-size: 12px; }
+  body.is-priced .classic, body:not(.is-priced) .priced { display: none !important; }
   .stat .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
   div.danger { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); }
   .danger.watch { background: var(--warn-soft); } .danger.high { background: var(--danger-soft); }
@@ -158,10 +159,13 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <div class="stats">
         <div class="stat"><div class="label">Turn</div><div class="value" id="turn">-</div></div>
         <div class="stat"><div class="label">Score</div><div class="value" id="score">-</div></div>
-        <div class="stat"><div class="label">Rows to go (est.)</div><div class="value" id="rowsLeft">-</div></div>
-        <div class="stat"><div class="label">Lost futures</div><div class="value" id="risk">-</div></div>
+        <div class="stat classic"><div class="label">Rows to go (est.)</div><div class="value" id="rowsLeft">-</div></div>
+        <div class="stat classic"><div class="label">Lost futures</div><div class="value" id="risk">-</div></div>
+        <div class="stat priced"><div class="label">Restarts this round</div><div class="value" id="restarts">-</div></div>
+        <div class="stat priced"><div class="label">Little Bells left</div><div class="value" id="bellsLeft">-</div></div>
       </div>
       <div class="danger" id="danger"><div class="level" id="dangerLevel">-</div><div class="why" id="dangerWhy">Waiting for the first move.</div></div>
+      <div class="hint priced" id="weighed"></div>
     </div>
     <div class="card">
       <h2>Prediction settings</h2>
@@ -169,23 +173,24 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <div class="setting"><label>Lookahead</label><div class="dual" id="depth" data-min="1" data-max="6"><div class="track"><div class="fill"></div></div><input type="range" class="lo" min="1" max="6" step="1" aria-label="Lookahead when calm"><input type="range" class="hi" min="1" max="6" step="1" aria-label="Lookahead in danger"><div class="ticks"><div class="now"></div></div></div><output id="depthOut"></output></div>
       <div class="setting"><label>Candidates</label><div class="dual" id="candidates" data-min="2" data-max="12"><div class="track"><div class="fill"></div></div><input type="range" class="lo" min="2" max="12" step="1" aria-label="Candidates when calm"><input type="range" class="hi" min="2" max="12" step="1" aria-label="Candidates in danger"><div class="ticks"><div class="now"></div></div></div><output id="candidatesOut"></output></div>
       <div class="hint"><b style="color:var(--accent)">Left handle</b>: used when Very safe. <b style="color:var(--warn)">Right handle</b>: from Watch on. In between while Safe. Handles together: a fixed value. The tick is what the current move uses. Applies from the next move.</div>
-      <div class="setting" style="grid-template-columns: 110px 1fr;"><label>When a split is needed</label>
+      <div class="setting" style="grid-template-columns: 110px 1fr;"><label><span class="classic">When a split is needed</span><span class="priced">Little Bells</span></label>
         <div class="seg-ctl" id="onSplit">
-          <button data-v="ask">Ask me</button><button data-v="split">Always split</button><button data-v="rescue">Only to survive</button><button data-v="play">Never split</button>
+          <button data-v="ask">Ask me</button><button data-v="split" class="classic">Always split</button><button data-v="rescue"><span class="classic">Only to survive</span><span class="priced">When worth it</span></button><button data-v="play"><span class="classic">Never split</span><span class="priced">Never</span></button>
         </div>
       </div>
       <div class="hint" id="onSplitHint"></div>
       <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="keepBells">Always keep this many Little Bells</label><input type="number" id="keepBells" min="0" max="99" step="1"></div>
-      <h2 style="margin-top:14px">When no move survives, or soon won't</h2>
-      <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="bellWorth">Restarts a Little Bell is worth (0 = never restart)</label><input type="number" id="bellWorth" min="0" max="99" step="1"></div>
+      <h2 style="margin-top:14px"><span class="classic">When no move survives, or soon won't</span><span class="priced">Restarts and target</span></h2>
+      <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="bellWorth"><span class="classic">Restarts a Little Bell is worth (0 = never restart)</span><span class="priced">Restarts a Little Bell is worth (higher: fewer bells, 0: no restarts at all)</span></label><input type="number" id="bellWorth" min="0" max="99" step="1"></div>
       <div class="setting" style="grid-template-columns: 1fr 90px;"><label for="targetScore">Target score: from here, no bells and few restarts (0 = none)</label><input type="number" id="targetScore" min="0" max="999999" step="1000"></div>
       <div class="setting" style="grid-template-columns: 1fr 90px;"><label for="restartsAfterTarget">Restarts per board from the target score on (0 = none)</label><input type="number" id="restartsAfterTarget" min="0" max="99" step="1"></div>
-      <div class="hint">A restart gives the same board a new Next Row in about 2 minutes. The bot restarts first, also before a board is lost, when that makes the next turns easier. It uses a bell only when no move survives and restarts would take more than this number, counting those of the last 10 turns. When no bell may be used, restarts have no limit.</div>
+      <div class="hint priced">The model chooses on every board: play on, restart for a new Next Row (about 2 minutes), or use a bell. It takes whatever looks best after paying for it, so it can also restart before a board is lost. Below the target score it restarts as often as it takes to save a board, and at most 10 times on a board that isn\u2019t lost yet.</div>
+      <div class="hint classic">A restart gives the same board a new Next Row in about 2 minutes. The bot restarts first, also before a board is lost, when that makes the next turns easier. It uses a bell only when no move survives and restarts would take more than this number, counting those of the last 10 turns. When no bell may be used, restarts have no limit.</div>
     </div>
     <div class="card">
       <h2>Move</h2>
       <div id="moveText" style="margin-bottom:8px">-</div>
-      <table><thead><tr><th>Option</th><th>Safety</th><th class="num">Rows to go</th><th class="num">Lost</th></tr></thead><tbody id="ranking"></tbody></table>
+      <table><thead><tr><th>Option</th><th>Safety</th><th class="num"><span class="classic">Rows to go</span><span class="priced" title="Higher is better, 50 is the best. Below 0: likely to need restarts or bells">Value</span></th><th class="num">Lost</th></tr></thead><tbody id="ranking"></tbody></table>
     </div>
     <div class="card">
       <h2>History</h2>
@@ -213,6 +218,14 @@ const SPLIT_HINTS = {
   rescue: "Splits without asking, but only when no move survives otherwise; never early.",
   play: "Never splits, not even to survive: plays the best move anyway.",
   stop: "Stops the bot when a split is needed (set with --on-split stop); early splits are skipped.",
+};
+
+/** For a model that weighs restarts and bells itself: it decides when, these only say what it may do. */
+const BELL_HINTS = {
+  ask: "Asks here before using a bell; the bot waits for your answer.",
+  rescue: "Uses a bell without asking when the model finds it worth its price, or when nothing else saves the board.",
+  play: "Never uses a bell, not even to survive.",
+  stop: SPLIT_HINTS.stop,
 };
 
 /**
@@ -431,12 +444,18 @@ function render(s) {
   const m = lastMove;
   const risk = m && m.samples ? m.losses / m.samples : null;
   $("risk").textContent = risk == null ? "-" : Math.round(risk * 100) + "%";
+  document.body.classList.toggle("is-priced", Boolean(s.priced));
+  $("restarts").textContent = s.restarts;
+  $("bellsLeft").textContent = s.bellsLeft ?? "-";
+  const w = s.weighed;
+  $("weighed").textContent = !w ? "" : "This board (higher is better): playing on " + (w.play == null ? "loses" : w.play.toFixed(0)) + ", a restart " + (w.restart == null ? "isn't allowed now" : w.restart.toFixed(0) + " after paying for it") + ".";
   $("rowsLeft").textContent = m ? fmtRows(rowsToGo(m.value)) : "-";
   const safety = safetyOf(m);
   $("danger").className = "danger " + (safety ? (safety.cls === "very" ? "" : safety.cls) : "");
   $("dangerLevel").textContent = safety ? safety.label : "-";
   $("dangerWhy").textContent = !m ? "Waiting for the first move." :
     (m.lost ? "Every move loses to the Next Row. " :
+      s.priced ? "Value " + m.value.toFixed(1) + " (50 is the best). " :
       rowsToGo(m.value) === Infinity ? "The model sees no end in sight (value " + m.value.toFixed(1) + "). " :
       "The model expects about " + Math.round(rowsToGo(m.value)) + " more rows (value " + m.value.toFixed(1) + "). ") +
     (risk == null ? "" : risk === 0 ? "None of its simulated futures lost." : Math.round(risk * 100) + "% of its simulated futures lost.") +
@@ -444,8 +463,10 @@ function render(s) {
 
   renderBoard(s);
   for (const id of ["thinkMs", "depth", "candidates"]) setDual(id, s.settings[id], s.strength ? s.strength[id] : null);
-  for (const b of $("onSplit").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === s.settings.onSplit);
-  $("onSplitHint").textContent = SPLIT_HINTS[s.settings.onSplit];
+  // To a model that decides itself, "always split" is the same as "when worth it".
+  const bellMode = s.priced && s.settings.onSplit === "split" ? "rescue" : s.settings.onSplit;
+  for (const b of $("onSplit").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === bellMode);
+  $("onSplitHint").textContent = (s.priced ? BELL_HINTS : SPLIT_HINTS)[bellMode];
   for (const id of ["keepBells", "bellWorth", "targetScore", "restartsAfterTarget"]) if (document.activeElement !== $(id)) $(id).value = s.settings[id];
 
   const stopped = s.status === "stopped";
@@ -476,7 +497,7 @@ function render(s) {
   $("ranking").innerHTML = rows.map((m, i) => {
     const sf = safetyOf(m);
     return '<tr class="' + (i === 0 ? "best" : "") + '" title="value ' + m.value.toFixed(1) + ", " + m.samples + ' simulated futures"><td>' + m.text +
-      '</td><td><span class="chip ' + sf.cls + '">' + sf.label + '</span></td><td class="num">' + (m.lost ? "-" : fmtRows(rowsToGo(m.value))) +
+      '</td><td><span class="chip ' + sf.cls + '">' + sf.label + '</span></td><td class="num">' + (m.lost ? "-" : s.priced ? m.value.toFixed(0) : fmtRows(rowsToGo(m.value))) +
       '</td><td class="num">' + (m.lost ? "-" : m.samples ? Math.round((m.losses / m.samples) * 100) + "%" : "-") + "</td></tr>";
   }).join("") + '<tr><td colspan="4"></td></tr>'.repeat(6 - rows.length);
   renderChart(s.history, s.bells || []);
@@ -499,7 +520,7 @@ for (const id of ["thinkMs", "depth", "candidates"]) {
   }
 }
 for (const id of ["keepBells", "bellWorth", "targetScore", "restartsAfterTarget"]) $(id).addEventListener("change", (e) => { if (e.target.value !== "") post("/settings", { [id]: +e.target.value }); });
-$("onSplit").addEventListener("click", (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) post("/settings", { onSplit: v }); });
+$("onSplit").addEventListener("click", (e) => { const b = e.target.closest("button"); const v = b && b.dataset.v; if (v) post("/settings", { onSplit: v }); });
 $("pauseBtn").addEventListener("click", () => post(state && state.paused ? "/resume" : "/pause"));
 $("stopBtn").addEventListener("click", () => { if (confirm("Stop the bot? It finishes its move, saves the recording and exits. Continue later with --resume.")) post("/stop"); });
 $("question").addEventListener("click", (e) => { const a = e.target.dataset && e.target.dataset.answer; if (a && state && state.question) post("/answer", { id: state.question.id, answer: a }); });

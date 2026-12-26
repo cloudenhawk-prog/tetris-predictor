@@ -90,6 +90,13 @@ export interface PanelState {
   strength: Strength | null;
   /** The model in use and its safety thresholds (for the panel's levels). */
   model: string;
+  /** The model weighs playing on, restarts and bells itself (bot/three-way.ts): the page shows what applies then. */
+  priced: boolean;
+  /** What such a model thinks of this board: playing on, and a restart with its price taken off (null: not allowed now). */
+  weighed: { play: number | null; restart: number | null } | null;
+  /** Restarts for a new Next Row this round. */
+  restarts: number;
+  bellsLeft: number | null;
   thresholds: SafetyThresholds;
   /** The engine's frames of the chosen move, animated in the panel (null when there's none). */
   preview: PreviewFrame[] | null;
@@ -141,6 +148,10 @@ export class Control {
       thinkMsUsed: null,
       strength: null,
       model: "",
+      priced: false,
+      weighed: null,
+      restarts: 0,
+      bellsLeft: null,
       thresholds: DEFAULT_THRESHOLDS,
       preview: null,
       previewId: 0,

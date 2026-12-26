@@ -412,7 +412,7 @@ const model = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync(args.weight
 const { thresholds, calibrated } = thresholdsFor(args.weights);
 const MODEL_FILE = basename(args.weights);
 const MODEL_ID = modelId(args.weights);
-control.update({ model: MODEL_FILE, thresholds });
+control.update({ model: MODEL_FILE, thresholds, priced: model.priced });
 const isBomb = isDog;
 const scores = new ScoreReader();
 const RECORDINGS_DIR = "recordings";
@@ -1069,6 +1069,9 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       board: blocks.map(toPanelBlock),
       next: next.map((c) => [c.col, c.w]),
       nextOptions: options.length,
+      weighed: model.priced ? { play: quickValue, restart: conditions.restart === null ? null : model.evaluate(blocks, turn) - conditions.restart } : null,
+      restarts: recording?.session.events.filter((e) => e.type === "reload").length ?? 0,
+      bellsLeft,
       move: null,
       ranking: [],
       preview: null,
