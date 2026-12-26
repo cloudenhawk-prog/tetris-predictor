@@ -9,7 +9,8 @@ details are in the code and git. The game itself: [game-findings.md](game-findin
 1. 56,000 points in a single round (about 1,180 turns), within 3 rounds and 10 Little Bells.
 2. After that: more rounds without any bells, for total score and to save bells for the next event.
 
-The current event ends 27 December 2026 at 22:00.
+**First live 56,000 on 26 December 2026**, by the priced model on Recoil: turn 1,171, 4 bells, about 65 restarts, 6.5 hours of
+play. One round, so not yet a sign of how often it works. The current event ends 27 December 2026 at 22:00.
 
 ## Models
 
@@ -36,12 +37,12 @@ goal no longer separates the models.
 
 ## Concerns
 
-- **It may restart too late.** On Recoil, turns 850-857 brought eight wide rows and the stack went from 6 to 9 rows,
+- **It may restart too late.** On Recoil, turns 850-857 brought eight big rows (only 3- and 4-wide boxes) and the stack went from 6 to 9 rows,
   followed by 5 restarts on one board. Turn 854 looked like the moment to restart: about 40% of other rows were
   clearly better, but playing on won, -13.8 against -20.3. One case, not proof.
-- **Likely cause: practice had the wrong rows late in a round.** Real rows come in stages, with hard stretches at turns
-  590-680, 740-780 and 820-880. The generator now follows them, and balances rows as the game does ([game-findings.md](game-findings.md)), but no model has
-  trained on it. Comparisons made before that change (26 December, evening) used the old rows.
+- **Likely cause: practice had the wrong rows late in a round.** Real rows get bigger from turn 400, most at
+  590-680 (10 games). From 680 it seems to go up and down, but that is a hypothesis from 3 games. The generator now
+  follows this loosely and balances rows ([game-findings.md](game-findings.md)), but no model has trained on it. Comparisons made before that change (26 December, evening) used the old rows.
 - **The network can't see the stages.** Past turn 257 its only input for the turn stays the same, so it can't know that a
   hard stretch is coming.
 - **Bells don't seem to be the cause.** Replaying Recoil's 258 turns from turn 600 with other prices: 15 restarts now,
@@ -55,7 +56,7 @@ goal no longer separates the models.
 Decide after the comparison in the handoff. In order of expected gain:
 
 1. **Train on the new row generator**, from the priced model. The most important step. Before it,
-   if time allows: let the network see the share of wide rows in this stage and the next, and in the last 6 rows.
+   if time allows: let the network see the share of big rows in this stage and the next, and in the last 6 rows.
 2. **Bells unavailable in more practice games** (80% instead of 50%), so it doesn't lean on them. Keep some with bells.
 3. **Cheaper restarts in more of the practice**, so it learns what restarting early gains.
 4. **A higher price for losing** (`--loss-price`, now 400). Short trial first: too high may mean endless restarts.
