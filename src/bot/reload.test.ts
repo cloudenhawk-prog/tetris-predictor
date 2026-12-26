@@ -77,11 +77,11 @@ describe("bellRow", () => {
     const model = NeuralBoardValueModel.fromFile(JSON.parse(readFileSync("src/infrastructure/puzzle/value-network/weights.json", "utf8")));
     const rows = ["aaaa.bbb", "ccc.ddd.", "eeefff..", "ggg.hhh.", "iii.jjjj", "kkkllll.", "mmm.nnnn", "oooo.ppp", ".qqrrrr."];
     const board = rows.flatMap((line, r) => [...line.matchAll(/([a-z])\1*/g)].map((m) => block(r + 1, m.index, m[0].length)));
-    const rng = createRng(4);
-    const tried = Array.from({ length: 8 }, () => bellRow(board, generateRow(rng, 647, undefined, false), 647, model, 1, 12)).sort((a, b) => a.value - b.value);
-    expect(tried.at(-1)!.value - tried[0]!.value).toBeGreaterThan(3);
-    expect(tried[0]!.better).toBeGreaterThanOrEqual(0.6);
-    expect(tried.at(-1)!.better).toBeLessThan(tried[0]!.better);
+    const row = (...cells: Array<[col: number, w: number]>) => cells.map(([col, w]) => ({ id: newId(), col, w }));
+    const [bad, good] = [row([1, 3], [4, 4]), row([2, 3], [5, 3])].map((next) => bellRow(board, next, 647, model, 1, 48)) as [ReturnType<typeof bellRow>, ReturnType<typeof bellRow>];
+    expect(good.value - bad.value).toBeGreaterThan(3);
+    expect(bad.better).toBeGreaterThanOrEqual(0.6);
+    expect(good.better).toBeLessThan(0.3);
   }, 30_000);
 });
 

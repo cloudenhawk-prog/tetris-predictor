@@ -1,4 +1,5 @@
-import { COLS, type RowCell, newId } from "@/domain/puzzle/engine";
+import { type RowCell, newId } from "@/domain/puzzle/engine";
+import { ROW_LAYOUTS, ROW_STAGES } from "@/domain/puzzle/row-tables";
 
 export type Rng = () => number;
 
@@ -14,20 +15,10 @@ export function createRng(seed: number): Rng {
   };
 }
 
-/** Relative odds of block widths 1, 2, 3 and 4. */
-export type WidthWeights = readonly [number, number, number, number];
-
-/**
- * Difficulty ramps linearly from `earlyWidthWeights` (before `rampStartTurn`)
- * to `lateWidthWeights` (capped from `rampEndTurn` on). A turn is one pushed row.
- */
+/** The turns over which a round gets harder early on. The model only sees how far along this it is. */
 export interface DifficultySchedule {
   rampStartTurn: number;
   rampEndTurn: number;
-  earlyWidthWeights: WidthWeights;
-  lateWidthWeights: WidthWeights;
-  /** Another step up, late in a round: these weights from this turn on. */
-  lastStage?: { fromTurn: number; widthWeights: WidthWeights };
 }
 
 export interface RowGenerationConfig {
@@ -42,33 +33,23 @@ export interface RowGenerationConfig {
   firstBombTurn: number;
   /** Relative odds of the number of rows from one bomb to the next. */
   bombGaps: ReadonlyArray<readonly [rows: number, weight: number]>;
-  /** Relative odds of a row leaving 1 or 2 empty cells (used when `emptyLayouts` is absent). */
-  emptyCellWeights: readonly [one: number, two: number];
+  /** How often each combination of block widths comes, from a turn on; in order of turns. */
+  stages: typeof ROW_STAGES;
+  /** The arrangements of each combination, gaps included. */
+  layouts: typeof ROW_LAYOUTS;
   /**
-   * Relative odds of each set of empty columns (0-based). Replaces `emptyCellWeights` and
-   * uniform positions: the real game favours gaps at the edges and side by side.
+   * Many wide rows (only 3- and 4-wide blocks) make the next one less likely, few make it more likely: each one
+   * above what is normal for the turn, in the last `rows`, takes `strength` off its log odds.
    */
-  emptyLayouts?: ReadonlyArray<readonly [cols: readonly number[], weight: number]>;
-  /**
-   * Odds multiplier for a block that exactly fills the free run it starts (run of 4 or less).
-   * The real game mostly fills a 2-, 3- or 4-cell run with one block. 1 = no preference.
-   */
-  exactFitBonus?: number;
+  balance: { rows: number; strength: number };
 }
 
 /**
- * Based on the findings in docs/game-findings.md: keep the two in step.
- * Fitted to 10 recorded real games (3,503 rows, 25 December 2026) with `npm run calibrate-rows`;
- * check with `npm run compare-rows`. Refit as more games are recorded.
+ * Based on the findings in docs/game-findings.md: keep the two in step. The rows come from the recorded
+ * games (`npm run calibrate-rows`); check them with `npm run compare-rows`.
  */
 export const DEFAULT_ROW_GENERATION: RowGenerationConfig = {
-  schedule: {
-    rampStartTurn: 0,
-    rampEndTurn: 257,
-    earlyWidthWeights: [0.407, 0.349, 0.117, 0.128],
-    lateWidthWeights: [0.046, 0.302, 0.266, 0.385],
-    lastStage: { fromTurn: 600, widthWeights: [0.012, 0.179, 0.385, 0.424] },
-  },
+  schedule: { rampStartTurn: 0, rampEndTurn: 257 },
   bombRowChance: 1 / 24,
   firstBombTurn: 21,
   // From 63 recorded gaps in 7 games; a gap of about 48, 72 or 96 counts as 2-4 gaps with
@@ -78,47 +59,9 @@ export const DEFAULT_ROW_GENERATION: RowGenerationConfig = {
     [24, 71],
     [25, 3],
   ],
-  emptyCellWeights: [0.5, 0.5],
-  exactFitBonus: 3,
-  // Counts of each set of empty columns in the recorded rows, +0.5 so none is impossible.
-  emptyLayouts: [
-    [[0], 458.5],
-    [[0, 1], 207.5],
-    [[0, 2], 9.5],
-    [[0, 3], 61.5],
-    [[0, 4], 78.5],
-    [[0, 5], 68.5],
-    [[0, 6], 21.5],
-    [[0, 7], 136.5],
-    [[1], 116.5],
-    [[1, 2], 11.5],
-    [[1, 3], 11.5],
-    [[1, 4], 4.5],
-    [[1, 5], 11.5],
-    [[1, 6], 6.5],
-    [[1, 7], 8.5],
-    [[2], 177.5],
-    [[2, 3], 73.5],
-    [[2, 4], 6.5],
-    [[2, 5], 36.5],
-    [[2, 6], 4.5],
-    [[2, 7], 77.5],
-    [[3], 211.5],
-    [[3, 4], 107.5],
-    [[3, 5], 10.5],
-    [[3, 6], 9.5],
-    [[3, 7], 93.5],
-    [[4], 241.5],
-    [[4, 5], 94.5],
-    [[4, 6], 14.5],
-    [[4, 7], 74.5],
-    [[5], 140.5],
-    [[5, 6], 35.5],
-    [[5, 7], 9.5],
-    [[6], 137.5],
-    [[6, 7], 223.5],
-    [[7], 528.5],
-  ],
+  stages: ROW_STAGES,
+  layouts: ROW_LAYOUTS,
+  balance: { rows: 6, strength: 0.6 },
 };
 
 /** 0 before the ramp starts, 1 once it is capped. */
@@ -128,11 +71,63 @@ export function difficultyProgress(turn: number, schedule: DifficultySchedule): 
   return Math.min(1, Math.max(0, (turn - schedule.rampStartTurn) / span));
 }
 
-export function widthWeightsAt(turn: number, schedule: DifficultySchedule): WidthWeights {
-  if (schedule.lastStage && turn >= schedule.lastStage.fromTurn) return schedule.lastStage.widthWeights;
-  const t = difficultyProgress(turn, schedule);
-  const [a, b] = [schedule.earlyWidthWeights, schedule.lateWidthWeights];
-  return [0, 1, 2, 3].map((i) => (a[i] ?? 0) * (1 - t) + (b[i] ?? 0) * t) as unknown as WidthWeights;
+/** The odds of each combination of block widths at `turn`. */
+export function mixesAt(turn: number, stages: RowGenerationConfig["stages"]): Readonly<Record<string, number>> {
+  let mixes = stages[0]!.mixes;
+  for (const stage of stages) if (stage.fromTurn <= turn) mixes = stage.mixes;
+  return mixes;
+}
+
+const isWide = (mix: string) => !/[12]/.test(mix);
+const wideShares = new WeakMap<object, number>();
+/** Share of rows with only 3- and 4-wide blocks among `mixes`. */
+function wideShare(mixes: Readonly<Record<string, number>>): number {
+  let share = wideShares.get(mixes);
+  if (share === undefined) {
+    const entries = Object.entries(mixes);
+    const sum = (list: typeof entries) => list.reduce((total, [, weight]) => total + weight, 0);
+    share = sum(entries.filter(([mix]) => isWide(mix))) / sum(entries);
+    wideShares.set(mixes, share);
+  }
+  return share;
+}
+
+const sameRow = (a: ReadonlyArray<RowCell>, b: ReadonlyArray<RowCell>) => a.length === b.length && a.every((cell, i) => cell.col === b[i]!.col && cell.w === b[i]!.w);
+
+/** The rows a game pushed lately, which change the odds of the next one. One per game. */
+export class RowHistory {
+  /** Per row, latest last: 1 when wide, minus the normal share of its turn. */
+  private excess: number[] = [];
+  last: ReadonlyArray<RowCell> | null = null;
+
+  constructor(private readonly config: RowGenerationConfig = DEFAULT_ROW_GENERATION) {}
+
+  /** Notes the row pushed at `turn`, and returns it. */
+  push<T extends ReadonlyArray<RowCell>>(turn: number, row: T): T {
+    this.excess.push((row.every((cell) => cell.w >= 3) ? 1 : 0) - wideShare(mixesAt(turn, this.config.stages)));
+    if (this.excess.length > this.config.balance.rows) this.excess.shift();
+    this.last = row;
+    return row;
+  }
+
+  /** What the odds of a wide row are multiplied by now. */
+  get wideOdds(): number {
+    return Math.exp(-this.config.balance.strength * this.excess.reduce((sum, e) => sum + e, 0));
+  }
+
+  copy(): RowHistory {
+    const copy = new RowHistory(this.config);
+    copy.excess = [...this.excess];
+    copy.last = this.last;
+    return copy;
+  }
+}
+
+/** The history of a recorded game from its latest turns, in order. */
+export function historyOf(turns: ReadonlyArray<{ turn: number; nextRow: ReadonlyArray<readonly [col: number, w: number, dog?: unknown]> }>): RowHistory {
+  const history = new RowHistory();
+  for (const { turn, nextRow } of turns) if (nextRow.length) history.push(turn, nextRow.map(([col, w], id) => ({ id, col, w })));
+  return history;
 }
 
 function pickWeighted(rng: Rng, weights: readonly number[]): number {
@@ -191,38 +186,31 @@ export const rowsUntilDog = (nextDog: number, turn: number): number =>
 export const bombCell = (row: RowCell[]): RowCell | undefined =>
   row.reduce<RowCell | undefined>((best, cell) => (!best || cell.w < best.w || (cell.w === best.w && cell.col < best.col) ? cell : best), undefined);
 
-/** A random incoming row with 1–2 empty cells, sized for the given turn's difficulty. `bomb`: whether it has one (from a `BombClock`; random when left out). */
+/**
+ * A random incoming row: a combination of block widths by the odds of the turn, in one of its arrangements.
+ * `bomb`: whether it has one (from a `BombClock`; random when left out). `history`: the game's earlier rows, which
+ * change the odds; the same row hardly ever comes twice in a row.
+ */
 export function generateRow(
   rng: Rng,
   turn: number,
   config: RowGenerationConfig = DEFAULT_ROW_GENERATION,
   bomb: boolean = rng() < config.bombRowChance,
+  history?: RowHistory,
 ): RowCell[] {
-  const empty = new Set<number>();
-  if (config.emptyLayouts?.length) {
-    const layout = config.emptyLayouts[pickWeighted(rng, config.emptyLayouts.map(([, weight]) => weight))]!;
-    for (const col of layout[0]) empty.add(col);
-  } else {
-    const emptyCount = pickWeighted(rng, config.emptyCellWeights) + 1;
-    while (empty.size < emptyCount) empty.add(Math.floor(rng() * COLS));
-  }
-
-  const widths = widthWeightsAt(turn, config.schedule);
+  const mixes = Object.entries(mixesAt(turn, config.stages));
+  const wideOdds = history?.wideOdds ?? 1;
+  const [mix] = mixes[pickWeighted(rng, mixes.map(([mix, weight]) => (isWide(mix) ? weight * wideOdds : weight)))]!;
+  const layouts = config.layouts[mix]!;
+  const [layout] = layouts[pickWeighted(rng, layouts.map(([, weight]) => weight))]!;
   const row: RowCell[] = [];
   let col = 0;
-  while (col < COLS) {
-    if (empty.has(col)) {
-      col++;
-      continue;
-    }
-    let room = 0;
-    while (col + room < COLS && !empty.has(col + room)) room++;
-    const odds = widths.slice(0, Math.min(room, 4));
-    if (config.exactFitBonus !== undefined && room <= 4) odds[room - 1] = (odds[room - 1] ?? 0) * config.exactFitBonus;
-    const w = pickWeighted(rng, odds) + 1;
-    row.push({ id: newId(), col, w });
-    col += w;
+  for (const item of layout) {
+    const w = Number(item);
+    if (w > 0) row.push({ id: newId(), col, w });
+    col += w || 1;
   }
+  if (history?.last && sameRow(row, history.last)) return generateRow(rng, turn, config, bomb, Object.assign(history.copy(), { last: null }));
   if (bomb) {
     const cell = bombCell(row);
     if (cell) cell.bomb = true;

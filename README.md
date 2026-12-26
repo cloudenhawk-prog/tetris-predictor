@@ -111,13 +111,9 @@ times, but it's costly, so the tool only advises it when it clearly pays off.
 
 ### Difficulty schedule
 
-Incoming rows come from `src/domain/puzzle/row-generator.ts`. Block-width odds interpolate
-linearly from `earlyWidthWeights` (before `rampStartTurn`) to `lateWidthWeights` (capped at
-`rampEndTurn`). Bombs come about every 24 rows (`bombGaps`) in the leftmost
-of the narrowest blocks. These settings follow [what we know about the real game](docs/game-findings.md);
-the gap layouts are also set there. The model
-receives the difficulty progress as an input, so it plans for harder rows later in the game.
-After changing `DEFAULT_ROW_GENERATION`, retrain.
+Incoming rows come from `src/domain/puzzle/row-generator.ts`: recorded rows of the real game, dealt with the odds of the
+turn and of the rows before. `npm run calibrate-rows` rebuilds its tables from the recordings, and `npm run compare-rows`
+checks them. What we know and assume: [docs/game-findings.md](docs/game-findings.md). After changing it, retrain.
 
 ### When to retrain
 

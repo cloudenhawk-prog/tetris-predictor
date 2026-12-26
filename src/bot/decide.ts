@@ -1,6 +1,7 @@
 import { type Block, type RowCell, freeRows } from "@/domain/puzzle/engine";
 import type { BoardValueModel } from "@/application/puzzle/contracts/move-analysis";
 import { bestRescueSplit, type SearchedMove, searchMoves } from "@/application/puzzle/planning/move-search";
+import type { RowHistory } from "@/domain/puzzle/row-generator";
 import { type MovePlannerOptions, type PlannedMove, planMoves } from "@/application/puzzle/planning/move-planner";
 import type { Conditions } from "@/application/puzzle/planning/prices";
 import {
@@ -66,6 +67,8 @@ export interface DecideOptions {
   lowValue?: number;
   /** For models trained with prices (see src/bot/three-way.ts): the choices the futures may make, and the return to plan for. */
   conditions?: Conditions;
+  /** The rows pushed before this one: they change the odds of the rows to come. */
+  history?: RowHistory;
   planner?: MovePlannerOptions;
 }
 
@@ -97,11 +100,11 @@ export function decide(
   incoming: RowCell[],
   turn: number,
   model: BoardValueModel,
-  { thinkMs, seed, depth = 3, candidates = 6, earlySplits = false, bells = true, redraws = 0, lowValue = LOW_VALUE, conditions, planner }: DecideOptions,
+  { thinkMs, seed, depth = 3, candidates = 6, earlySplits = false, bells = true, redraws = 0, lowValue = LOW_VALUE, conditions, history, planner }: DecideOptions,
 ): Decision {
   const deadline = Date.now() + thinkMs;
   let ranking: SearchedMove[] = [];
-  for (const latest of searchMoves(blocks, incoming, turn, model, seed, { candidates, depth, rescueSplits: bells, redraws, searchAlone: true, conditions }, planner)) {
+  for (const latest of searchMoves(blocks, incoming, turn, model, seed, { candidates, depth, rescueSplits: bells, redraws, searchAlone: true, conditions, history }, planner)) {
     ranking = latest;
     if (Date.now() >= deadline) break;
   }

@@ -8,7 +8,7 @@ import {
   playTurn,
   resolvePlayerMove,
 } from "@/domain/puzzle/engine";
-import { BombClock, type Rng, type RowGenerationConfig, generateRow } from "@/domain/puzzle/row-generator";
+import { BombClock, RowHistory, type Rng, type RowGenerationConfig, generateRow } from "@/domain/puzzle/row-generator";
 import type { BoardValueModel, MoveScoringModel } from "@/application/puzzle/contracts/move-analysis";
 import { HeuristicMoveAnalyzer } from "@/application/puzzle/services/heuristic-move-analyzer";
 import { type MovePlannerOptions, planMoves } from "@/application/puzzle/planning/move-planner";
@@ -67,11 +67,12 @@ export function refillUntilPlayable(
   rng: Rng,
   rows: RowGenerationConfig,
   bombs: BombClock,
+  history: RowHistory,
 ): { blocks: Block[]; turn: number; cleared: number; lost: boolean } {
   let refilling = false;
   let cleared = 0;
   while ((refilling = isRefillRequired(blocks, refilling))) {
-    const result = playTurn(blocks, HOLD, generateRow(rng, turn, rows, bombs.isDue(turn)));
+    const result = playTurn(blocks, HOLD, history.push(turn, generateRow(rng, turn, rows, bombs.isDue(turn), history)));
     turn++;
     cleared += result.cleared;
     blocks = result.blocks;
@@ -91,16 +92,17 @@ export interface GameResult {
 /** Plays one game from an empty board: a full game, or from `startTurn` on (rows as hard as then). */
 export function playGame(policy: Policy, rng: Rng, rows: RowGenerationConfig, maxTurns: number, startTurn = 0): GameResult {
   const bombs = new BombClock(rng, rows, startTurn);
-  const start = refillUntilPlayable([], startTurn, rng, rows, bombs);
+  const history = new RowHistory(rows);
+  const start = refillUntilPlayable([], startTurn, rng, rows, bombs, history);
   maxTurns += startTurn;
   let { blocks, turn, cleared, lost } = start;
   let decisions = 0;
   while (!lost && turn < maxTurns) {
-    const incoming = generateRow(rng, turn, rows, bombs.isDue(turn));
+    const incoming = history.push(turn, generateRow(rng, turn, rows, bombs.isDue(turn), history));
     const move = policy(blocks, incoming, turn, rng);
     const firstRefillTurn = turn + 1;
     const result = resolvePlayerMove(blocks, move, incoming, (i) =>
-      generateRow(rng, firstRefillTurn + i, rows, bombs.isDue(firstRefillTurn + i)),
+      history.push(firstRefillTurn + i, generateRow(rng, firstRefillTurn + i, rows, bombs.isDue(firstRefillTurn + i), history)),
     );
     decisions++;
     turn += result.steps.length;

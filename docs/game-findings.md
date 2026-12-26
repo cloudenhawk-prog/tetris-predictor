@@ -7,46 +7,61 @@ the setting next to it, and train again. Checked 26 December 2026: 22 games, abo
 ## How the data is made
 
 - `row-generator.ts` makes the rows, `engine.ts` has the rules, `priced-play.ts` and `self-play.ts` play the games.
-- **A row:** first the gaps (`emptyLayouts`), then each free run is filled from the left with blocks drawn one by one
-  from the width odds of that turn (`schedule`), with a bonus for a block that fills the run (`exactFitBonus`).
+- **A row** is a recorded one, with odds that also depend on the last 6 rows: first a combination of block sizes by the odds of that turn (`ROW_STAGES`), then one of its
+  recorded arrangements (`ROW_LAYOUTS`). `npm run calibrate-rows` builds both tables (`row-tables.ts`) from the recordings.
 - **Dogs** come from a clock per game (`BombClock`), not by chance.
 - **Practice games** (priced design) start on: a real recorded board (33%); else late, turn 257-1100 (25%); else half
   at a random turn up to 307, half at turn 0. Late and random starts get their board from random moves, so those
   boards are less natural.
-- Recordings fit the generator (`npm run calibrate-rows`) and check it (`npm run compare-rows`). Two long games are held
-  out from the starting boards (`real-boards.ts`), not from the fit.
+- Check the generator with `npm run compare-rows`. Two long games are held out from the starting boards
+  (`real-boards.ts`), not from the tables.
 
-## What doesn't match yet (fix before the next long training)
+## How rows get harder: in stages, set by the turn alone
 
-1. **Whole rows are put together differently.** Average block sizes match, but the combinations don't (checked
-   from turn 300). `compare-rows` only looks at averages, so it misses this. Share of rows, real / simulated:
+Measured by the share of **wide rows** (only 3- and 4-wide blocks), which fill the board. Same in every game, Trial Mode or
+real. Time played, points per turn, stack height and the place between two dogs make no difference.
 
-   | Blocks in the row | Turns 300-399 | 400-599 | 600-800 |
-   | --- | --- | --- | --- |
-   | 3+3 | 14 / 7% | 19 / 7% | 24 / 11% |
-   | 1+2+4 | 30 / 17% | 26 / 18% | 22 / 13% |
-   | 2+2+2 | 8 / 4% | 9 / 4% | 7 / 2% |
-   | 2+4 | 12 / 17% | 11 / 17% | 8 / 17% |
-   | 2+2+3 | 4 / 11% | 5 / 11% | 4 / 9% |
-   | 1+2+3 | 5 / 10% | 4 / 10% | 2 / 9% |
+| Turns | Wide rows | How sure |
+| --- | --- | --- |
+| 0-149 | 2-16%, with a peak of 38% at 70-74 | Good: 20 games |
+| 150-399 | 22-29%, about level | Strong |
+| 400-589 | 35% | Strong: 14 games |
+| **590-679** | **59%** | Strong: 10 games, sharp edges |
+| 680-739, then 740-779 | 30%, then 59% | Good: same in 3 games |
+| 780-819, then 820-879 | 29%, then 56% | Good: same in 3 games |
+| 880-919 | 31% | Fair: 2 games, 80 rows |
+| 920-1165 | 42% as one stage | **Weak: 285 rows, nearly all from one game** |
 
-2. **Late rows are harder than simulated, from turn 400 already.** Rows with only 3- and 4-wide blocks, real / simulated:
-   24 / 26% at 300-399, 35 / 25% at 400-599, 55 / 37% at 600-699, 45 / 37% from 700 on. These are what fill a board.
-3. **Rows aren't independent.** At turns 400-599 a row of only 3-4 wide blocks follows another one 28% of the time, and
-   any other row 40%. The generator draws each row on its own.
+So it doesn't settle at 600: it goes up and down in waves of 40-90 turns. After 920 there may be more waves, but we can't
+tell yet, so the generator uses one level there. **No model has trained on these stages yet.**
 
-Likely fix: draw whole rows from recorded combinations per stage, with the previous row taken into account, and make
-`compare-rows` check combinations and pairs of rows.
+**Not overfitted, as far as we can test:** tables made without some games predict those games better with these 20 stages
+than with fewer, also from turn 680 on. 99.6% of the rows in a game also occur in other games.
+
+## Earlier rows matter too
+
+- **After many wide rows a wide one gets less likely, and the other way round.** More than one above normal in the last 5
+  rows: 11%. More than one below: 59%. Each of the last 5 rows counts about equally, and the effect is gone after 8-9.
+- This comes on top of the stages: those fall at the same turns in every game, whatever came before.
+- The same row almost never comes twice in a row (about 1 in 750).
+- In the generator: `RowHistory` and `balance`. It gets most of the way:
+
+  | From turn 150 | Real | Without | With |
+  | --- | --- | --- | --- |
+  | Variation in wide rows per 10 rows (1 = chance) | 0.42 | 1.08 | 0.53 |
+  | Four wide rows in a row, per 1,000 | 4.5 | 18.5 | 7.9 |
+
+- The search uses it. The network doesn't see earlier rows, nor do the bot's checks in `reload.ts`.
+- After a restart the effect looks the same but weaker (90 restarts, not certain). We assume it's the same.
 
 ## What we observed
 
 | Finding | How sure | Setting |
 | --- | --- | --- |
-| Rows get harder until about turn 257, then stay level until about 400 | Strong | `schedule` |
-| They get harder again from about 400-600, hardest around 600-700 | Good; the shape is unsure | `schedule.lastStage`, one step at 600. No model trained on it yet |
-| Always one gap (57%) or two (43%), at every stage | Strong | `emptyLayouts` |
-| Gaps favour the edges, and pairs sit side by side half the time | Strong | `emptyLayouts` |
-| A run of 2-4 free cells is mostly filled by one block | Strong | `exactFitBonus` |
+| The game deals from a limited set: about 350 different rows, and half of all late rows come from only 20 | Strong | `ROW_LAYOUTS` |
+| 11 combinations of block sizes make up 95%. Most common: 1+2+4, 3+3, 3+4, 2+4, 2+2+2 | Strong | `ROW_STAGES` |
+| Some arrangements never come: 2+2+3 uses 6 of its 12 | Strong | `ROW_LAYOUTS` |
+| Always one gap (57%) or two (43%) | Strong | in the layouts |
 | A dog comes every 24 rows, first around turn 21 | Strong: 334 of 356 gaps within a row of 24 or a multiple | `bombGaps`, `firstBombTurn` |
 | The dog is the leftmost of the row's narrowest blocks, never 4 wide | Strong: 376 of 377 | `bombCell` |
 | Trial Mode and real rounds have the same rows | Good: sizes match at every stage from turn 257 | none needed |
@@ -61,10 +76,9 @@ Likely fix: draw whole rows from recorded combinations per stage, with the previ
 ## What the simulation assumes (unproven)
 
 - Difficulty depends only on the turn: not on score, rows cleared, account or date.
-- Difficulty rises in a straight line to turn 257, and jumps at 600.
-- **Rows after turn 960 are like those of 600-960.** We have no rows from there, and only 2 games past 850, while
-  56,000 takes about 1,180 turns.
-- Gap positions don't change with the turn, and don't influence the block sizes beyond the run they leave.
+- **Rows after turn 1,165 are like those of 920-1,165.** We have none from there.
+- How a combination is arranged doesn't change with the turn. From turn 400 on, only the share of wide rows differs per
+  stage; the mix within wide and other rows is shared, since late stages have few rows.
 - A row after a restart is a normal, new row. A dog that was due stays due.
 - Dogs keep their rhythm after a restart, a bell or a top-up. The model knows the next dog in 80% of practice games.
 - Rows of a top-up are normal rows and count as turns.
@@ -79,8 +93,8 @@ Likely fix: draw whole rows from recorded combinations per stage, with the previ
 
 ## Open questions
 
-- Is there a pattern behind the order of rows, such as fixed row types taking turns?
-- Do rows ease off after turn 700, or was 600-700 bad luck? What comes after 960? Recoil's round will show some of it.
+- What comes after turn 920? Do the waves go on? Every game that gets there helps.
+- How exactly does the game balance its rows? No fixed deck size fits, and ours is still a bit too random.
 - Does a restart really leave the dog and gift rhythm alone? Rejected rows don't show whether they had a dog.
 - Are bad stretches (many wide rows in a row, as on Recoil from turn 850) as common in the simulation?
 

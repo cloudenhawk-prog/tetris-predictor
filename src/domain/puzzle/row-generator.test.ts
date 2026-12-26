@@ -5,7 +5,8 @@ import { BombClock,
   createRng,
   difficultyProgress,
   generateRow,
-  widthWeightsAt,
+  mixesAt,
+  RowHistory,
 } from "@/domain/puzzle/row-generator";
 
 describe("generateRow", () => {
@@ -32,20 +33,46 @@ describe("generateRow", () => {
     expect(strip(3)).toEqual(strip(3));
   });
 
-  test("larger blocks get more likely between ramp start and cap", () => {
-    const { schedule } = DEFAULT_ROW_GENERATION;
+  test("rows follow the stages of the real game, which don't only get harder", () => {
+    const { schedule, stages, layouts } = DEFAULT_ROW_GENERATION;
     expect(difficultyProgress(0, schedule)).toBe(0);
     expect(difficultyProgress(schedule.rampEndTurn + 100, schedule)).toBe(1);
-    expect(widthWeightsAt(0, schedule)).toEqual(schedule.earlyWidthWeights);
-    expect(widthWeightsAt(599, schedule)).toEqual(schedule.lateWidthWeights);
-    expect(widthWeightsAt(600, schedule)).toEqual(schedule.lastStage?.widthWeights);
+    expect(mixesAt(589, stages)).not.toBe(mixesAt(590, stages));
+    expect(mixesAt(5000, stages)).toBe(stages.at(-1)!.mixes);
+    for (const { mixes } of stages) for (const mix of Object.keys(mixes)) expect(layouts[mix]?.length).toBeGreaterThan(0);
 
-    const meanWidth = (turn: number) => {
+    /** Share of rows with only 3- and 4-wide blocks. */
+    const wide = (turn: number) => {
       const rng = createRng(11);
-      const widths = Array.from({ length: 3000 }, () => generateRow(rng, turn)).flat().map((c) => c.w);
-      return widths.reduce((a, b) => a + b, 0) / widths.length;
+      return Array.from({ length: 3000 }, () => generateRow(rng, turn)).filter((row) => row.every((c) => c.w >= 3)).length / 3000;
     };
-    expect(meanWidth(schedule.rampEndTurn)).toBeGreaterThan(meanWidth(0) + 0.2);
+    expect(wide(20)).toBeLessThan(0.12);
+    expect(wide(300)).toBeCloseTo(0.25, 1);
+    expect(wide(630)).toBeCloseTo(0.59, 1);
+    expect(wide(710)).toBeCloseTo(0.3, 1);
+    expect(wide(850)).toBeCloseTo(0.56, 1);
+  });
+
+  test("many wide rows make the next one less likely, and the same row seldom comes twice", () => {
+    const history = new RowHistory();
+    const wide = [{ id: 1, col: 0, w: 3 }, { id: 2, col: 4, w: 3 }];
+    const share = () => {
+      const rng = createRng(3);
+      const rows = Array.from({ length: 3000 }, () => generateRow(rng, 500, undefined, false, history));
+      return rows.filter((row) => row.every((c) => c.w >= 3)).length / rows.length;
+    };
+    expect(share()).toBeCloseTo(0.35, 1);
+    for (let i = 0; i < 5; i++) history.push(500 + i, wide);
+    // Real games: 6% after far more wide rows than normal in the last 5.
+    expect(share()).toBeLessThan(0.12);
+    const rng = createRng(5);
+    let twice = 0;
+    for (let i = 0; i < 5000; i++) {
+      const row = generateRow(rng, 500, undefined, false, history);
+      if (row.length === history.last!.length && row.every((c, j) => c.col === history.last![j]!.col && c.w === history.last![j]!.w)) twice++;
+      history.push(500, row);
+    }
+    expect(twice).toBeLessThan(25);
   });
 
   test("a bomb is the leftmost of the narrowest blocks, one per row, in about 1 of 24 rows", () => {

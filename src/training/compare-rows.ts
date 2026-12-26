@@ -19,7 +19,7 @@ const { values: args } = parseArgs({
   options: {
     dir: { type: "string", default: "recordings" },
     source: { type: "string" },
-    samples: { type: "string", default: "200" },
+    samples: { type: "string", default: "50" },
   },
 });
 
@@ -59,6 +59,8 @@ export interface RowStats {
   widthsByBucket: Map<string, [number, number, number, number]>;
   bombRows: number;
   bombWidths: [number, number, number, number];
+  /** Per row: its turn and its block widths, narrowest first. */
+  mixes: Array<[turn: number, mix: string]>;
 }
 
 export const BUCKETS: Array<[string, number, number]> = [
@@ -80,6 +82,7 @@ export function rowStats(rows: Array<{ turn: number; cells: RecordedCell[] }>): 
     widthsByBucket: new Map(BUCKETS.map(([name]) => [name, [0, 0, 0, 0]])),
     bombRows: 0,
     bombWidths: [0, 0, 0, 0],
+    mixes: rows.map(({ turn, cells }) => [turn, cells.map(([, w]) => w).sort().join("")]),
   };
   for (const { turn, cells } of rows) {
     const filled = Array(COLS).fill(false);
@@ -162,6 +165,14 @@ function report(real: RowStats, gen: RowStats, unexplained: number): void {
     if (!rt) continue;
     console.log(`  ${name.padEnd(8)} real ${r.map((n) => pct(n, rt).padStart(6)).join("")}  (${rt} blocks)`);
     console.log(`  ${"".padEnd(8)} gen  ${g.map((n) => pct(n, gt).padStart(6)).join("")}`);
+  }
+  console.log("\nMost common combinations of block widths, real / generator");
+  for (const [from, to] of [[0, 149], [150, 399], [400, 589], [590, 679], [680, 919], [920, Infinity]] as const) {
+    const [r, g] = [real, gen].map((s) => s.mixes.filter(([turn]) => turn >= from && turn <= to).map(([, mix]) => mix)) as [string[], string[]];
+    if (!r.length) continue;
+    const share = (list: string[], mix: string) => (100 * list.filter((m) => m === mix).length) / list.length;
+    const top = [...new Set(r)].sort((a, b) => share(r, b) - share(r, a)).slice(0, 8);
+    console.log(`  ${from}-${to === Infinity ? "" : to}`.padEnd(11) + top.map((mix) => `${mix} ${share(r, mix).toFixed(0)}/${share(g, mix).toFixed(0)}%`).join("  "));
   }
   console.log("\nBombs");
   console.log(`  rows with a bomb: real ${real.bombRows} of ${real.rows} (1 per ${(real.rows / Math.max(1, real.bombRows)).toFixed(0)})` +

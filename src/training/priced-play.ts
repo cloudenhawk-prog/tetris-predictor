@@ -1,5 +1,5 @@
 import { type Block, resolvePlayerMove } from "@/domain/puzzle/engine";
-import { BombClock, type Rng, createRng, generateRow } from "@/domain/puzzle/row-generator";
+import { BombClock, RowHistory, type Rng, createRng, generateRow } from "@/domain/puzzle/row-generator";
 import type { MovePlannerOptions } from "@/application/puzzle/planning/move-planner";
 import { BELL_PRICE, type Prices, RESTART_PRICE } from "@/application/puzzle/planning/prices";
 import { moveReturn } from "@/application/puzzle/planning/return-model";
@@ -44,10 +44,11 @@ export function playPriced(model: NeuralBoardValueModel, planner: MovePlannerOpt
   const rows = planner.rowGeneration;
   const from = start.board?.turn ?? 0;
   const bombs = new BombClock(rng, rows, from);
+  const history = new RowHistory(rows);
   let blocks: Block[] = start.board ? toBlocks(start.board) : [];
   let turn = from;
   let lost = false;
-  if (!start.board) ({ blocks, turn, lost } = refillUntilPlayable(blocks, turn, rng, rows, bombs));
+  if (!start.board) ({ blocks, turn, lost } = refillUntilPlayable(blocks, turn, rng, rows, bombs, history));
   let restarts = 0;
   let bells = 0;
   /** Per board: the model's value, and the reward that followed given the value of the next board. */
@@ -62,7 +63,7 @@ export function playPriced(model: NeuralBoardValueModel, planner: MovePlannerOpt
     const bombDue = bombs.isDue(turn);
     let paid = 0;
     for (let tried = 0; ; tried++) {
-      const incoming = generateRow(rng, turn, rows, bombDue);
+      const incoming = generateRow(rng, turn, rows, bombDue, history);
       const choice = chooseThreeWay(blocks, incoming, turn, model, prices, Math.floor(rng() * 2 ** 32), planner, (m) => pickBest(m, rng));
       if (!choice) throw new Error("A board without legal moves");
       if (choice.kind === "restart" && tried < MAX_RESTARTS_PER_BOARD) {
@@ -76,7 +77,8 @@ export function playPriced(model: NeuralBoardValueModel, planner: MovePlannerOpt
         blocks = choice.board;
       }
       const firstRefill = turn + 1;
-      const result = resolvePlayerMove(blocks, choice.best.move, incoming, (i) => generateRow(rng, firstRefill + i, rows, bombs.isDue(firstRefill + i)));
+      history.push(turn, incoming);
+      const result = resolvePlayerMove(blocks, choice.best.move, incoming, (i) => history.push(firstRefill + i, generateRow(rng, firstRefill + i, rows, bombs.isDue(firstRefill + i), history)));
       const cost = paid;
       steps.push({ expected, actual: (next) => moveReturn(result, next, planner.returnConfig) - cost });
       blocks = result.blocks;

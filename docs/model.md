@@ -39,9 +39,11 @@ goal no longer separates the models.
 - **It may restart too late.** On Recoil, turns 850-857 brought eight wide rows and the stack went from 6 to 9 rows,
   followed by 5 restarts on one board. Turn 854 looked like the moment to restart: about 40% of other rows were
   clearly better, but playing on won, -13.8 against -20.3. One case, not proof.
-- **Likely cause: practice was too easy late in a round.** Real rows are harder from turn 400, most of all at 600-700, and
-  combine blocks differently. Only partly fixed in the generator: see [game-findings.md](game-findings.md).
-  Our simulated comparisons share this flaw: they rank models, but the real game will take more restarts.
+- **Likely cause: practice had the wrong rows late in a round.** Real rows come in stages, with hard stretches at turns
+  590-680, 740-780 and 820-880. The generator now follows them, and balances rows as the game does ([game-findings.md](game-findings.md)), but no model has
+  trained on it. Comparisons made before that change (26 December, evening) used the old rows.
+- **The network can't see the stages.** Past turn 257 its only input for the turn stays the same, so it can't know that a
+  hard stretch is coming.
 - **Bells don't seem to be the cause.** Replaying Recoil's 258 turns from turn 600 with other prices: 15 restarts now,
   15 without bells, 20 without bells at restart price 8. None of them restarted at turn 854. (The replay only has the
   rows that were finally played.)
@@ -52,8 +54,8 @@ goal no longer separates the models.
 
 Decide after the comparison in the handoff. In order of expected gain:
 
-1. **Fix the row generator first**: whole-row combinations, harder rows from turn 400, and the order of rows. Then train
-   from the priced model. The most important step, since every model learns from these rows.
+1. **Train on the new row generator**, from the priced model. The most important step. Before it,
+   if time allows: let the network see the share of wide rows in this stage and the next, and in the last 6 rows.
 2. **Bells unavailable in more practice games** (80% instead of 50%), so it doesn't lean on them. Keep some with bells.
 3. **Cheaper restarts in more of the practice**, so it learns what restarting early gains.
 4. **A higher price for losing** (`--loss-price`, now 400). Short trial first: too high may mean endless restarts.

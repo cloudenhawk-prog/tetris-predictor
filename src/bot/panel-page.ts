@@ -53,7 +53,7 @@ export const PANEL_HTML = String.raw`<!doctype html>
   .nextrow .seg { background: var(--next); border-radius: 999px; }
   .caption { color: var(--muted); font-size: 12px; margin-top: 6px; }
   .caption:empty { display: none; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
   .chip.watch { background: var(--warn-soft); color: var(--warn); } .chip.high { background: var(--danger-soft); color: var(--danger); }
   .chip.very { background: var(--accent); color: var(--bg, #fff); }
@@ -161,8 +161,10 @@ export const PANEL_HTML = String.raw`<!doctype html>
         <div class="stat"><div class="label">Score</div><div class="value" id="score">-</div></div>
         <div class="stat classic"><div class="label">Rows to go (est.)</div><div class="value" id="rowsLeft">-</div></div>
         <div class="stat classic"><div class="label">Lost futures</div><div class="value" id="risk">-</div></div>
-        <div class="stat priced"><div class="label">Restarts this round</div><div class="value" id="restarts">-</div></div>
-        <div class="stat priced"><div class="label">Little Bells left</div><div class="value" id="bellsLeft">-</div></div>
+        <div class="stat"><div class="label">Time played this round</div><div class="value" id="played">-</div></div>
+        <div class="stat"><div class="label">Restarts this round</div><div class="value" id="restarts">-</div></div>
+        <div class="stat"><div class="label">Bells used this round</div><div class="value" id="bellsUsed">-</div></div>
+        <div class="stat"><div class="label">Bells left</div><div class="value" id="bellsLeft">-</div></div>
       </div>
       <div class="danger" id="danger"><div class="level" id="dangerLevel">-</div><div class="why" id="dangerWhy">Waiting for the first move.</div></div>
       <div class="hint priced" id="weighed"></div>
@@ -445,7 +447,11 @@ function render(s) {
   const risk = m && m.samples ? m.losses / m.samples : null;
   $("risk").textContent = risk == null ? "-" : Math.round(risk * 100) + "%";
   document.body.classList.toggle("is-priced", Boolean(s.priced));
-  $("restarts").textContent = s.restarts;
+  const spent = s.totals;
+  const minutes = spent ? Math.round(spent.playedMs / 60000) : 0;
+  $("played").textContent = spent ? Math.floor(minutes / 60) + " h " + (minutes % 60) + " min" : "-";
+  $("restarts").textContent = spent ? spent.restarts : "-";
+  $("bellsUsed").textContent = spent ? spent.bellsUsed : "-";
   $("bellsLeft").textContent = s.bellsLeft ?? "-";
   const w = s.weighed;
   $("weighed").textContent = !w ? "" : "This board (higher is better): playing on " + (w.play == null ? "loses" : w.play.toFixed(0)) + ", a restart " + (w.restart == null ? "isn't allowed now" : w.restart.toFixed(0) + " after paying for it") + ".";

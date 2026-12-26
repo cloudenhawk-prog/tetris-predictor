@@ -95,6 +95,8 @@ export interface BotTurn {
   search?: { value: number; samples: number; losses: number };
 }
 
+const MAX_GAP_MS = 10 * 60_000;
+
 /**
  * A bot game in the workbench's recording format (`recordings/<id>.json`, written
  * after every turn), so recorded games can later be compared with the row
@@ -237,6 +239,14 @@ export class BotRecording {
       tried = e.type === "reload" ? tried + 1 : 0;
     }
     return tried;
+  }
+
+  /** What this round took so far. `playedMs` leaves out breaks: more than 10 minutes without a turn or restart. */
+  totals(): { playedMs: number; restarts: number; bellsUsed: number } {
+    const { events, turns } = this.session;
+    const times = [...events, ...turns].map((e) => Date.parse(e.at)).filter(Number.isFinite).sort((a, b) => a - b);
+    const playedMs = times.reduce((sum, t, i) => sum + (i > 0 && t - times[i - 1]! <= MAX_GAP_MS ? t - times[i - 1]! : 0), 0);
+    return { playedMs, restarts: events.filter((e) => e.type === "reload").length, bellsUsed: events.filter((e) => e.type === "block-split").length };
   }
 
   addReload(turn: number, from: RowCell[], to: RowCell[]): void {

@@ -1,5 +1,5 @@
 import { type Block, type RowCell, resolvePlayerMove } from "@/domain/puzzle/engine";
-import { createRng, generateRow, rowsUntilDog } from "@/domain/puzzle/row-generator";
+import { type RowHistory, createRng, generateRow, rowsUntilDog } from "@/domain/puzzle/row-generator";
 import type { BoardValueModel } from "@/application/puzzle/contracts/move-analysis";
 import {
   DEFAULT_PLANNER_OPTIONS,
@@ -39,6 +39,8 @@ export interface MoveSearchOptions {
    * playing, a restart and a bell at every step, and pays for them. The model must have the same conditions.
    */
   conditions?: Conditions | undefined;
+  /** The rows pushed before this one: they change the odds of the rows to come. */
+  history?: RowHistory | undefined;
 }
 
 export const DEFAULT_SEARCH_OPTIONS: MoveSearchOptions = { candidates: 6, depth: 3 };
@@ -108,8 +110,10 @@ export function* searchMoves(
       let future = 0;
       let factor = 1;
       let rescued = false;
+      const history = options.history?.copy();
+      history?.push(turn, incoming);
       for (let d = 0; d < options.depth; d++) {
-        let row = generateRow(rows, t, planner.rowGeneration, dogAt(t));
+        let row = generateRow(rows, t, planner.rowGeneration, dogAt(t), history);
         const choice = conditions ? chooseThreeWay(board, row, t, valueModel, conditions, roundSeed + d, replyPlanner) : null;
         if (choice && choice.kind !== "play") {
           // What the board is worth after paying is already in the choice's value.
@@ -122,7 +126,7 @@ export function* searchMoves(
         // From their own sequence: the rows after these stay the same for every candidate.
         const others = best.result.lost && options.redraws ? createRng(roundSeed + 7919 * (d + 1)) : null;
         for (let i = 0; others && best.result.lost && i < options.redraws!; i++) {
-          row = generateRow(others, t, planner.rowGeneration, false);
+          row = generateRow(others, t, planner.rowGeneration, false, history);
           best = reply();
         }
         if (best.result.lost && options.rescueSplits && !rescued) {
@@ -146,6 +150,7 @@ export function* searchMoves(
         future += factor * moveReturn(best.result, 0, planner.returnConfig);
         factor *= discount ** best.result.steps.length;
         board = best.result.blocks;
+        history?.push(t, row);
         t += best.result.steps.length;
       }
       const total = (totals.get(candidate) ?? 0) + moveReturn(candidate.result, future, planner.returnConfig);

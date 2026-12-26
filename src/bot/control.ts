@@ -94,8 +94,8 @@ export interface PanelState {
   priced: boolean;
   /** What such a model thinks of this board: playing on, and a restart with its price taken off (null: not allowed now). */
   weighed: { play: number | null; restart: number | null } | null;
-  /** Restarts for a new Next Row this round. */
-  restarts: number;
+  /** What this round took so far, over every time the bot was started. */
+  totals: { playedMs: number; restarts: number; bellsUsed: number } | null;
   bellsLeft: number | null;
   thresholds: SafetyThresholds;
   /** The engine's frames of the chosen move, animated in the panel (null when there's none). */
@@ -150,7 +150,7 @@ export class Control {
       model: "",
       priced: false,
       weighed: null,
-      restarts: 0,
+      totals: null,
       bellsLeft: null,
       thresholds: DEFAULT_THRESHOLDS,
       preview: null,

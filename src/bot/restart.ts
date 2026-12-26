@@ -72,7 +72,7 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
  * Closes the game, opens it again and returns once the running round's board shows. Throws
  * when it can't, or when the round is gone: it never starts a new one.
  */
-export async function restartGame(device: Device, trialMode: boolean, log: (msg: string) => void, timeoutMs = 240_000): Promise<void> {
+export async function restartGame(device: Device, trialMode: boolean, log: (msg: string) => void, timeoutMs = 360_000): Promise<void> {
   await device.stopApp(GAME_PACKAGE);
   await sleep(1500);
   await device.startApp(GAME_PACKAGE);

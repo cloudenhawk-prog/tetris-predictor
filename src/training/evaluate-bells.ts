@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { cpus } from "node:os";
 import { parseArgs } from "node:util";
 import { type Block, HOLD, type RowCell, isRefillRequired, resolvePlayerMove, settle, splitBlock } from "@/domain/puzzle/engine";
-import { BombClock, DEFAULT_ROW_GENERATION, createRng, generateRow, rowsUntilDog } from "@/domain/puzzle/row-generator";
+import { BombClock, DEFAULT_ROW_GENERATION, createRng, generateRow, historyOf, rowsUntilDog } from "@/domain/puzzle/row-generator";
 import { DEFAULT_PLANNER_OPTIONS } from "@/application/puzzle/planning/move-planner";
 import { type MoveSearchOptions, type SearchedMove, bestRescueSplit, searchMoves } from "@/application/puzzle/planning/move-search";
 import { BELL_PRICE, RESTART_PRICE } from "@/application/puzzle/planning/prices";
@@ -96,7 +96,7 @@ function lastBoard(path: string) {
   const turn = last.turn + 1 + (last.refillPushes ?? 0);
   const score = [...turns].reverse().find((t) => t.scoreAfter != null)?.scoreAfter ?? 0;
   const dog = nextDogTurn(turns, turn);
-  return { board: last.boardAfter, turn, score, nextDog: dog === null ? undefined : turn + rowsUntilDog(dog, turn) };
+  return { board: last.boardAfter, rows: turns.slice(-10), turn, score, nextDog: dog === null ? undefined : turn + rowsUntilDog(dog, turn) };
 }
 
 const TOLD_PRICE = Number(args["restart-price"]);
@@ -126,10 +126,11 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
   let bellsLeft = Number(args.bells);
   const [maxRounds, minRounds] = [Number(args.rounds), Number(args["min-rounds"])];
   /** Thinks at least a little on every board, more when the network isn't sure it's safe. */
+  let history = historyOf([]);
   const think = (blocks: Block[], incoming: RowCell[], turn: number, options: Partial<MoveSearchOptions>): SearchedMove | undefined => {
     let ranking: SearchedMove[] = [];
     let n = 0;
-    for (const latest of searchMoves(blocks, incoming, turn, model, newSeed(), { candidates: 6, depth: 3, searchAlone: true, ...options }, planner)) {
+    for (const latest of searchMoves(blocks, incoming, turn, model, newSeed(), { candidates: 6, depth: 3, searchAlone: true, history, ...options }, planner)) {
       ranking = latest;
       const best = ranking[0];
       if (n++ >= maxRounds || (n > minRounds && best && !best.result.lost && best.value >= verySafe)) break;
@@ -141,7 +142,8 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
     // The same games for all rules and models: the rows come from the seed and round alone.
     const rng = createRng(seed * 31 + round);
     const bombs = new BombClock(rng, rows, FROM?.turn ?? 0, FROM?.nextDog);
-    let { blocks, turn, lost } = refillUntilPlayable(FROM ? toBlocks({ turn: FROM.turn, blocks: FROM.board as RealBoard["blocks"] }) : [], FROM?.turn ?? 0, rng, rows, bombs);
+    history = historyOf(FROM?.rows ?? []);
+    let { blocks, turn, lost } = refillUntilPlayable(FROM ? toBlocks({ turn: FROM.turn, blocks: FROM.board as RealBoard["blocks"] }) : [], FROM?.turn ?? 0, rng, rows, bombs, history);
     let firstBell: number | null = null;
     /** The turns of this round's restarts. */
     let restartTurns: number[] = [];
@@ -151,7 +153,7 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
       const nextDog = bombs.nextTurn;
       // Asked once a turn: asking moves the clock on, and a restart must not lose the dog.
       const bombDue = bombs.isDue(turn);
-      let incoming: RowCell[] = generateRow(rng, turn, rows, bombDue);
+      let incoming: RowCell[] = generateRow(rng, turn, rows, bombDue, history);
       let splits = 0;
       let bellRowTries = 0;
       let move: SearchedMove | null = null;
@@ -159,7 +161,7 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
       const restart = (kind: "restarts" | "early") => {
         restartTurns.push(turn);
         session[kind]++;
-        incoming = generateRow(rng, turn, rows, bombDue);
+        incoming = generateRow(rng, turn, rows, bombDue, history);
       };
       const ringBell = (block: Block) => {
         firstBell ??= turn;
@@ -253,7 +255,8 @@ function playSession(rules: Rules, seed: number, model: NeuralBoardValueModel, v
       }
       if (lost) break;
       const firstRefill = turn + 1;
-      const result = resolvePlayerMove(blocks, move?.move ?? HOLD, incoming, (i) => generateRow(rng, firstRefill + i, rows, bombs.isDue(firstRefill + i)));
+      history.push(turn, incoming);
+      const result = resolvePlayerMove(blocks, move?.move ?? HOLD, incoming, (i) => history.push(firstRefill + i, generateRow(rng, firstRefill + i, rows, bombs.isDue(firstRefill + i), history)));
       blocks = result.blocks;
       lost = result.lost;
       turn += result.steps.length;

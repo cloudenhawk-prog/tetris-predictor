@@ -84,5 +84,11 @@ describe("bot recording", () => {
     const saved = JSON.parse(readFileSync(rec.path, "utf8")) as RecordingSession;
     expect(saved.events.find((e) => e.type === "block-split")).toMatchObject({ type: "block-split", turn: 5, turnsRecorded: 0, block: [8, 1, 3, 0], source: "advised" });
     expect(saved.turns[0]).toMatchObject({ splits: 1, boardEdited: false });
+    // The round's totals, without a break of an hour between two turns.
+    expect(rec.totals()).toMatchObject({ restarts: 1, bellsUsed: 1 });
+    const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
+    rec.session.events.forEach((e, i) => (e.at = at(i)));
+    rec.session.turns[0]!.at = at(rec.session.events.length + 60);
+    expect(rec.totals().playedMs).toBe((rec.session.events.length - 1) * 60_000);
   });
 });

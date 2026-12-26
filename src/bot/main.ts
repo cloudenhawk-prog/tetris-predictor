@@ -66,6 +66,7 @@ import {
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
 import { type PricedDecision, decideThreeWay, nextDogTurn, pricesNow } from "@/bot/three-way";
+import { historyOf } from "@/domain/puzzle/row-generator";
 import { BELL_WORTH, HOPELESS, MAX_BELL_ROW_RESTARTS, MAX_EARLY_RESTARTS, MIN_BETTER_ROWS, MIN_SAFER, RECENT_TURNS, RISKY, bellRow, chanceNewRowHelps, newRowSafety, restartNow, restartsAllowed, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
 import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
@@ -1070,7 +1071,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       next: next.map((c) => [c.col, c.w]),
       nextOptions: options.length,
       weighed: model.priced ? { play: quickValue, restart: conditions.restart === null ? null : model.evaluate(blocks, turn) - conditions.restart } : null,
-      restarts: recording?.session.events.filter((e) => e.type === "reload").length ?? 0,
+      totals: recording?.totals() ?? null,
       bellsLeft,
       move: null,
       ranking: [],
@@ -1088,7 +1089,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const started = Date.now();
     // Early splits: only when the setting may split, and within the bells-per-turn limit.
     const earlySplits = (splitMode() === "ask" || splitMode() === "split") && splitsThisTurn < MAX_SPLITS_PER_TURN;
-    const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, bells: plannedBells(), redraws: plannedRedraws(), lowValue: thresholds.watch };
+    const searchOptions = { thinkMs: strength.thinkMs, depth: strength.depth, candidates: strength.candidates, seed: seed++, earlySplits, bells: plannedBells(), redraws: plannedRedraws(), lowValue: thresholds.watch, history: historyOf(recording?.session.turns.slice(-10) ?? []) };
     const priced: PricedDecision | null = model.priced ? decideThreeWay(blocks, options, turn, model, conditions, triedNow(), searchOptions) : null;
     let decision: Decision =
       priced ? (priced.kind === "restart" ? { kind: "lost" } : priced) : options.length > 1 ? decideAmong(blocks, options, turn, model, searchOptions) : decide(blocks, next, turn, model, searchOptions);
