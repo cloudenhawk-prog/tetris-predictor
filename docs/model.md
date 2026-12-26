@@ -10,7 +10,8 @@ details are in the code and git. The game itself: [game-findings.md](game-findin
 2. After that: more rounds without any bells, for total score and to save bells for the next event.
 
 **First live 56,000 on 26 December 2026**, by the priced model on Recoil: turn 1,171, 4 bells, about 65 restarts, 6.5 hours of
-play. One round, so not yet a sign of how often it works. The current event ends 27 December 2026 at 22:00.
+play. One round, so not yet a sign of how often it works. It then played on without restarts or bells to **93,322 points, turn 1,968**,
+when BlueStacks crashed and we stopped; it hadn't lost, but easier rows after turn 1,175 helped. The current event ends 27 December 2026 at 22:00.
 
 ## Models
 

@@ -1,7 +1,7 @@
 # The game and our simulated data
 
 A live snapshot: how much we know, what we observed, what we assume. Models learn almost only from simulated games, so
-**this decides how good they can get**. Checked 26 December 2026: 22 games, about 10,560 rows.
+**this decides how good they can get**. Checked 26 December 2026: 22 games, about 11,360 rows.
 
 **Rules for this file**
 
@@ -19,6 +19,9 @@ A live snapshot: how much we know, what we observed, what we assume. Models lear
 The playing model (`priced`, 25 December) learned from easier, simpler rows. It hasn't seen: the topped-up boards, the
 stages from turn 400, real combinations of boxes, the balance with earlier rows, or gifts. **It needs a new training.**
 
+Found after the next training was handed off, so **not in the generator yet**: rows get easier from turn 1,175 and again from
+1,370 (below). It matters little for reaching 56,000 (about turn 1,180), more for playing on after it.
+
 ## How much data we have
 
 | Reached turn | Games | Rows in the next 100 turns |
@@ -34,7 +37,7 @@ stages from turn 400, real combinations of boxes, the balance with earlier rows,
 | 800 | 3 | 246 |
 | 900 | 2 | 157 |
 | 1,000 | 1 | 98 |
-| 1,100 | 1 | 77 |
+| 1,100-1,967 | 1 | 865, all from Recoil's long round |
 
 Good up to about turn 600, thin to 700, and **from 700 on only hypotheses**. 56,000 points takes about 1,180 turns.
 
@@ -65,6 +68,8 @@ Good up to about turn 600, thin to 700, and **from 700 on only hypotheses**. 56,
 | 590-679 | 10 | 12% | 25% | 40% | 24% | 59% | Likely |
 | 680-919 | 3 | 19% | 30% | 28% | 24% | 42% | Hypothesis, see below |
 | 920-1165 | 2 | 14% | 33% | 29% | 24% | 43% | Hypothesis: nearly all from one game |
+| 1166-1399 | 1 | 23% | 34% | 23% | 20% | 31% | Hypothesis: one game. Not in the generator |
+| 1400-1967 | 1 | 39% | 28% | 21% | 12% | 33% | Hypothesis: one game. Not in the generator |
 
 **Hypothesis: after 680 it goes up and down.** Big rows: 30% at 680-739, 59% at 740-779, 29% at 780-819, 56% at
 820-879, 31% at 880-919. For it: the 3 games agree on the turns, and 2,000 simulated tries with only luck and balancing
@@ -92,6 +97,7 @@ The left column is what the recordings show and stays true. The reading is ours,
 | --- | --- | --- | --- |
 | Box sizes change with the turn (table above), at the same turns in different games | The turn sets the difficulty, in steps | Likely to 680, then a hypothesis | `ROW_STAGES` |
 | After 680, big rows go 30%, 59%, 29%, 56%, 31% in 3 games | Real steps, more than balancing or luck. Three games can still mislead | Hypothesis | A bit more than half of the swing |
+| In one game, 1-wide boxes went from about 12% to 20% around turn 1,175, and to 39% around 1,370, then stayed. Rows with three to five 1-wide boxes became common. Big rows stayed at a third in every 40 turns, without the earlier swings | It gets easier again late, in two steps. Many small boxes leave more ways to move | Hypothesis: one game, but 800 rows and clear steps | Not yet: it still uses the rows of 920-1165 |
 | At turns 400-680, time played, points per turn, stack height and the place between two dogs made no difference | Only the turn and the last rows matter | Likely | None of them is used |
 | Trial Mode and real rounds had the same box sizes, turns 257-700 | Trial games count as real data | Likely | Both are used |
 | Of 90 rows around a restart, big ones were rarer after many big ones, but less clearly | A restart follows the same balance | Hypothesis | Treated as normal rows |
@@ -104,7 +110,7 @@ The left column is what the recordings show and stays true. The reading is ours,
 | 390 of 394 dogs were in the leftmost of the row's narrowest boxes, none in a 4-wide one | That is how the game places them; the 4 others are probably misreads | Rule | `bombCell` |
 | In 5 real rounds a gift first showed around turn 28, then every 30-31 rows. A few weren't seen, mostly ones that were gone at once | A gift comes on a clock, like the dogs | Likely | `GiftClock` |
 | All 82 gifts first seen in the bottom row were on a 1-wide box | Only 1-wide boxes carry gifts. A row without one probably passes the gift on | Rule; passing on is a hypothesis | `GiftClock`, on a random 1-wide box |
-| 95 gifts were due by that clock, and 19 bells were gained, nearly all as a gift disappeared. Per round: 6 of 28, 5 of 20, 1 of 20, 5 of 21, 2 of 6 | About 20% of gifts hold a bell (13-29%); a round to 56,000 gives about 8 bells. The rest give small rewards | Hypothesis: 5 rounds, and readings can miss a bell | Only as a price: 40 turns for each gift left at a loss |
+| 95 gifts were due by that clock, and 19 bells were gained, nearly all as a gift disappeared. Per round: 6 of 28, 5 of 20, 1 of 20, 5 of 21, 2 of 6 | About 20% of gifts hold a bell (13-29%); a round to 56,000 gives about 8 bells. The rest give small rewards. Recoil's turns after 1,171 fit: 5 bells, about 26 gifts due | Hypothesis: 5 rounds, and readings can miss a bell | Only as a price: 40 turns for each gift left at a loss |
 | Of 673 moves with a gift on the board, the engine was right about whether it broke in 672 | A gift goes when its box is destroyed | Rule | `src/bot/gifts.ts` (bot only) |
 | A gift was on the board in 24% of turns, mostly for under 15. Two rounds were seen to the loss, neither with a gift left | Gifts get broken in normal play; at most one or two are left at the end | Hypothesis | Boards joined mid-game have one in 24% of cases |
 | Boards left with fewer than three rows got more rows at once, 90 of 91 times, but not in the first turns | The game tops up to three rows | Rule | `topsUpAfterPush` |
@@ -119,7 +125,7 @@ The left column is what the recordings show and stays true. The reading is ours,
 Nothing we saw contradicts these, but nothing proves them either.
 
 - Difficulty depends only on the turn: not on score, rows cleared, account or date.
-- **Rows after turn 1,165 are like those of 920-1,165.** We have none from there.
+- **Rows after turn 1,165 are like those of 920-1,165.** Probably wrong: in the one game we have, they are easier.
 - How a combination is arranged doesn't change with the turn. From turn 400 on, only the share of big rows differs per
   stage; the mix within big and other rows is shared, since late stages have few rows.
 - A row after a restart is a normal, new row. A dog that was due stays due.
@@ -136,7 +142,7 @@ Nothing we saw contradicts these, but nothing proves them either.
 ## Open questions
 
 - Does a gift still count when it's broken in the turn that loses the round? The bot takes it to be safe.
-- What comes after turn 920? Is the up and down real, and does it go on? Every game that gets there helps.
+- Are the ups and downs of 680-919 real, and the easier rows after 1,175 and 1,370? A second game that gets there would tell.
 - How exactly does the game balance its rows? No fixed deck size fits, and ours is still a bit too random.
 - Does a restart really leave the dog and gift rhythm alone? Rejected rows don't show whether they had a dog.
 - Are bad stretches (many big rows in a row, as on Recoil from turn 850) as common in the simulation?
@@ -145,4 +151,6 @@ Nothing we saw contradicts these, but nothing proves them either.
 
 - `nextRow` is reliable. Extra rows of a top-up aren't in it, only their number (`refillPushes`).
 - Rows rejected by a restart are in the `reload` events: count them too, or the rows look easier than they are.
+- With lag the game could make an earlier drag than the recorded one. Four such moves were corrected in Recoil's long round
+  (turns 1676, 1787, 1863, 1926); they have no `search`. The bot's lag fix should prevent new ones.
 - Skip turns marked `unexplained` or `boardAfterPredicted` when checking rules or dogs.
