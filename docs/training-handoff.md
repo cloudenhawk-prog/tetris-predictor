@@ -51,6 +51,15 @@ npm run train -- --priced --minutes 300 --lr 0.0003 --eval-games 220 --eval-late
 **5. Compare.** First `npm run calibrate-safety -- --weights W/weights-candidate-aware.json`, then the two commands of
 step 2 with the new model.
 
+**6. The new model with cheaper restarts,** to see if restarting sooner avoids bad situations. No training needed, the price
+is an input. Same number of games as in step 2:
+
+```
+npm run evaluate-bells -- --attempts 1 --games 88 --bells 0 --restart-price 10 --weights W/weights-candidate-aware.json
+```
+
+If it has clearly fewer bad stretches than at 13 for about the same total cost, we use 10 in the bot.
+
 **What decides,** in this order:
 1. How often it reaches the goal without bells.
 2. Total cost (lower is better), also of the middle session and the worst tenth.
