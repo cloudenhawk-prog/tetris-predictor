@@ -61,18 +61,22 @@ Decide after the comparison in the handoff. In order of expected gain:
 3. **Cheaper restarts in more of the practice**, so it learns what restarting early gains.
 4. **A higher price for losing** (`--loss-price`, now 400). Short trial first: too high may mean endless restarts.
 5. **Report bad stretches in `evaluate-bells`**: how often the stack reaches 9 rows, and the most restarts on one board.
-
-6. **Gifts count for something.** Not simulated yet, and the model can't see them. Value: about 20% chance of a bell, counted
-   as 30% for the small rewards, so 0.3 x 130 = about 40 turns. Take that off for **each gift left when the round is lost**,
-   instead of rewarding each one broken: gifts come on a clock, so both add up to the same, but this gives no reason to
-   hurry mid-round. The gain is small (a gift is on the board in 24% of turns), so don't train for this alone. The bot's
-   search could do it without training: between moves that lose about as often, prefer breaking the gift first.
+6. **Gifts count for something.** The gain is small, so include it when we train anyway, not as a reason to train.
+   - *Value:* about 20% chance of a bell, counted as 30% for the small rewards: 0.3 x 130 = about 40 turns.
+   - *How:* take that off for **each gift left when the round is lost**, rather than rewarding each one broken. Gifts come on a
+     clock, so both add up to the same, but this gives no reason to hurry mid-round. It must stay far below the price of losing.
+   - *Needs:* gifts in the simulation (one every 30-31 rows), a mark on their box in the engine, and an input for the network.
 
 Depending on the results:
 
 - A lower restart price wins: use it on Recoil right away, and centre the practice prices on it.
 - A higher one wins: it doesn't restart too rarely on average; look at bad stretches before changing prices.
 - `late` or `weights.json` wins: find out why before training the priced design further.
+
+For the bot, without training (not built):
+
+- **A "Break gifts first" setting**, off by default, that can also turn on by itself from the target score. Only between
+  moves that are equally safe: before the target it must never risk a round that could have been saved.
 
 Further away:
 

@@ -8,6 +8,10 @@ code, plays, and decides which model plays. Never replace `weights.json`.
 
 **Status (26 December 2026, afternoon):** waiting for the rest of the comparison below. No training yet.
 
+**After this:** once the results are in, the next handoff is written from them and from everything in
+[model.md](model.md), "Ideas for the next training run": the new row generator, fewer bells in practice, restart and loss
+prices, and gifts. Don't start on those yet.
+
 ## Now: which model spends the least on Recoil's board (an hour or two)
 
 All three models reach 56,000 in every simulated session, so compare what they **spend**: the turns played, plus 13 for
