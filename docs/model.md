@@ -40,8 +40,28 @@ In `src/infrastructure/puzzle/value-network/`. All three reach 56,000 in every s
 **Judge by total cost to 56,000**: turns + 13 per restart + 130 per bell, same seeds (`evaluate-bells`). Reaching the
 goal no longer separates the models.
 
+## Latest comparison
+
+26 December, from Recoil's board at turn 773 to 56,000, on the **old rows**. Same 44 games, lower cost is better:
+`priced` **817** (44 of 44 got there, no bells), `late` 1,270 (42 of 44), `weights.json` 1,507 (41 of 44).
+
+Restart prices for `priced`, 88 games. The averages of 13 and 16 are spoiled by a few games with about 1,000 restarts on one
+hopeless board: the test restarts there without checking that a row can still help, which the live bot does. Without those
+games, estimated from the averages and their spread:
+
+| Price | 8 | 10 | 13 | 16 | 20 |
+| --- | --- | --- | --- | --- | --- |
+| Cost | 935 ± 27 | 895 ± 27 | about 855 | about 850 | 895 ± 32 |
+
+So 13 is fine, and restarting sooner (8 or 10) doesn't seem to pay. The cause comes from reading the code and the spread;
+the stuck games haven't been replayed.
+
+**The test matches reality:** Recoil's real cost over the same stretch was 786 (396 turns, 30 restarts, no bells).
+
 ## Concerns
 
+- **A nearly hopeless board can cost very many restarts.** The bot restarts as long as 1% of rows help, even when a bell
+  would be cheaper: about 100 restarts against a bell worth 10. To fix in the bot and in the test (`evaluate-bells`).
 - **It may restart too late.** On Recoil, turns 850-857 brought eight big rows (only 3- and 4-wide boxes) and the stack went from 6 to 9 rows,
   followed by 5 restarts on one board. Turn 854 looked like the moment to restart: about 40% of other rows were
   clearly better, but playing on won, -13.8 against -20.3. One case, not proof.
@@ -58,25 +78,18 @@ goal no longer separates the models.
 
 ## Ideas for the next training run
 
-Decide after the comparison in the handoff. In order of expected gain:
+In order of expected gain:
 
 1. **Train on the new row generator**, from the priced model. The most important step. Before it,
    if time allows: let the network see the share of big rows in this stage and the next, and in the last 6 rows.
 2. **Bells unavailable in more practice games** (80% instead of 50%), so it doesn't lean on them. Keep some with bells.
-3. **Cheaper restarts in more of the practice**, so it learns what restarting early gains.
-4. **A higher price for losing** (`--loss-price`, now 400). Short trial first: too high may mean endless restarts.
-5. **Report bad stretches in `evaluate-bells`**: how often the stack reaches 9 rows, and the most restarts on one board.
-6. **Gifts count for something.** The gain is small, so include it when we train anyway, not as a reason to train.
+3. **A higher price for losing** (`--loss-price`, now 400). Short trial first: too high may mean endless restarts.
+4. **Report bad stretches in `evaluate-bells`**: how often the stack reaches 9 rows, and the most restarts on one board.
+5. **Gifts count for something.** The gain is small, so include it when we train anyway, not as a reason to train.
    - *Value:* about 20% chance of a bell, counted as 30% for the small rewards: 0.3 x 130 = about 40 turns.
    - *How:* take that off for **each gift left when the round is lost**, rather than rewarding each one broken. Gifts come on a
      clock, so both add up to the same, but this gives no reason to hurry mid-round. It must stay far below the price of losing.
    - *Needs:* gifts in the simulation (one every 30-31 rows), a mark on their box in the engine, and an input for the network.
-
-Depending on the results:
-
-- A lower restart price wins: use it on Recoil right away, and centre the practice prices on it.
-- A higher one wins: it doesn't restart too rarely on average; look at bad stretches before changing prices.
-- `late` or `weights.json` wins: find out why before training the priced design further.
 
 Further away:
 

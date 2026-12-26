@@ -6,9 +6,12 @@ The game and the data: [game-findings.md](game-findings.md).
 **Who does what:** the training computer trains and runs long tests, and pushes results here. The main computer writes the
 code, plays, and decides which model plays. Never replace `weights.json`.
 
-**Status (26 December 2026, 17:30):** the comparison below is done; summary under it. No training yet.
+**Status (26 December 2026, 17:30):** the comparison below is done, thank you. Nothing to do until the next handoff.
 
-**After this:** once the results are in, the next handoff is written from them and from everything in
+**Our reading:** the stuck sessions come from the test: on a hopeless board it keeps restarting, up to 1,000 times, without
+checking that a row can still help. The live bot checks. So the price stays 13; see "Latest comparison" in [model.md](model.md).
+
+**After this:** the next handoff is written from these results and from everything in
 [model.md](model.md), "Ideas for the next training run": the new row generator, fewer bells in practice, restart and loss
 prices, and gifts. Don't start on those yet.
 
