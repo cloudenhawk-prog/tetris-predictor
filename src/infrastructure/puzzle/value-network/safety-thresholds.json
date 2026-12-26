@@ -19,5 +19,19 @@
     "verySafe": 13.8,
     "watch": -3.3,
     "danger": -37.7
+  },
+  "d5f42870c6fb": {
+    "file": "weights-candidate-late.json",
+    "boards": 5247,
+    "verySafe": 29,
+    "watch": 22.7,
+    "danger": 14.9
+  },
+  "18569153ca4e": {
+    "file": "weights-candidate-priced.json",
+    "boards": 5247,
+    "verySafe": 5.3,
+    "watch": -10.8,
+    "danger": -37.4
   }
 }

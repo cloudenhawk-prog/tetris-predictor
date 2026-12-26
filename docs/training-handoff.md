@@ -1,6 +1,6 @@
 # Model training: status and next run
 
-**Status (25 December 2026, evening): the new design is built. Train it tonight, following "Tonight" below.** It
+**Status (26 December 2026, morning): "Tonight" is done; results under its list. `weights-candidate-priced.json` is ready to test.** It
 replaces the older steps 0, 1 and 3 further down. What it is and why: [next-model.md](next-model.md). The game's rules
 as we know them: [game-findings.md](game-findings.md). The event ends 27 December at 22:00.
 
@@ -52,6 +52,34 @@ If `evaluate-bells` with `--restarts 5:-1` from the last handoff is already done
   three models. Results and push expected around 07:00 on 26 December.
 - The `--restarts 5:-1` evaluation was never run, so it's skipped.
 That option is gone: `--rules bot` now follows the bot's current rules.
+
+**Results (26 December, 05:10): all steps are done.** `weights-candidate-priced.json` and the thresholds for `late`
+and `priced` are pushed. `weights.json` is unchanged.
+- **The long run** ran 6,289 iterations, with 126 evaluations of 220 games each. It stayed healthy: the score went
+  from about +390 to 415-466, and "expected … too much" stayed between +4 and +10. The saved best model:
+  - rounds to 56,000: score **+466 ± 22**, 1,162 turns, 3% lost, 52.6 restarts, +4.0 too much
+  - 300 turns from real boards: +84 ± 12, 297 turns, 2% lost
+  - nothing to spend: 255 turns (249 after the trial), but +42 too much. It still overrates boards when it can't
+    restart or use a bell.
+- **Safety thresholds** (`calibrate-safety`, matched to `weights-before-real-rows.json`):
+
+  | Model | id | verySafe | watch | danger |
+  | --- | --- | --- | --- | --- |
+  | `late` | d5f42870c6fb | 29 | 22.7 | 14.9 |
+  | `priced` | 18569153ca4e | 5.3 | −10.8 | −37.4 |
+
+  The priced model's values include the price of losing, so they run lower and go below 0.
+- **`evaluate-bells --games 44`**, same seeds (1000-1043):
+
+  | Model | Rules | Goal | Bells | Restarts on lost boards + early | Hours of play | First bell |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | `weights.json` | today's bot rules | 44/44 | 0.3 | 2.3 + 7.1 | 4.3 | turn 1076 |
+  | `late` | today's bot rules | 44/44 | 0.3 | 2.0 + 4.6 | 4.2 | turn 1086 |
+  | `priced` | three-way choice | 44/44 | **0.0** | 2.3 + 8.7 | 4.4 | none |
+
+  **This test can no longer tell the models apart:** all three reach the goal in every session, in the first round.
+  The only differences are in how they get there. `priced` never uses a bell but restarts most. `late` restarts
+  least and plays the shortest. A harder test, or real games, will have to decide.
 
 ## What changed in the code
 
