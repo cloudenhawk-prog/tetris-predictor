@@ -94,4 +94,24 @@ the results together first.
     nothing to spend: score -99 ± 12, 301 turns, 100% lost, 0.0 restarts, 0.0 bells, 0.35 gifts left per loss, expected +31.3 too much
   ```
 - **Step 4, the 5-hour run, started at about 19:30.** Ends around 00:30, then steps 5 and 6 (about 1.5 hours).
+- **Step 4 done:** 40 evaluations; the saved best model's evaluation:
+  ```
+    eval: score -542 ± 33, 1139 turns, 10% lost, 126.1 restarts, 0.0 bells, 0.41 gifts left per loss, expected +43.7 too much
+      300 turns from real boards: score -390 ± 25, 289 turns, 6% lost, 50.3 restarts, 0.0 bells, 0.14 gifts left per loss, expected +80.2 too much
+      nothing to spend: score -106 ± 8, 294 turns, 100% lost, 0.0 restarts, 0.0 bells, 0.25 gifts left per loss, expected +36.4 too much
+  ```
+  Last evaluation:
+  ```
+    eval: score -1000 ± 39, 1125 turns, 13% lost, 159.4 restarts, 0.0 bells, 0.34 gifts left per loss, expected +17.2 too much
+      300 turns from real boards: score -671 ± 27, 295 turns, 5% lost, 72.8 restarts, 0.0 bells, 0.10 gifts left per loss, expected +55.5 too much
+      nothing to spend: score -76 ± 8, 324 turns, 100% lost, 0.0 restarts, 0.0 bells, 0.24 gifts left per loss, expected +27.2 too much
+  ```
+- `step 5: calibrate-safety, aware`:
+  ```
+  weights-candidate-aware.json (fe90857da04a), matched to weights-before-real-rows.json: 9895 boards (median value 26.6), 191 within 3 turns before a split
+    verySafe    -2  below it: 8% of boards, 81% of those just before a split
+    watch    -22.4  below it: 4% of boards, 63% of those just before a split
+    danger   -55.9  below it: 1% of boards, 35% of those just before a split
+  Saved to src/infrastructure/puzzle/value-network/safety-thresholds.json
+  ```
 <!-- end of training-computer results -->

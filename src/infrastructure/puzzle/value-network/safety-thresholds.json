@@ -33,5 +33,12 @@
     "verySafe": 5.3,
     "watch": -10.8,
     "danger": -37.4
+  },
+  "fe90857da04a": {
+    "file": "weights-candidate-aware.json",
+    "boards": 9895,
+    "verySafe": -2,
+    "watch": -22.4,
+    "danger": -55.9
   }
 }
