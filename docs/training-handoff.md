@@ -37,6 +37,13 @@ topped up to three rows), so older results don't compare. If you already ran som
 Last night's sessions by the same measure, whole rounds: `late` about 1,307, `priced` 1,325, `weights.json` 1,343.
 That's too close to call.
 
+**Results on the training computer (26 December), newest code:**
+- `priced`:
+  ```
+  src/infrastructure/puzzle/value-network/weights-candidate-priced.json: 44 sessions per rule set (seeds 1000-1043), 4 bells, 1 rounds, search 4-20 rounds, told restart price 13, 5.3 min
+    three-way choice   goal 44/44 (100%), total cost 817 ± 29 turns, best round 56031 ± 0, 0.0 bells, 1.8 restarts on lost boards + 29.6 early, 1.0 rounds, 2.5 hours of play; first bell at turn 1181
+  ```
+
 ## Tonight
 
 1. **Pull, then `npm test`.** All 110 tests should pass.
