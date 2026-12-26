@@ -62,6 +62,12 @@ Decide after the comparison in the handoff. In order of expected gain:
 4. **A higher price for losing** (`--loss-price`, now 400). Short trial first: too high may mean endless restarts.
 5. **Report bad stretches in `evaluate-bells`**: how often the stack reaches 9 rows, and the most restarts on one board.
 
+6. **Gifts count for something.** Not simulated yet, and the model can't see them. Value: about 20% chance of a bell, counted
+   as 30% for the small rewards, so 0.3 x 130 = about 40 turns. Take that off for **each gift left when the round is lost**,
+   instead of rewarding each one broken: gifts come on a clock, so both add up to the same, but this gives no reason to
+   hurry mid-round. The gain is small (a gift is on the board in 24% of turns), so don't train for this alone. The bot's
+   search could do it without training: between moves that lose about as often, prefer breaking the gift first.
+
 Depending on the results:
 
 - A lower restart price wins: use it on Recoil right away, and centre the practice prices on it.
