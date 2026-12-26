@@ -32,6 +32,11 @@ In `src/infrastructure/puzzle/value-network/`. All three reach 56,000 in every s
 - It learns from self-play only. A third of the games start on real recorded boards; two long games are held out.
 - Safety net in the bot (`three-way.ts`): restart rather than lose, and stay out of boards no row can save.
 
+- **Gifts** (`gifts.ts`, for every model) only decide when they can't cost the round. *Always:* on a lost board, or when no
+  move can save the round and no bell may be used, take the move that breaks a gift. *With the setting "Prefer gift boxes
+  when two moves are equally safe", or from the target score:* the same between moves that lose no more often in the search
+  and are worth at most 2 turns less.
+
 **Judge by total cost to 56,000**: turns + 13 per restart + 130 per bell, same seeds (`evaluate-bells`). Reaching the
 goal no longer separates the models.
 
@@ -72,11 +77,6 @@ Depending on the results:
 - A lower restart price wins: use it on Recoil right away, and centre the practice prices on it.
 - A higher one wins: it doesn't restart too rarely on average; look at bad stretches before changing prices.
 - `late` or `weights.json` wins: find out why before training the priced design further.
-
-For the bot, without training (not built):
-
-- **A "Break gifts first" setting**, off by default, that can also turn on by itself from the target score. Only between
-  moves that are equally safe: before the target it must never risk a round that could have been saved.
 
 Further away:
 

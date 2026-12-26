@@ -34,6 +34,8 @@ export interface Settings {
   targetScore: number;
   /** Restarts per board from the target score on (0: none). */
   restartsAfterTarget: number;
+  /** Between moves that are about equally safe, take the one that breaks a gift box. Always on from the target score. */
+  preferGifts: boolean;
 }
 
 export const SETTING_LIMITS = {
@@ -271,6 +273,7 @@ export class Control {
       const n = typeof input[key] === "number" ? Math.round(input[key]) : NaN;
       if (Number.isFinite(n)) s[key] = Math.min(COUNT_LIMITS[key][1], Math.max(COUNT_LIMITS[key][0], n));
     }
+    if (typeof input.preferGifts === "boolean") s.preferGifts = input.preferGifts;
     const show = (v: Settings[keyof Settings]) => (Array.isArray(v) ? formatRange(v) : v);
     const changed = (Object.keys(s) as Array<keyof Settings>).filter((k) => String(s[k]) !== String(this.state.settings[k]));
     this.state.settings = s;

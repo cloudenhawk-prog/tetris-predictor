@@ -65,9 +65,10 @@ import {
   renderBoard,
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
+import { doomedGift, equallySafeGift, giftBlocks, isLost, lastGift } from "@/bot/gifts";
 import { type PricedDecision, decideThreeWay, nextDogTurn, pricesNow } from "@/bot/three-way";
 import { historyOf } from "@/domain/puzzle/row-generator";
-import { BELL_WORTH, HOPELESS, MAX_BELL_ROW_RESTARTS, MAX_EARLY_RESTARTS, MIN_BETTER_ROWS, MIN_SAFER, RECENT_TURNS, RISKY, bellRow, chanceNewRowHelps, newRowSafety, restartNow, restartsAllowed, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
+import { BELL_WORTH, HOPELESS, MAX_BELL_ROW_RESTARTS, MAX_EARLY_RESTARTS, MIN_BETTER_ROWS, MIN_SAFER, RECENT_TURNS, RISKY, bellRow, chanceNewRowHelps, newRowSafety, isDeadlock, restartNow, restartsAllowed, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
 import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
 import { restartInstance } from "@/bot/instance";
@@ -101,6 +102,8 @@ const { values: args } = parseArgs({
     "target-score": { type: "string", default: "0" },
     /** Restarts per board from the target score on (0: none). */
     "restarts-after-target": { type: "string", default: "2" },
+    /** Between moves that are about equally safe, take the one that breaks a gift box (always from the target score on). */
+    "prefer-gifts": { type: "boolean", default: false },
     /** Restarts for a new Next Row that a Little Bell is worth (0: never restart). */
     "bell-worth": { type: "string", default: String(BELL_WORTH) },
     /** Restart the game for a new Next Row once, before the first move (to test it). */
@@ -125,7 +128,7 @@ if (!["ask", "split", "rescue", "play", "stop"].includes(ON_SPLIT)) throw new Er
  * The search settings and the split mode are read from here before every move.
  */
 const control = new Control(
-  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, bellWorth: Number(args["bell-worth"]) || 0, keepBells: Number(args["keep-bells"]) || 0, targetScore: Number(args["target-score"]) || 0, restartsAfterTarget: Number(args["restarts-after-target"]) || 0 },
+  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, bellWorth: Number(args["bell-worth"]) || 0, keepBells: Number(args["keep-bells"]) || 0, targetScore: Number(args["target-score"]) || 0, restartsAfterTarget: Number(args["restarts-after-target"]) || 0, preferGifts: args["prefer-gifts"] },
   { instance: args.instance ?? "Wuwa", device: "" },
 );
 // The panel's settings survive restarts (per instance): saved on every change, restored at start.
@@ -145,6 +148,7 @@ const SETTINGS_FILE = join("bot-logs", `settings-${(args.instance ?? "Wuwa").rep
     if (given("target-score")) delete saved.targetScore;
     if (given("restarts-after-target")) delete saved.restartsAfterTarget;
     if (given("keep-bells")) delete saved.keepBells;
+    if (given("prefer-gifts")) delete saved.preferGifts;
     control.restoreSettings(saved);
   } catch {
     // No saved settings yet (or unreadable): the command line's.
@@ -1218,8 +1222,34 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       log("No move survives the Next Row, even with a split: playing the best move (likely game over)");
     }
 
-    const { block, move } = decision.kind === "move" ? decision : decision.fallback!;
+    let { block, move } = decision.kind === "move" ? decision : decision.fallback!;
     const ranking = decision.kind === "move" ? decision.ranking : playOn && decision.kind === "split" && decision.ranking ? decision.ranking : [move];
+    // Restarts and bells have had their turn by now. A gift only decides when it can't cost the round.
+    const gifts = giftBlocks(blocks, readGifts(frame));
+    if (gifts.length) {
+      let chosen: SearchedMove | null = null;
+      let why = "";
+      if (move.result.lost && isLost(blocks, options)) {
+        const last = lastGift(blocks, next, gifts);
+        if (last) chosen = { ...move, move: last, result: resolvePlayerMove(blocks, last, next, () => next) };
+        why = "The round is lost whatever is played";
+      } else if (!move.result.lost && options.length === 1) {
+        if (!bellAllowed()) {
+          chosen = doomedGift(blocks, next, ranking, gifts, (m) => isDeadlock(m.result.blocks, turn + m.result.steps.length, seed));
+          why = "No move can save the round any more";
+        }
+        if (!chosen && (settings.preferGifts || done())) {
+          chosen = equallySafeGift(blocks, next, move, ranking, gifts);
+          why = "Another move is about as safe";
+        }
+      }
+      const giftBlock = chosen && blocks.find((b) => b.id === chosen.move.blockId);
+      if (chosen && giftBlock && (chosen.move.blockId !== move.move.blockId || chosen.move.delta !== move.move.delta)) {
+        log(`${why}: taking the one that breaks a gift box, instead of ${describeBlock(block)} -> ${move.move.delta > 0 ? "right" : "left"} ${Math.abs(move.move.delta)}`);
+        block = giftBlock;
+        move = chosen;
+      }
+    }
     lastLoss = move.samples > 0 ? move.losses / move.samples : null;
     await control.show({
       move: toPanelMove(blocks, move),
