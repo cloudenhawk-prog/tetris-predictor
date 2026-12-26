@@ -26,7 +26,7 @@
  * (it names the block; split it yourself, then run the bot again), or when the
  * board can't be read. Screenshots of every stop go to bot-logs/<session>/.
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -38,6 +38,7 @@ import {
 } from "@/infrastructure/puzzle/value-network/neural-board-value-model";
 import { type Frame, darkest, encodePng } from "@/bot/frame";
 import { BLUESTACKS_CONF, Device, parseBlueStacksConf, serialForInstance } from "@/bot/device";
+import { dragPatiently } from "@/bot/drag";
 import { isDog } from "@/bot/bombs";
 import { saveFile } from "@/bot/save-file";
 import { type Decision, decide, decideAmong } from "@/bot/decide";
@@ -185,8 +186,6 @@ const ANIMATING = 2;
 const HAND_PATIENCE_MS = 3000;
 /** Consecutive identical readings for the board to count as settled. */
 const SETTLED_READINGS = Math.max(2, Number(args.settle) || 3);
-/** How long a drag may take to show before it's tried again. */
-const DRAG_PATIENCE_MS = 8000;
 /** The board is looked at again before a move when the last look is older than this. */
 const FRESH_MS = 3500;
 
@@ -1284,29 +1283,38 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const y = cellCentre(block.row, 0).y;
     const x1 = blockCentreX(block.col, block.w);
     const x2 = x1 + move.move.delta * CELL_W;
-    let changed = false;
-    for (let tries = 0; tries < 2 && !changed; tries++) {
-      await device.drag(x1, y, x2, y, DRAG_MS).catch((error: unknown) => log(`The drag failed (${error instanceof Error ? error.message.split("\n")[0] : String(error)}): checking whether it was made`));
-      // Patient: with lag, dragging again too soon would make two moves.
-      const until = Date.now() + DRAG_PATIENCE_MS;
-      while (!changed && Date.now() < until) changed = playAreaDiff(frame, await device.screenshot()) > 2;
-      if (!changed) log("Nothing moved after the drag, trying again");
-    }
-    if (!changed) {
-      // Most likely a misread (e.g. a block caught mid-fall): read the board afresh and decide again.
+    // What the engine expects (bombs in the pushed row are unknown, so it can differ: then the board read wins).
+    const expected = resolvePlayerMove(blocks, move.move, next, refillRowSource(seed, 0, turn + 1, DEFAULT_PLANNER_OPTIONS.rowGeneration));
+    const dragged = await dragPatiently({
+      drag: () => device.drag(x1, y, x2, y, DRAG_MS).catch((error: unknown) => log(`The drag failed (${error instanceof Error ? error.message.split("\n")[0] : String(error)}): checking whether it was made`)),
+      hasChanged: async () => playAreaDiff(frame, await device.screenshot()) > 2,
+      interrupted: () => control.pausing || control.stopRequested,
+      log,
+    });
+    if (dragged !== "moved") {
       const now = await device.screenshot();
-      if (++stuck >= 6) stop("The drag didn't move anything, six times in a row.", now);
-      if (stuck === 3) await recover("stuck", "The drag didn't move anything, three times in a row.", now);
-      else log(`Nothing moved: reading the board again (screenshot ${saveFrame(now, `stuck-${pad(turn)}`)})`);
-      reading = await readSettled();
-      moveNo--;
-      continue;
+      const again = await readSettled();
+      const seen = layoutKey(again.blocks);
+      // Made after all, just now: carry on as usual.
+      if (seen !== layoutKey(expected.blocks) || seen === layoutKey(blocks)) {
+        if (dragged === "stuck") {
+          if (++stuck >= 6) stop("The drag didn't move anything, six times in a row.", now);
+          // The same board, so no misread: the game itself is stuck.
+          if (seen === layoutKey(blocks)) {
+            await recover("stuck", "The board hasn't moved for a minute.", now);
+            reading = await readSettled();
+          } else {
+            log(`Nothing moved, and the board reads differently now: deciding again (screenshot ${saveFrame(now, `stuck-${pad(turn)}`)})`);
+            reading = again;
+          }
+        } else reading = again;
+        moveNo--;
+        continue;
+      }
     }
     stuck = 0;
     splitsThisTurn = 0;
 
-    // What the engine expects (bombs in the pushed row are unknown, so it can differ: then the board read wins).
-    const expected = resolvePlayerMove(blocks, move.move, next, refillRowSource(seed, 0, turn + 1, DEFAULT_PLANNER_OPTIONS.rowGeneration));
     const played = {
       turn,
       board: blocks,

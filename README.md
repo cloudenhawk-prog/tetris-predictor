@@ -295,6 +295,9 @@ Every move is a fresh prediction: wait until nothing moves, read the board and t
 and wait for the fallout. Bombs in the Next Row can't be seen, so the board after a push can
 differ from the prediction. That's logged, and the next reading of the board is what counts.
 
+**Lag.** A drag that doesn't show within 20 s is repeated, always the same move, as the game can still make it late.
+When the board hasn't moved after three drags (a minute), the bot reopens the game.
+
 It **stops** (exit code 2), with the reason and a screenshot in `bot-logs/<session>/`, when:
 
 - the screen is no longer the mini game board for a few screenshots in a row: game over,
