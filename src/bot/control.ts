@@ -1,6 +1,7 @@
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { PANEL_HTML } from "@/bot/panel-page";
+import { GIFT_MODES, type GiftMode } from "@/bot/gifts";
 import type { PreviewFrame } from "@/bot/preview";
 import { type Range, type Strength, formatRange } from "@/bot/strength";
 import { DEFAULT_THRESHOLDS, type SafetyThresholds } from "@/bot/safety";
@@ -34,8 +35,9 @@ export interface Settings {
   targetScore: number;
   /** Restarts per board from the target score on (0: none). */
   restartsAfterTarget: number;
-  /** Between moves that are about equally safe, take the one that breaks a gift box. Always on from the target score. */
-  preferGifts: boolean;
+  /** How much a gift box may decide the move (see `gifts.ts`), before the target score and from it on. */
+  gifts: GiftMode;
+  giftsAfterTarget: GiftMode;
 }
 
 export const SETTING_LIMITS = {
@@ -273,7 +275,7 @@ export class Control {
       const n = typeof input[key] === "number" ? Math.round(input[key]) : NaN;
       if (Number.isFinite(n)) s[key] = Math.min(COUNT_LIMITS[key][1], Math.max(COUNT_LIMITS[key][0], n));
     }
-    if (typeof input.preferGifts === "boolean") s.preferGifts = input.preferGifts;
+    for (const key of ["gifts", "giftsAfterTarget"] as const) if (GIFT_MODES.includes(input[key] as GiftMode)) s[key] = input[key] as GiftMode;
     const show = (v: Settings[keyof Settings]) => (Array.isArray(v) ? formatRange(v) : v);
     const changed = (Object.keys(s) as Array<keyof Settings>).filter((k) => String(s[k]) !== String(this.state.settings[k]));
     this.state.settings = s;

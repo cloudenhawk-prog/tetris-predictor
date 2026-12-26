@@ -31,11 +31,11 @@ In `src/infrastructure/puzzle/value-network/`. All three reach 56,000 in every s
   bells 50% of games). So **other prices can be tried without training** (`evaluate-bells --restart-price`).
 - It learns from self-play only. A third of the games start on real recorded boards; two long games are held out.
 - Safety net in the bot (`three-way.ts`): restart rather than lose, and stay out of boards no row can save.
-
-- **Gifts** (`gifts.ts`, for every model) only decide when they can't cost the round. *Always:* on a lost board, or when no
-  move can save the round and no bell may be used, take the move that breaks a gift. *With the setting "Prefer gift boxes
-  when two moves are equally safe", or from the target score:* the same between moves that lose no more often in the search
-  and are worth at most 2 turns less.
+- **Gifts** (`gifts.ts`, for every model). On a lost board the bot always takes the move that breaks a gift. Before that the
+  panel decides, separately before and from the target score: *never*; *if equally safe* (no more lost futures, at most 2
+  turns less value, 20 futures searched; default before the target); *if close to losing* (the best move loses in 10% of its futures); *always*
+  (as soon as a move can; default from the target on). Never into a board no row can save. Losing early also costs gifts:
+  a round brings one every 30 rows. We haven't measured what *always* costs in turns.
 
 **Judge by total cost to 56,000**: turns + 13 per restart + 130 per bell, same seeds (`evaluate-bells`). Reaching the
 goal no longer separates the models.

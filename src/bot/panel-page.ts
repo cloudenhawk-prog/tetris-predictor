@@ -186,10 +186,16 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="bellWorth"><span class="classic">Restarts a Little Bell is worth (0 = never restart)</span><span class="priced">Restarts a Little Bell is worth (higher: fewer bells, 0: no restarts at all)</span></label><input type="number" id="bellWorth" min="0" max="99" step="1"></div>
       <div class="setting" style="grid-template-columns: 1fr 90px;"><label for="targetScore">Target score: from here, no bells and few restarts (0 = none)</label><input type="number" id="targetScore" min="0" max="999999" step="1000"></div>
       <div class="setting" style="grid-template-columns: 1fr 90px;"><label for="restartsAfterTarget">Restarts per board from the target score on (0 = none)</label><input type="number" id="restartsAfterTarget" min="0" max="99" step="1"></div>
-      <div class="setting" style="grid-template-columns: 1fr 20px;"><label for="preferGifts">Prefer gift boxes when two moves are equally safe</label><input type="checkbox" id="preferGifts"></div>
-      <div class="hint" id="giftHint"></div>
       <div class="hint priced">The model chooses on every board: play on, restart for a new Next Row (about 2 minutes), or use a bell. It takes whatever looks best after paying for it, so it can also restart before a board is lost. Below the target score it restarts as often as it takes to save a board, and at most 10 times on a board that is not lost yet.</div>
       <div class="hint classic">A restart gives the same board a new Next Row in about 2 minutes. The bot restarts first, also before a board is lost, when that makes the next turns easier. It uses a bell only when no move survives and restarts would take more than this number, counting those of the last 10 turns. When no bell may be used, restarts have no limit.</div>
+      <h2 style="margin-top:14px">Gift boxes first</h2>
+      <div class="setting" style="grid-template-columns: 150px 1fr;"><label>Before the target score</label>
+        <div class="seg-ctl" id="gifts"><button data-v="never">Never</button><button data-v="safe">If equally safe</button><button data-v="risky">If close to losing</button><button data-v="always">Always</button></div>
+      </div>
+      <div class="setting" style="grid-template-columns: 150px 1fr;"><label>From the target score on</label>
+        <div class="seg-ctl" id="giftsAfterTarget"><button data-v="never">Never</button><button data-v="safe">If equally safe</button><button data-v="risky">If close to losing</button><button data-v="always">Always</button></div>
+      </div>
+      <div class="hint" id="giftHint"></div>
     </div>
     <div class="card">
       <h2>Move</h2>
@@ -225,6 +231,12 @@ const SPLIT_HINTS = {
 };
 
 /** For a model that weighs restarts and bells itself: it decides when, these only say what it may do. */
+const GIFT_HINTS = {
+  never: "gift boxes don't change the move.",
+  safe: "a gift box decides between moves that are about equally safe.",
+  risky: "as soon as the best move loses in 10% of its futures, it takes a gift box if it can. Before that, only between equally safe moves.",
+  always: "it breaks a gift box as soon as a move can, even if another move is safer. Never by losing at once or on the next turn.",
+};
 const BELL_HINTS = {
   ask: "Asks here before using a bell; the bot waits for your answer.",
   rescue: "Uses a bell without asking when the model finds it worth its price, or when nothing else saves the board.",
@@ -477,11 +489,9 @@ function render(s) {
   $("onSplitHint").textContent = (s.priced ? BELL_HINTS : SPLIT_HINTS)[bellMode];
   for (const id of ["keepBells", "bellWorth", "targetScore", "restartsAfterTarget"]) if (document.activeElement !== $(id)) $(id).value = s.settings[id];
 
-  // From the target score on it is on, whatever is ticked.
-  const giftsForced = s.settings.targetScore > 0 && s.score != null && s.score >= s.settings.targetScore;
-  $("preferGifts").checked = s.settings.preferGifts || giftsForced;
-  $("preferGifts").disabled = giftsForced;
-  $("giftHint").textContent = (giftsForced ? "On, because the target score is reached. " : "Turns on by itself at the target score. ") + "When the round is certainly lost, the bot always takes a gift box if it can.";
+  for (const id of ["gifts", "giftsAfterTarget"]) for (const b of $(id).querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === s.settings[id]);
+  const pastTarget = s.settings.targetScore > 0 && s.score != null && s.score >= s.settings.targetScore;
+  $("giftHint").textContent = "Now: " + GIFT_HINTS[pastTarget ? s.settings.giftsAfterTarget : s.settings.gifts] + " When the round is certainly lost, it always takes one if it can.";
 
   const stopped = s.status === "stopped";
   $("pauseBtn").textContent = s.paused ? "Resume" : "Pause";
@@ -534,7 +544,7 @@ for (const id of ["thinkMs", "depth", "candidates"]) {
   }
 }
 for (const id of ["keepBells", "bellWorth", "targetScore", "restartsAfterTarget"]) $(id).addEventListener("change", (e) => { if (e.target.value !== "") post("/settings", { [id]: +e.target.value }); });
-$("preferGifts").addEventListener("change", (e) => post("/settings", { preferGifts: e.target.checked }));
+for (const id of ["gifts", "giftsAfterTarget"]) $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) post("/settings", { [id]: b.dataset.v }); });
 $("onSplit").addEventListener("click", (e) => { const b = e.target.closest("button"); const v = b && b.dataset.v; if (v) post("/settings", { onSplit: v }); });
 $("pauseBtn").addEventListener("click", () => post(state && state.paused ? "/resume" : "/pause"));
 $("stopBtn").addEventListener("click", () => { if (confirm("Stop the bot? It finishes its move, saves the recording and exits. Continue later with --resume.")) post("/stop"); });

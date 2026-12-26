@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Block, type Move, type RowCell, legalMoves, playTurn, resolvePlayerMove } from "@/domain/puzzle/engine";
 import type { SearchedMove } from "@/application/puzzle/planning/move-search";
-import { breaksGift, doomedGift, equallySafeGift, giftBlocks, isLost, lastGift } from "@/bot/gifts";
+import { breaksGift, doomedGift, equallySafeGift, giftBlocks, giftMove, isLost, lastGift } from "@/bot/gifts";
 
 const block = (id: number, row: number, col: number, w: number): Block => ({ id, row, col, w });
 const next: RowCell[] = [{ id: 90, col: 0, w: 3 }, { id: 91, col: 4, w: 3 }];
@@ -59,6 +59,22 @@ describe("gift boxes", () => {
     expect(pick(27, 5)).toBeNull(); // clearly worth less
     expect(pick(29, 0, 5)).toBeNull(); // hardly searched
     expect(equallySafeGift(clearing, next, best, [best, searched(clearing, fill, 30)], [])).toBeNull();
+  });
+
+  it("puts gifts first as much as the setting says", () => {
+    const gifts = [clearing[1]!];
+    const pick = (mode: Parameters<typeof giftMove>[0], bestLosses: number, value: number, losses: number, doomed = false) => {
+      const best = searched(clearing, { blockId: 3, delta: 1 }, 30, bestLosses);
+      return giftMove(mode, clearing, next, best, [best, searched(clearing, fill, value, losses)], gifts, () => doomed)?.move ?? null;
+    };
+    // A clearly less safe gift, while the round goes well.
+    expect((["never", "safe", "risky", "always"] as const).map((mode) => pick(mode, 0, 20, 10))).toEqual([null, null, null, fill]);
+    // The same when close to losing.
+    expect((["never", "safe", "risky", "always"] as const).map((mode) => pick(mode, 15, 20, 30))).toEqual([null, null, fill, fill]);
+    // Equally safe.
+    expect((["never", "safe", "risky", "always"] as const).map((mode) => pick(mode, 0, 30, 0))).toEqual([null, fill, fill, fill]);
+    // Not into a board nothing can save.
+    expect(pick("always", 0, 20, 10, true)).toBeNull();
   });
 
   it("takes a gift when no surviving move can save the board, but not while one can", () => {
