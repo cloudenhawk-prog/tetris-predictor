@@ -30,8 +30,10 @@ export interface Settings {
   bellWorth: number;
   /** Little Bells that are never used without asking. */
   keepBells: number;
-  /** From this score on, no bells and no restarts: the game ends when it ends (0 = no target). */
+  /** From this score on, no bells and few restarts: the game ends when it ends (0 = no target). */
   targetScore: number;
+  /** Restarts per board from the target score on (0: none). */
+  restartsAfterTarget: number;
 }
 
 export const SETTING_LIMITS = {
@@ -39,7 +41,7 @@ export const SETTING_LIMITS = {
   depth: [1, 6],
   candidates: [2, 12],
 } as const;
-const COUNT_LIMITS = { bellWorth: [0, 99], keepBells: [0, 99], targetScore: [0, 999_999] } as const;
+const COUNT_LIMITS = { bellWorth: [0, 99], keepBells: [0, 99], targetScore: [0, 999_999], restartsAfterTarget: [0, 99] } as const;
 
 /** A block on the board: [row, col, width, bomb]. Row 0 is the top. */
 export type PanelBlock = [row: number, col: number, w: number, bomb: 0 | 1];
@@ -254,7 +256,7 @@ export class Control {
     if (typeof input.onSplit === "string" && ["ask", "split", "rescue", "play", "stop"].includes(input.onSplit)) {
       s.onSplit = input.onSplit as OnSplit;
     }
-    for (const key of ["bellWorth", "keepBells", "targetScore"] as const) {
+    for (const key of ["bellWorth", "keepBells", "targetScore", "restartsAfterTarget"] as const) {
       const n = typeof input[key] === "number" ? Math.round(input[key]) : NaN;
       if (Number.isFinite(n)) s[key] = Math.min(COUNT_LIMITS[key][1], Math.max(COUNT_LIMITS[key][0], n));
     }

@@ -66,7 +66,7 @@ import {
 } from "@/bot/vision";
 import { readBells, readGifts } from "@/bot/bells";
 import { type PricedDecision, decideThreeWay, nextDogTurn, pricesNow } from "@/bot/three-way";
-import { BELL_WORTH, HOPELESS, MAX_BELL_ROW_RESTARTS, MAX_EARLY_RESTARTS, MIN_BETTER_ROWS, MIN_SAFER, PLANNED_REDRAWS, RECENT_TURNS, RISKY, bellRow, chanceNewRowHelps, newRowSafety, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
+import { BELL_WORTH, HOPELESS, MAX_BELL_ROW_RESTARTS, MAX_EARLY_RESTARTS, MIN_BETTER_ROWS, MIN_SAFER, RECENT_TURNS, RISKY, bellRow, chanceNewRowHelps, newRowSafety, restartNow, restartsAllowed, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
 import { GAME_PACKAGE, RoundGone, miniGamePage, restartGame } from "@/bot/restart";
 import { noteOutcome, reportProblem } from "@/bot/problems";
 import { restartInstance } from "@/bot/instance";
@@ -98,6 +98,8 @@ const { values: args } = parseArgs({
     "keep-bells": { type: "string", default: "0" },
     /** From this score on, no bells and no restarts (0: no target). */
     "target-score": { type: "string", default: "0" },
+    /** Restarts per board from the target score on (0: none). */
+    "restarts-after-target": { type: "string", default: "2" },
     /** Restarts for a new Next Row that a Little Bell is worth (0: never restart). */
     "bell-worth": { type: "string", default: String(BELL_WORTH) },
     /** Restart the game for a new Next Row once, before the first move (to test it). */
@@ -122,7 +124,7 @@ if (!["ask", "split", "rescue", "play", "stop"].includes(ON_SPLIT)) throw new Er
  * The search settings and the split mode are read from here before every move.
  */
 const control = new Control(
-  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, bellWorth: Number(args["bell-worth"]) || 0, keepBells: Number(args["keep-bells"]) || 0, targetScore: Number(args["target-score"]) || 0 },
+  { thinkMs: parseRange(args.think), depth: parseRange(args.depth), candidates: parseRange(args.candidates), onSplit: ON_SPLIT, bellWorth: Number(args["bell-worth"]) || 0, keepBells: Number(args["keep-bells"]) || 0, targetScore: Number(args["target-score"]) || 0, restartsAfterTarget: Number(args["restarts-after-target"]) || 0 },
   { instance: args.instance ?? "Wuwa", device: "" },
 );
 // The panel's settings survive restarts (per instance): saved on every change, restored at start.
@@ -140,6 +142,7 @@ const SETTINGS_FILE = join("bot-logs", `settings-${(args.instance ?? "Wuwa").rep
     if (saved.bellWorth === undefined && (saved.restartsFirst || saved.restartsAfter)) saved.bellWorth = BELL_WORTH;
     if (given("bell-worth")) delete saved.bellWorth;
     if (given("target-score")) delete saved.targetScore;
+    if (given("restarts-after-target")) delete saved.restartsAfterTarget;
     if (given("keep-bells")) delete saved.keepBells;
     control.restoreSettings(saved);
   } catch {
@@ -300,7 +303,7 @@ const TRIAL_BELLS = 5;
 let maxBells = Infinity;
 /** Set when tapping the Little Bell didn't bring up its prompt: none left. */
 let bellsOut = false;
-/** The target score is reached: nothing more is spent on this game. */
+/** The target score is reached: no more bells, and only `restartsAfterTarget` restarts per board. */
 const done = (): boolean => {
   const [previous = null, last = null] = control.state.history.flatMap((h) => h.score ?? []).slice(-2);
   return targetReached(control.settings.targetScore, last, previous);
@@ -941,8 +944,11 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     recording?.addReload(turn, next, reading.next);
     log(rowKey(reading.next) === rowKey(next) ? "The same Next Row came back" : "The board is the same, with a new Next Row");
   };
-  /** Restarts the planning may count on per lost board. */
-  const plannedRedraws = () => (recording?.session.trialMode === true || done() || control.settings.bellWorth <= 0 ? 0 : PLANNED_REDRAWS);
+  /** Restarts allowed now, which the planning may count on per lost board. */
+  const plannedRedraws = () => {
+    const { bellWorth, restartsAfterTarget: afterTarget } = control.settings;
+    return restartsAllowed({ possible: recording?.session.trialMode !== true, bellWorth, targetReached: done(), afterTarget, tried: triedNow() });
+  };
   /** Bells the planning may count on: none while restarts come first, or it would treat a bell as free. */
   const plannedBells = () => bellAllowed() && plannedRedraws() === 0;
   /**
@@ -1329,10 +1335,10 @@ async function main(): Promise<number> {
     `Model ${MODEL_FILE} (${MODEL_ID}): Very safe from value ${thresholds.verySafe}, Watch below ${thresholds.watch}, Danger below ${thresholds.danger}` +
       (calibrated ? "" : " (not calibrated for this model: the first model's defaults; run npm run calibrate-safety)"),
   );
-  const { bellWorth, keepBells, targetScore } = control.settings;
+  const { bellWorth, keepBells, targetScore, restartsAfterTarget } = control.settings;
   log(
     `Restarts for a new Next Row: ${args.trial ? "not possible in Trial Mode" : bellWorth > 0 ? `on (a Little Bell is worth ${bellWorth})` : "OFF: a board that no move survives is lost without a bell"}; ` +
-      `bells to keep: ${keepBells}; ${targetScore > 0 ? `nothing is spent from ${targetScore} points on` : "no target score"}`,
+      `bells to keep: ${keepBells}; ${targetScore > 0 ? `from ${targetScore} points on no bells, and at most ${restartsAfterTarget} restarts per board` : "no target score"}`,
   );
   if (model.priced) log("This model chooses between playing on, a restart and a Little Bell itself (docs/next-model.md)");
   control.update({ device: SERIAL });

@@ -38,7 +38,7 @@ export function chanceNewRowHelps(blocks: Block[], turn: number, seed: number, r
 }
 
 /**
- * Whether the target score is reached (0 = no target): from then on no bell or restart is spent.
+ * Whether the target score is reached (0 = no target): from then on no bell is spent, and few restarts.
  * A jump of thousands in one turn is a misread score, which must not switch them off.
  */
 export function targetReached(target: number, score: number | null, previous: number | null): boolean {
@@ -133,6 +133,15 @@ export function bellRow(blocks: Block[], next: RowCell[], turn: number, model: B
 
 /** Restarts the planning counts on per lost board: enough to stand for "no limit", and quick to simulate. */
 export const PLANNED_REDRAWS = 8;
+
+/**
+ * Restarts the bot may still make on this board. From the target score on only `afterTarget` per board:
+ * the round has done its job, so it plays on for more points without fighting endlessly against losing.
+ */
+export function restartsAllowed(o: { possible: boolean; bellWorth: number; targetReached: boolean; afterTarget: number; tried: number }): number {
+  if (!o.possible || o.bellWorth <= 0) return 0;
+  return o.targetReached ? Math.max(0, o.afterTarget - o.tried) : PLANNED_REDRAWS;
+}
 /** Share of a move's futures that are lost from which another Next Row is worth a look. */
 export const RISKY = 0.2;
 /** Most restarts on one board that isn't lost yet. */

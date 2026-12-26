@@ -239,8 +239,8 @@ row is likely to halve the risk. A Little Bell is the last resort: only when no 
 more than `--bell-worth N` (or the panel; 0 = never restart), counting those of the last 10 turns. On a bad board it first restarts up to 3 times if most rows would suit the bell
 better. When no bell may
 be used, restarts have no limit. It stops if the board isn't the same afterwards, and never
-starts a new round. `--reload-now` restarts once at the start. From `--target-score N` on (0 = none), it uses no more bells or
-restarts and plays until the game is lost.
+starts a new round. `--reload-now` restarts once at the start. From `--target-score N` on (0 = none), it uses no more bells
+and at most `--restarts-after-target N` restarts per board (2 unless set; also in the panel), and plays until the game is lost.
 
 **Problems.** When the game crashes or something covers the board, the bot reopens the game and plays on (at most
 6 times an hour). If that fails twice in a row, or BlueStacks no longer answers, it restarts that BlueStacks

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { newId, type Block } from "@/domain/puzzle/engine";
 import { decodePng } from "@/bot/frame";
-import { HOPELESS, bellRow, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
+import { PLANNED_REDRAWS as PLANNED, restartsAllowed, HOPELESS, bellRow, chanceNewRowHelps, chanceToAvoidDeadlock, isDeadlock, restartNow, restartsNeeded, shouldRestart, targetReached } from "@/bot/reload";
 import { classifyPage } from "@/bot/vision";
 import type { Device } from "@/bot/device";
 import { createRng, generateRow } from "@/domain/puzzle/row-generator";
@@ -116,5 +116,18 @@ describe("targetReached", () => {
     expect(targetReached(56_000, 58_000, 57_950)).toBe(true);
     expect(targetReached(56_000, 80_500, 20_500)).toBe(false);
     expect(targetReached(0, 58_000, 57_950)).toBe(false);
+  });
+});
+
+describe("restarts allowed on a board", () => {
+  const now = { possible: true, bellWorth: 10, targetReached: false, afterTarget: 2, tried: 0 };
+  it("no limit before the target score, two per board after it", () => {
+    expect(restartsAllowed({ ...now, tried: 50 })).toBe(PLANNED);
+    expect([0, 1, 2, 3].map((tried) => restartsAllowed({ ...now, targetReached: true, tried }))).toEqual([2, 1, 0, 0]);
+    expect(restartsAllowed({ ...now, targetReached: true, afterTarget: 0 })).toBe(0);
+  });
+  it("never in Trial Mode or when restarts are off", () => {
+    expect(restartsAllowed({ ...now, possible: false })).toBe(0);
+    expect(restartsAllowed({ ...now, bellWorth: 0 })).toBe(0);
   });
 });
