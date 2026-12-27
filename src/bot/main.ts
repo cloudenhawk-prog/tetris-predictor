@@ -429,6 +429,12 @@ const scores = new ScoreReader();
 const RECORDINGS_DIR = "recordings";
 /** The last screenshot that showed the board: the final score is read from it when the game ends. */
 let lastPlayingShot: Frame | null = null;
+
+/** The round is over, foreseen or not: keeps the board before the last move, and the last look with the final score. */
+function keepLastBoard(before: Frame, turn: number): void {
+  const board = saveFrame(before, `last-board-${pad(turn)}`);
+  log(`The last board: ${board}${lastPlayingShot ? `, and the last look before the game-over popup: ${saveFrame(lastPlayingShot, "last-look")}` : ""}`);
+}
 let recording: BotRecording | null = null;
 const pad = (n: number) => String(n).padStart(4, "0");
 
@@ -918,6 +924,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       if (error instanceof Stop && pending) {
         const { played } = pending;
         pending = null;
+        if (error.kind === "left") keepLastBoard(before.frame, played.turn);
         const finalScore = lastPlayingShot ? await readScore(lastPlayingShot, "final") : null;
         recording?.addTurn({ ...played, boardAfter: null, lost: error.kind === "left", scoreAfter: finalScore });
         if (finalScore !== null) log(`Final score ${finalScore}`);
@@ -1280,6 +1287,9 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       continue;
     }
 
+    // The board and score before the round ends: the game-over popup hides them.
+    if (move.result.lost) log(`This move probably ends the round (screenshot ${saveFrame(frame, `last-board-${pad(turn)}`)})`);
+
     const y = cellCentre(block.row, 0).y;
     const x1 = blockCentreX(block.col, block.w);
     const x2 = x1 + move.move.delta * CELL_W;
@@ -1336,6 +1346,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       }
     } catch (error) {
       // The game ended (or the bot stopped) during the fallout: record the move with the engine's outcome.
+      if (error instanceof Stop && error.kind === "left") keepLastBoard(frame, turn);
       if (error instanceof Stop && recording) {
         const finalScore = lastPlayingShot ? await readScore(lastPlayingShot, "final") : null;
         recording.addTurn({ ...played, boardAfter: null, lost: error.kind === "left", scoreAfter: finalScore });

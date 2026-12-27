@@ -301,7 +301,8 @@ When the board hasn't moved after three drags (a minute), the bot reopens the ga
 It **stops** (exit code 2), with the reason and a screenshot in `bot-logs/<session>/`, when:
 
 - the screen is no longer the mini game board for a few screenshots in a row: game over,
-  a popup, another page. Page checks are loose (mean colours of fixed UI), so animations don't trip it;
+  a popup, another page. Page checks are loose (mean colours of fixed UI), so animations don't trip it.
+  When a round is lost, `last-board-<turn>.png` (before the last move) and `last-look.png` (the final score) are saved too;
 - no move survives the Next Row, **but splitting a block would**, with `--on-split stop` (or
   "Stop the bot" in a split question): it names the block (row from the bottom, columns from the
   left). Split it yourself, then continue with `--resume`;
