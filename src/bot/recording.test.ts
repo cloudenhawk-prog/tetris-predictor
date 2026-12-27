@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Block, RowCell } from "@/domain/puzzle/engine";
-import { BotRecording, revealBombs, unseenDog } from "@/bot/recording";
+import { BotRecording, restartedBetween, revealBombs, unseenDog } from "@/bot/recording";
 import type { RecordingSession } from "@/features/puzzle/recording/game-recording";
 
 const block = (id: number, row: number, col: number, w: number, bomb = false): Block => ({ id, row, col, w, bomb });
@@ -39,6 +39,41 @@ describe("bot recording", () => {
     expect(BotRecording.resumeLatest(dir, 0, "a")?.path).toBe(join(dir, "8-real.json"));
     expect(BotRecording.resumeLatest(dir, 0, "a", true)?.path).toBe(join(dir, "9-trial.json"));
     expect(BotRecording.resumeLatest(dir, 0, "b")).toBeNull();
+  });
+
+  it("tells a restarted game from a restarted instance", () => {
+    const run = { boot: "b1", pid: "10" };
+    expect(restartedBetween(run, { ...run })).toBe("nothing");
+    expect(restartedBetween(run, { boot: "b1", pid: "11" })).toBe("game");
+    expect(restartedBetween(run, { boot: "b2", pid: "10" })).toBe("instance");
+    expect(restartedBetween(run, null)).toBeNull();
+    expect(restartedBetween(undefined, run)).toBeNull();
+  });
+
+  it("records a pause after a stop, and what changed when the bot was cut off", () => {
+    const dir = mkdtempSync(join(tmpdir(), "bot-rec-"));
+    dirs.push(dir);
+    const run = { boot: "b1", pid: "10" };
+    const board = [block(1, 9, 0, 4), block(2, 9, 4, 3), block(3, 8, 0, 1)];
+    const after = [block(1, 8, 0, 4), block(2, 8, 4, 3), block(3, 7, 1, 1)];
+    const upcoming: RowCell[] = [{ id: 20, col: 1, w: 3 }, { id: 21, col: 4, w: 4 }];
+    const rec = new BotRecording(dir, false, 0, 0, undefined, "a");
+    rec.noteRun(run);
+    rec.addTurn({ turn: 0, board, block: board[2]!, move: { blockId: 3, delta: 1 }, next: [{ id: 10, col: 0, w: 4 }], boardAfter: after, refillPushes: 0, scoreAfter: 0, upcoming });
+    rec.stop("stopped (panel)");
+
+    const second = BotRecording.resumeLatest(dir, 0, "a")!;
+    expect(second.brokeOff?.after).toBe("stop");
+    expect(second.addPause({ turn: 1, ...second.brokeOff!, since: Date.now() - 5000, run, board: after, next: upcoming })).toMatchObject({ after: "stop", restarted: "nothing", boardChanged: false, nextRowChanged: false });
+
+    const third = BotRecording.resumeLatest(dir, 0, "a")!;
+    expect(third.brokeOff?.after).toBe("cut-off");
+    const pause = third.addPause({ turn: 1, ...third.brokeOff!, run: { boot: "b2", pid: "7" }, board, next: [{ id: 1, col: 0, w: 2 }] });
+    expect(pause).toMatchObject({ after: "cut-off", restarted: "instance", boardChanged: true, nextRowChanged: true });
+    const saved = JSON.parse(readFileSync(third.path, "utf8")) as RecordingSession;
+    expect(saved.gameRun).toEqual({ boot: "b2", pid: "7" });
+    expect(saved.events.filter((e) => e.type === "pause")).toHaveLength(2);
+    expect(third.addPause({ turn: 1, since: Date.now(), after: "panel", run: null, board: null, next: null })).toMatchObject({ restarted: null, boardChanged: null, nextRowChanged: null });
   });
 
   it("writes turns with simulated clears, the score and the stop reason", () => {

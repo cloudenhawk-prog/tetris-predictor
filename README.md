@@ -287,6 +287,10 @@ read with the OCR built into Windows (each score label is also saved in `bot-log
 started by the bot begins at turn 0; one it joined is marked `trialMode: null`. The stop reason
 (game over, split needed, ...) is the last event. `--no-record` turns it off.
 
+**Pauses.** Each time the bot didn't play for a while (paused in the panel, stopped, cut off, or a problem), a `pause`
+event says for how long, whether the game or the whole instance restarted meanwhile, and whether the board or Next Row
+changed. What you did in the game can't be seen. After `cut-off` a turn may be missing from the recording.
+
 **Failsafe.** The fallout of a move is over within 20 s. If two readings never agreed by then,
 the latest sensible reading is used. ADB calls that hang are killed after 10 s and retried once.
 

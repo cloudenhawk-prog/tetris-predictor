@@ -93,11 +93,31 @@ export interface RecordedTurn {
   scoreAfter: number | null;
 }
 
+/** One run of the game on the bot's device: `pid` changes when the game restarts, `boot` when the whole instance does. */
+export interface GameRun {
+  pid: string;
+  boot: string;
+}
+
 export type RecordingEvent = { at: string } & (
   | { type: "started"; turn: number; rowsDestroyed: number; score: number | null }
   | { type: "page-loaded" }
   /** The bot continued this recording after stopping mid-game (`npm run bot -- --resume`), at `turn`. */
   | { type: "resumed"; turn: number }
+  /**
+   * The bot didn't play for `ms`, up to this event, before the move of `turn`. null: not known.
+   * `after`: paused in the panel, the bot stopped, it was cut off (it may have missed a turn), or a problem.
+   * `restarted`: what restarted meanwhile. What the player did in the game can't be seen.
+   */
+  | {
+      type: "pause";
+      turn: number;
+      ms: number;
+      after: "panel" | "stop" | "cut-off" | "problem";
+      restarted: "nothing" | "game" | "instance" | null;
+      boardChanged: boolean | null;
+      nextRowChanged: boolean | null;
+    }
   /** The bot reopened the game before `turn` to replace its Next Row (`from`) with a new one (`to`). */
   | { type: "reload"; turn: number; from: RecordedCell[]; to: RecordedCell[] }
   /** The value network the bot plays with from `turn` on (file name and a hash of its weights). */
@@ -141,6 +161,10 @@ export interface RecordingSession {
   trialMode?: boolean | null;
   /** Bot recordings: the ADB device played on (e.g. 127.0.0.1:5595), so --resume picks the right game. */
   device?: string;
+  /** Bot recordings: the game's run when it was last checked, to see after a pause whether it restarted. */
+  gameRun?: GameRun;
+  /** Bot recordings: the Next Row after the last recorded turn. */
+  upcomingRow?: RecordedCell[];
   startedAt: string;
   updatedAt: string;
   endedAt?: string;

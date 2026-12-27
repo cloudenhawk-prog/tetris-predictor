@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 import { type Frame, decodeRawScreencap } from "@/bot/frame";
+import type { GameRun } from "@/features/puzzle/recording/game-recording";
 
 const run = promisify(execFile);
 
@@ -65,6 +66,16 @@ export class Device {
     try {
       const focus = (await this.exec(["-s", this.serial, "shell", "dumpsys window | grep -E mCurrentFocus"])).toString();
       return focus.trim() ? focus.includes(name) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The game's current run (see `GameRun`); null when it isn't running or the instance doesn't answer. */
+  async gameRun(name: string): Promise<GameRun | null> {
+    try {
+      const [boot, pid] = (await this.exec(["-s", this.serial, "shell", `cat /proc/sys/kernel/random/boot_id; pidof ${name}`])).toString().trim().split(/\s+/);
+      return boot && pid ? { boot, pid } : null;
     } catch {
       return null;
     }

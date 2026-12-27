@@ -42,7 +42,7 @@ import { dragPatiently } from "@/bot/drag";
 import { isDog } from "@/bot/bombs";
 import { saveFile } from "@/bot/save-file";
 import { type Decision, decide, decideAmong } from "@/bot/decide";
-import { BotRecording, type BotTurn, unseenDog } from "@/bot/recording";
+import { BotRecording, type BotTurn, type Pause, unseenDog } from "@/bot/recording";
 import { type EarlySplit, confirmSplit, rowsToGo } from "@/bot/decide";
 import { modelId, thresholdsFor } from "@/bot/safety";
 import { dangerLevel, formatRange, parseRange, strengthFor } from "@/bot/strength";
@@ -680,6 +680,9 @@ async function reopenGame(): Promise<void> {
   }
 }
 
+/** The bot didn't play for a while: written to the recording once the board has been read again (`noteInterruption`). */
+let interruption: { since: number; after: Pause["after"] } | null = null;
+
 /** Writes the problem down and gets back to the board by reopening the game. Never starts a new round. */
 async function recover(kind: string, reason: string, frame: Frame): Promise<void> {
   log(`PROBLEM: ${reason}`);
@@ -699,6 +702,7 @@ async function recover(kind: string, reason: string, frame: Frame): Promise<void
     throw error;
   }
   recoveries++;
+  interruption ??= { since: recentRecoveries.at(-1)!, after: "problem" };
   noteOutcome(folder, "back on the board after reopening the game");
   log("Recovered: back on the board");
 }
@@ -771,7 +775,9 @@ async function readSettled(timeoutMs = 20_000): Promise<Reading> {
       // Paused in the panel and the board was left (to do something else in the game): not a
       // game over. Wait for Resume, then read the board again.
       log("Paused, and the game is off the board: waiting for Resume (go back to the board first)");
+      const since = Date.now();
       await control.waitWhilePaused();
+      interruption ??= { since, after: "panel" };
       deadline = Date.now() + timeoutMs;
       lastSensible = null;
       unknown = 0;
@@ -858,6 +864,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     turn = recording.nextTurn;
     log(`Continuing ${recording.path} at turn ${turn}`);
     recording.noteModel(turn, MODEL_FILE, MODEL_ID);
+    interruption = recording.brokeOff;
     control.update({ recording: recording.path });
     // Bells used so far this game, and the history chart where the recording is (risk only
     // for turns that saved their search).
@@ -881,6 +888,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
   if (!recording && !args["dry-run"] && !args["no-record"]) {
     recording = new BotRecording(RECORDINGS_DIR, trialMode, turn, score, undefined, SERIAL);
     recording.noteModel(turn, MODEL_FILE, MODEL_ID);
+    recording.noteRun(await device.gameRun(GAME_PACKAGE));
     control.update({ recording: recording.path, trialMode });
     log(`Recording to ${recording.path}${trialMode === null ? " (joined a running game)" : trialMode ? " (Trial Mode)" : ""}`);
   }
@@ -896,7 +904,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     const shot = classifyPage(later) === "playing" ? later : frame;
     score = await readScore(frame, pad(turn), shot);
     control.update({ score });
-    recording?.addTurn({ ...played, boardAfter: blocks, scoreAfter: score, bellsAfter: noteBells(shot, turn, score), gifts: readGifts(shot) });
+    recording?.addTurn({ ...played, boardAfter: blocks, scoreAfter: score, bellsAfter: noteBells(shot, turn, score), gifts: readGifts(shot), ...(reading.options.length === 1 ? { upcoming: reading.next } : {}) });
     control.addHistory({ turn, score, height: blocks.length ? 10 - Math.min(...blocks.map((b) => b.row)) : 0, risk });
     if (expected && layoutKey(blocks) !== layoutKey(expected)) {
       log(
@@ -936,6 +944,23 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
   };
   let reloadNow = args["reload-now"];
   /** Restarts on this turn, and in the last turns (since the last bell). */
+  /** Records the pause that just ended. With a move still to be recorded, the board and row can't be compared. */
+  const noteInterruption = async () => {
+    if (!interruption) return;
+    const { since, after } = interruption;
+    interruption = null;
+    if (!recording) return;
+    const pause = recording.addPause({
+      turn,
+      since,
+      after,
+      run: await device.gameRun(GAME_PACKAGE),
+      board: pending ? null : reading.blocks,
+      next: pending || reading.options.length !== 1 ? null : reading.next,
+    });
+    const said = (changed: boolean | null) => (changed === null ? "not known" : changed ? "changed" : "same");
+    log(`Pause of ${Math.round(pause.ms / 1000)} s recorded (${pause.after}): restarted: ${pause.restarted ?? "not known"}; board: ${said(pause.boardChanged)}; Next Row: ${said(pause.nextRowChanged)}`);
+  };
   const triedNow = () => recording?.reloadsAt(turn) ?? 0;
   const triedLately = () => recording?.reloadsAt(turn, turn - RECENT_TURNS + 1) ?? 0;
   /** Whether a Little Bell may still be used here ("Ask me" counts, until the bells to keep are reached). */
@@ -960,6 +985,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       noteOutcome(folder, "same score, so the same round: went on with the board as it is now");
     }
     recording?.addReload(turn, next, reading.next);
+    recording?.noteRun(await device.gameRun(GAME_PACKAGE));
     log(rowKey(reading.next) === rowKey(next) ? "The same Next Row came back" : "The board is the same, with a new Next Row");
   };
   /** Restarts allowed now, which the planning may count on per lost board. */
@@ -1054,12 +1080,16 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     if (pauseRequested || control.stopRequested) {
       await finishTurn(await device.screenshot());
       log(`${control.stopRequested ? "Stopped from the panel" : "Paused"} at turn ${turn}. Continue with: npm run bot -- ${args.instance ? `--instance "${args.instance}" ` : ""}--resume`);
+      // Stopped while paused: the board wasn't read again.
+      if (interruption) recording?.addPause({ turn, ...interruption, run: await device.gameRun(GAME_PACKAGE), board: null, next: null });
       recording?.stop(control.stopRequested ? "stopped (panel)" : "paused (Ctrl+C)");
       return;
     }
     // Paused in the panel: wait, then read the board again (it may have been touched meanwhile).
     if (control.pausing) await finishTurn(await device.screenshot());
+    const pausedAt = Date.now();
     if (await control.waitWhilePaused()) {
+      interruption ??= { since: pausedAt, after: "panel" };
       if (control.stopRequested) {
         moveNo--;
         continue;
@@ -1067,6 +1097,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
       control.setStatus("reading", "Reading the board");
       reading = await readSettled();
     }
+    await noteInterruption();
     const { frame, blocks, next, options } = reading;
     const settings = control.settings;
     // How hard to search: the network's quick value of the best move (milliseconds) and how

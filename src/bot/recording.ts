@@ -15,10 +15,13 @@ import {
 import { bombCell } from "@/domain/puzzle/row-generator";
 import { summarizeClears } from "@/domain/puzzle/clear-summary";
 import {
+  type GameRun,
   RECORDING_VERSION,
   type RecordedBlock,
+  type RecordedCell,
   type RecordedMove,
   type RecordedTurn,
+  type RecordingEvent,
   type RecordingSession,
   newSessionId,
   sameRecordedBoard,
@@ -91,11 +94,24 @@ export interface BotTurn {
   bellsAfter?: number | null;
   /** Gift boxes seen after the turn. */
   gifts?: Array<[row: number, col: number]>;
+  /** The Next Row after the turn, when it was read. */
+  upcoming?: RowCell[];
   /** The search of the played move (value, simulated futures, how many lost). */
   search?: { value: number; samples: number; losses: number };
 }
 
 const MAX_GAP_MS = 10 * 60_000;
+
+export type Pause = Extract<RecordingEvent, { type: "pause" }>;
+
+/** What restarted between two looks at the game. */
+export function restartedBetween(before: GameRun | null | undefined, now: GameRun | null): Pause["restarted"] {
+  if (!before || !now) return null;
+  if (before.boot !== now.boot) return "instance";
+  return before.pid !== now.pid ? "game" : "nothing";
+}
+
+const sameRow = (a: RecordedCell[], b: RecordedCell[]) => a.map(([col, w]) => `${col}:${w}`).join() === b.map(([col, w]) => `${col}:${w}`).join();
 
 /**
  * A bot game in the workbench's recording format (`recordings/<id>.json`, written
@@ -110,6 +126,8 @@ export class BotRecording {
   private pendingSplits = 0;
   /** The board the next turn should start from: the last turn's, or the last split's, `boardAfter`. */
   private lastBoardAfter: RecordedBlock[] | null = null;
+  /** A continued recording: when it was last saved, and whether the bot stopped by itself or was cut off. */
+  readonly brokeOff: { since: number; after: "stop" | "cut-off" } | null = null;
 
   /**
    * Continues the newest recording in `dir` (after the bot stopped mid-game, e.g. for a
@@ -151,6 +169,7 @@ export class BotRecording {
       this.session = resumed;
       this.path = join(dir, `${resumed.id}.json`);
       this.rowsDestroyed = resumed.turns.at(-1)?.rowsDestroyedCounter ?? 0;
+      this.brokeOff = { since: Date.parse(resumed.updatedAt), after: resumed.endedAt ? "stop" : "cut-off" };
       delete this.session.endedAt;
       this.session.events.push({ type: "resumed", at: new Date().toISOString(), turn: this.nextTurn });
       this.save();
@@ -213,6 +232,8 @@ export class BotRecording {
       scoreAfter: t.scoreAfter,
     };
     this.session.turns.push(turn);
+    if (t.upcoming) this.session.upcomingRow = toRecordedCells(t.upcoming);
+    else delete this.session.upcomingRow;
     this.pendingSplits = 0;
     this.lastBoardAfter = null;
     this.save();
@@ -251,7 +272,37 @@ export class BotRecording {
 
   addReload(turn: number, from: RowCell[], to: RowCell[]): void {
     this.session.events.push({ type: "reload", at: new Date().toISOString(), turn, from: toRecordedCells(from), to: toRecordedCells(to) });
+    this.session.upcomingRow = toRecordedCells(to);
     this.save();
+  }
+
+  /** The game's run now, to compare with after the next pause. */
+  noteRun(run: GameRun | null): void {
+    if (!run) return;
+    this.session.gameRun = run;
+    this.save();
+  }
+
+  /** The bot didn't play from `since` until now. `board` and `next` are what it reads now, or null when that can't be compared. */
+  addPause(p: { turn: number; since: number; after: Pause["after"]; run: GameRun | null; board: Block[] | null; next: RowCell[] | null }): Pause {
+    const now = Date.now();
+    const board = this.lastBoardAfter ?? this.session.turns.at(-1)?.boardAfter;
+    const row = this.session.upcomingRow;
+    const pause: Pause & { at: string } = {
+      type: "pause",
+      at: new Date(now).toISOString(),
+      turn: p.turn,
+      ms: Math.max(0, now - p.since),
+      after: p.after,
+      restarted: restartedBetween(this.session.gameRun, p.run),
+      boardChanged: p.board && board ? !sameRecordedBoard(board, toRecordedBlocks(p.board)) : null,
+      nextRowChanged: p.next && row ? !sameRow(row, toRecordedCells(p.next)) : null,
+    };
+    this.session.events.push(pause);
+    if (p.run) this.session.gameRun = p.run;
+    if (p.next) this.session.upcomingRow = toRecordedCells(p.next);
+    this.save();
+    return pause;
   }
 
   addSplit(turn: number, board: Block[], block: Block, boardAfter: Block[]): void {

@@ -13,6 +13,7 @@ State on 27 December 2026, the last day of the event.
   The user starts every round (it costs a ticket) and sets bells in the panel; *Never* for rounds without bells.
 - **Never tried live yet:** waiting out lag (`drag.ts`) and the price rule for lost boards (`lost-board.ts`). Do a Trial Mode round first (`--trial`).
 - **First thing to look at:** did the event or its rows change? Record a few rounds and run `npm run compare-rows`.
+- **Get more rounds to a high turn** (past 1,400): they test the [late-round hypotheses](late-round-hypotheses.md), which rest on one game.
 - **Then the model:** "Why the last training didn't help" and "Next training" below. Before a long run, fix the cause, not only the rows.
 
 ## Goal
