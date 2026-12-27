@@ -120,4 +120,10 @@ the results together first.
     three-way choice   goal 85/88 (97%), total cost 1699 ± 26 turns, best round 55473 ± 361, 0.0 bells, 4.3 restarts on lost boards + 36.4 early, 1.0 rounds, 5.4 hours of play; first bell at turn 1170
       bad stretches: middle session cost 1650, worst tenth 2014 or more; most restarts on one board: 5 in the middle session, 23 at worst; stack at 9 rows or more in 5.6% of turns
   ```
+- `step 5: aware, 4 bells`:
+  ```
+  src/infrastructure/puzzle/value-network/weights-candidate-aware.json: 88 sessions per rule set (seeds 1000-1087), 4 bells, 1 rounds, search 4-20 rounds, told restart price 13, 34.8 min
+    three-way choice   goal 88/88 (100%), total cost 1710 ± 25 turns, best round 56027 ± 0, 0.3 bells, 1.9 restarts on lost boards + 35.9 early, 1.0 rounds, 5.4 hours of play; first bell at turn 1085
+      bad stretches: middle session cost 1676, worst tenth 2118 or more; most restarts on one board: 6 in the middle session, 12 at worst; stack at 9 rows or more in 5.2% of turns
+  ```
 <!-- end of training-computer results -->
