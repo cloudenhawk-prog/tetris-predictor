@@ -203,7 +203,7 @@ lost), Safe (under 5% lost), Watch (under 30%), Danger, Loses; the value limits 
 go" turns the value back into rows: value is the expected rows still to survive, each counting 2%
 less than the one before, so 50 means "forever", 45 about 115 rows, 35 about 60. The warning at
 the top follows the chosen move's level. Pause / Resume / Stop, the think time, lookahead and
-candidates, and the split setting (Ask me / Always split / Never split) can be changed while it
+candidates, and what may be done with bells, restarts and gift boxes before and from the target score can be changed while it
 plays; they apply from the next move. A split question appears there, with a chime and a blinking tab title (`--popup` also
 opens a Windows box; without the panel the box is used). An open tab reloads itself when a
 restarted bot serves a newer page. Start values: `--think`, `--depth`, `--candidates`, `--on-split`.

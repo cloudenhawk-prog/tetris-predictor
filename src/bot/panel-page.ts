@@ -89,11 +89,39 @@ export const PANEL_HTML = String.raw`<!doctype html>
   .setting label { color: var(--muted); font-size: 13px; }
   .setting output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
-  .seg-ctl { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .seg-ctl button { border: 0; border-radius: 0; padding: 6px 12px; border-right: 1px solid var(--line); }
-  .seg-ctl button:last-child { border-right: 0; }
-  .seg-ctl button.on { background: var(--accent); color: #fff; }
   .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  /* What applies before and from the target score on: the column in use is marked. */
+  .rules { table-layout: fixed; }
+  .rules th:first-child { width: 112px; }
+  .rules th, .rules td { padding: 8px 10px; vertical-align: middle; border-bottom: 1px solid var(--line); }
+  .rules tbody tr:last-child > * { border-bottom: 0; }
+  .rules tbody th { padding-left: 0; color: var(--ink); font-weight: 500; }
+  .rules .head { display: flex; align-items: center; gap: 6px; min-height: 28px; flex-wrap: wrap; }
+  .rules .chip.now { display: none; margin-left: auto; }
+  .rules.is-before .before, .rules.is-after .after { background: var(--accent-soft); }
+  .rules.is-before .before .now, .rules.is-after .after .now { display: inline-block; }
+  .rules.is-before .after, .rules.is-after .before { color: var(--muted); }
+  .rules .only-target, .rules.has-target .no-target { display: none; }
+  .rules.has-target .only-target { display: inline; }
+  .rules:not(.has-target) td.after > * { visibility: hidden; }
+  .rules .part { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .rules select + .part { margin-left: 8px; }
+  .rules select, .rules input { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+  .rules input { width: 52px; text-align: right; }
+  .rules #targetScore { width: 82px; font-weight: 600; }
+  .rules select:focus-visible, .rules input:focus-visible, .help summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  @media (max-width: 560px) {
+    .rules th:first-child { width: 70px; }
+    .rules th, .rules td { padding: 8px 6px; }
+    .rules select { width: 100%; }
+    .rules .part { flex-wrap: wrap; white-space: normal; gap: 4px; }
+    .rules select + .part { margin: 6px 0 0; }
+    .help dl { grid-template-columns: 1fr; gap: 2px; } .help dd { margin-bottom: 8px; }
+  }
+  .help { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .help summary { cursor: pointer; width: fit-content; }
+  .help dl { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 10px 0 0; }
+  .help dt { color: var(--ink); font-weight: 500; } .help dd { margin: 0; } .help b { font-weight: 600; color: var(--ink); }
   /* The split question floats over the page, so nothing below it moves when it appears. */
   .question { position: fixed; bottom: 16px; right: 16px; width: min(520px, calc(100vw - 32px)); z-index: 10;
     border-color: var(--warn); background: var(--card); box-shadow: 0 0 0 4px var(--warn-soft), 0 12px 40px rgba(0,0,0,.35); }
@@ -174,28 +202,44 @@ export const PANEL_HTML = String.raw`<!doctype html>
       <div class="setting"><label>Think time</label><div class="dual" id="thinkMs" data-min="200" data-max="15000"><div class="track"><div class="fill"></div></div><input type="range" class="lo" min="200" max="15000" step="100" aria-label="Think time when calm"><input type="range" class="hi" min="200" max="15000" step="100" aria-label="Think time in danger"><div class="ticks"><div class="now"></div></div></div><output id="thinkMsOut"></output></div>
       <div class="setting"><label>Lookahead</label><div class="dual" id="depth" data-min="1" data-max="6"><div class="track"><div class="fill"></div></div><input type="range" class="lo" min="1" max="6" step="1" aria-label="Lookahead when calm"><input type="range" class="hi" min="1" max="6" step="1" aria-label="Lookahead in danger"><div class="ticks"><div class="now"></div></div></div><output id="depthOut"></output></div>
       <div class="setting"><label>Candidates</label><div class="dual" id="candidates" data-min="2" data-max="12"><div class="track"><div class="fill"></div></div><input type="range" class="lo" min="2" max="12" step="1" aria-label="Candidates when calm"><input type="range" class="hi" min="2" max="12" step="1" aria-label="Candidates in danger"><div class="ticks"><div class="now"></div></div></div><output id="candidatesOut"></output></div>
-      <div class="hint"><b style="color:var(--accent)">Left handle</b>: used when Very safe. <b style="color:var(--warn)">Right handle</b>: from Watch on. In between while Safe. Handles together: a fixed value. The tick is what the current move uses. Applies from the next move.</div>
-      <div class="setting" style="grid-template-columns: 110px 1fr;"><label><span class="classic">When a split is needed</span><span class="priced">Little Bells</span></label>
-        <div class="seg-ctl" id="onSplit">
-          <button data-v="ask">Ask me</button><button data-v="split" class="classic">Always split</button><button data-v="rescue"><span class="classic">Only to survive</span><span class="priced">When worth it</span></button><button data-v="play"><span class="classic">Never split</span><span class="priced">Never</span></button>
-        </div>
-      </div>
-      <div class="hint" id="onSplitHint"></div>
-      <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="keepBells">Always keep this many Little Bells</label><input type="number" id="keepBells" min="0" max="99" step="1"></div>
-      <h2 style="margin-top:14px"><span class="classic">When no move survives, or soon won't</span><span class="priced">Restarts and target</span></h2>
-      <div class="setting" style="grid-template-columns: 1fr 70px;"><label for="bellWorth"><span class="classic">Restarts a Little Bell is worth (0 = never restart)</span><span class="priced">Restarts a Little Bell is worth (higher: fewer bells, 0: no restarts at all)</span></label><input type="number" id="bellWorth" min="0" max="99" step="1"></div>
-      <div class="setting" style="grid-template-columns: 1fr 90px;"><label for="targetScore">Target score: from here, no bells and few restarts (0 = none)</label><input type="number" id="targetScore" min="0" max="999999" step="1000"></div>
-      <div class="setting" style="grid-template-columns: 1fr 90px;"><label for="restartsAfterTarget">Restarts per board from the target score on (0 = none)</label><input type="number" id="restartsAfterTarget" min="0" max="99" step="1"></div>
-      <div class="hint priced">The model chooses on every board: play on, restart for a new Next Row (about 2 minutes), or use a bell. It takes whatever looks best after paying for it, so it can also restart before a board is lost. Below the target score it restarts as often as it takes to save a board, and at most 10 times on a board that is not lost yet.</div>
-      <div class="hint classic">A restart gives the same board a new Next Row in about 2 minutes. The bot restarts first, also before a board is lost, when that makes the next turns easier. It uses a bell only when no move survives and restarts would take more than this number, counting those of the last 10 turns. When no bell may be used, restarts have no limit.</div>
-      <h2 style="margin-top:14px">Gift boxes first</h2>
-      <div class="setting" style="grid-template-columns: 150px 1fr;"><label>Before the target score</label>
-        <div class="seg-ctl" id="gifts"><button data-v="never">Never</button><button data-v="safe">If equally safe</button><button data-v="risky">If close to losing</button><button data-v="always">Always</button></div>
-      </div>
-      <div class="setting" style="grid-template-columns: 150px 1fr;"><label>From the target score on</label>
-        <div class="seg-ctl" id="giftsAfterTarget"><button data-v="never">Never</button><button data-v="safe">If equally safe</button><button data-v="risky">If close to losing</button><button data-v="always">Always</button></div>
-      </div>
-      <div class="hint" id="giftHint"></div>
+      <div class="hint"><b style="color:var(--accent)">Left</b>: calm boards. <b style="color:var(--warn)">Right</b>: risky boards. Tick: the current move.</div>
+    </div>
+    <div class="card">
+      <h2>Bells, restarts and gifts</h2>
+      <table class="rules" id="rules">
+        <thead><tr>
+          <th></th>
+          <th class="before"><span class="head"><span class="only-target">Before the target</span><span class="no-target">The whole round</span><span class="chip now">now</span></span></th>
+          <th class="after"><span class="head"><span class="only-target">From</span><span class="no-target">Target score</span> <input type="number" id="targetScore" min="0" max="999999" step="1000" aria-label="Target score (0 = none)"> <span class="only-target">points</span><span class="chip now">now</span></span></th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <th>Little Bells</th>
+            <td class="before"><select id="onSplit" aria-label="Little Bells"><option value="play">Never</option><option value="rescue">When worth it</option><option value="split">Also early</option><option value="ask">Ask me</option><option value="stop" hidden>Stop the bot</option></select>
+              <label class="part" id="keepPart">keep <input type="number" id="keepBells" min="0" max="99" step="1"></label></td>
+            <td class="after"><span class="fixed">Never</span></td>
+          </tr>
+          <tr>
+            <th>Restarts</th>
+            <td class="before"><label class="part">1 bell = <input type="number" id="bellWorth" min="0" max="99" step="1"> restarts</label></td>
+            <td class="after"><label class="part">at most <input type="number" id="restartsAfterTarget" min="0" max="99" step="1"> per board</label></td>
+          </tr>
+          <tr>
+            <th>Gift boxes first</th>
+            <td class="before"><select id="gifts" aria-label="Gift boxes before the target"><option value="never">Never</option><option value="safe">If equally safe</option><option value="risky">If close to losing</option><option value="always">Always</option></select></td>
+            <td class="after"><select id="giftsAfterTarget" aria-label="Gift boxes from the target on"><option value="never">Never</option><option value="safe">If equally safe</option><option value="risky">If close to losing</option><option value="always">Always</option></select></td>
+          </tr>
+        </tbody>
+      </table>
+      <details class="help">
+        <summary>What do these mean?</summary>
+        <dl>
+          <dt>Target</dt><dd>From this score on the second column applies. 0: no target.</dd>
+          <dt>Little Bells</dt><dd><span class="priced"><b>When worth it</b>: when the model finds a bell worth its price, or nothing else saves the board.</span><span class="classic"><b>Only to survive</b>: when no move survives. <b>Also early</b>: also when splitting is clearly better.</span> <b>Keep</b>: bells it never uses.</dd>
+          <dt>Restarts</dt><dd>A restart gives the same board a new Next Row, in about 2 minutes. A higher number means more restarts and fewer bells. 0: never restart.</dd>
+          <dt>Gift boxes</dt><dd><b>If equally safe</b>: only chooses between moves that are about as safe. <b>If close to losing</b>: also once the best move often loses. <b>Always</b>: as soon as a move can break one, even if another is safer. On a lost board it always takes one if it can.</dd>
+        </dl>
+      </details>
     </div>
     <div class="card">
       <h2>Move</h2>
@@ -221,28 +265,6 @@ let lastMove = null;
 let shownRanking = null;
 let editing = null; // slider being dragged: don't overwrite it from the stream
 const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
-
-const SPLIT_HINTS = {
-  ask: "Asks here when a split is needed, or when splitting early is clearly better; the bot waits for your answer.",
-  split: "Splits with the Little Bell when needed, and early when it's clearly better, without asking.",
-  rescue: "Splits without asking, but only when no move survives otherwise; never early.",
-  play: "Never splits, not even to survive: plays the best move anyway.",
-  stop: "Stops the bot when a split is needed (set with --on-split stop); early splits are skipped.",
-};
-
-/** For a model that weighs restarts and bells itself: it decides when, these only say what it may do. */
-const GIFT_HINTS = {
-  never: "gift boxes don't change the move.",
-  safe: "a gift box decides between moves that are about equally safe.",
-  risky: "as soon as the best move loses in 10% of its futures, it takes a gift box if it can. Before that, only between equally safe moves.",
-  always: "it breaks a gift box as soon as a move can, even if another move is safer. Never by losing at once or on the next turn.",
-};
-const BELL_HINTS = {
-  ask: "Asks here before using a bell; the bot waits for your answer.",
-  rescue: "Uses a bell without asking when the model finds it worth its price, or when nothing else saves the board.",
-  play: "Never uses a bell, not even to survive.",
-  stop: SPLIT_HINTS.stop,
-};
 
 /**
  * Value is the expected number of rows still to survive, each row counting 2% less than
@@ -484,14 +506,18 @@ function render(s) {
   renderBoard(s);
   for (const id of ["thinkMs", "depth", "candidates"]) setDual(id, s.settings[id], s.strength ? s.strength[id] : null);
   // To a model that decides itself, "always split" is the same as "when worth it".
-  const bellMode = s.priced && s.settings.onSplit === "split" ? "rescue" : s.settings.onSplit;
-  for (const b of $("onSplit").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === bellMode);
-  $("onSplitHint").textContent = (s.priced ? BELL_HINTS : SPLIT_HINTS)[bellMode];
+  const bells = $("onSplit").options;
+  for (const o of bells) if (o.value === "split") o.hidden = Boolean(s.priced); else if (o.value === "rescue") o.text = s.priced ? "When worth it" : "Only to survive";
+  if (document.activeElement !== $("onSplit")) $("onSplit").value = s.priced && s.settings.onSplit === "split" ? "rescue" : s.settings.onSplit;
+  $("keepPart").style.visibility = s.settings.onSplit === "play" || s.settings.onSplit === "stop" ? "hidden" : "";
   for (const id of ["keepBells", "bellWorth", "targetScore", "restartsAfterTarget"]) if (document.activeElement !== $(id)) $(id).value = s.settings[id];
 
-  for (const id of ["gifts", "giftsAfterTarget"]) for (const b of $(id).querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === s.settings[id]);
-  const pastTarget = s.settings.targetScore > 0 && s.score != null && s.score >= s.settings.targetScore;
-  $("giftHint").textContent = "Now: " + GIFT_HINTS[pastTarget ? s.settings.giftsAfterTarget : s.settings.gifts] + " When the round is certainly lost, it always takes one if it can.";
+  for (const id of ["gifts", "giftsAfterTarget"]) if (document.activeElement !== $(id)) $(id).value = s.settings[id];
+  const hasTarget = s.settings.targetScore > 0;
+  const pastTarget = hasTarget && s.score != null && s.score >= s.settings.targetScore;
+  $("rules").classList.toggle("has-target", hasTarget);
+  $("rules").classList.toggle("is-before", hasTarget && !pastTarget);
+  $("rules").classList.toggle("is-after", pastTarget);
 
   const stopped = s.status === "stopped";
   $("pauseBtn").textContent = s.paused ? "Resume" : "Pause";
@@ -544,8 +570,8 @@ for (const id of ["thinkMs", "depth", "candidates"]) {
   }
 }
 for (const id of ["keepBells", "bellWorth", "targetScore", "restartsAfterTarget"]) $(id).addEventListener("change", (e) => { if (e.target.value !== "") post("/settings", { [id]: +e.target.value }); });
-for (const id of ["gifts", "giftsAfterTarget"]) $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) post("/settings", { [id]: b.dataset.v }); });
-$("onSplit").addEventListener("click", (e) => { const b = e.target.closest("button"); const v = b && b.dataset.v; if (v) post("/settings", { onSplit: v }); });
+for (const id of ["onSplit", "gifts", "giftsAfterTarget"]) $(id).addEventListener("change", (e) => { post("/settings", { [id]: e.target.value }); e.target.blur(); });
+
 $("pauseBtn").addEventListener("click", () => post(state && state.paused ? "/resume" : "/pause"));
 $("stopBtn").addEventListener("click", () => { if (confirm("Stop the bot? It finishes its move, saves the recording and exits. Continue later with --resume.")) post("/stop"); });
 $("question").addEventListener("click", (e) => { const a = e.target.dataset && e.target.dataset.answer; if (a && state && state.question) post("/answer", { id: state.question.id, answer: a }); });
