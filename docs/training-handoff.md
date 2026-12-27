@@ -132,4 +132,22 @@ the results together first.
     three-way choice   goal 88/88 (100%), total cost 1733 ± 20 turns, best round 56027 ± 0, 0.0 bells, 1.8 restarts on lost boards + 40.6 early, 1.0 rounds, 5.5 hours of play; first bell at turn 1182
       bad stretches: middle session cost 1728, worst tenth 2001 or more; most restarts on one board: 5 in the middle session, 22 at worst; stack at 9 rows or more in 5.3% of turns
   ```
+
+**Summary (27 December, 02:10): all steps done, nothing else started.**
+
+| 88 whole rounds | Goal, 0 bells | Total cost, 0 bells | Middle / worst tenth | Most restarts on one board (worst) | 9+ rows | Total cost, 4 bells |
+| --- | --- | --- | --- | --- | --- | --- |
+| `priced` | **87/88** | **1,678 ± 25** | 1,676 / 2,027 | **10** | **4.2%** | 1,719 ± 34 |
+| `aware` | 85/88 | 1,699 ± 26 | **1,650** / 2,014 | 23 | 5.6% | **1,710 ± 25** |
+| `aware`, price 10 | 88/88 | 1,733 ± 20 | 1,728 / **2,001** | 22 | 5.3% | – |
+
+- **How the training went: the 5-hour run didn't improve on the trial.** The best model was saved at the second
+  evaluation (about 15 minutes in, score −542). After that the score fell to −1,880 while restarts per round rose from
+  about 130 to 223, then partly recovered to −1,000 and 159 restarts by the end. "Expected … too much" did fall, from
+  +44 to +17. So `weights-candidate-aware.json` is the trial plus about 15 minutes, and the restart drift seen in the
+  trial came back in the long run.
+- **`aware` is no better than `priced`** by the deciding measures: fewer goals without bells (85 against 87), about
+  the same total cost, and worse bad stretches (23 restarts on one board at worst against 10, more turns at 9+ rows).
+- **Price 10 doesn't pass the test from step 6:** the bad stretches aren't clearly fewer (22 at worst, 5.3% at 9+ rows)
+  and the total cost is 34 higher. It did reach the goal in all 88. Keep 13.
 <!-- end of training-computer results -->
