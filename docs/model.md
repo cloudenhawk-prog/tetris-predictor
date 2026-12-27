@@ -6,14 +6,17 @@ details are in the code and git. The game itself: [game-findings.md](game-findin
 
 ## Next event: start here
 
-State on 27 December 2026, the last day of the event.
+State on 27 December 2026, after the event closed.
 
 - **Play with `weights-candidate-priced.json`.** It reached 56,000 live, and the newer `weights-candidate-aware.json` is no better.
 - **Start Fluffy Ranch, then:** `npm run bot -- --instance Recoil --target-score 56000 --keep-bells 25 --weights src/infrastructure/puzzle/value-network/weights-candidate-priced.json`.
   The user starts every round (it costs a ticket) and sets bells in the panel; *Never* for rounds without bells.
 - **Never tried live yet:** waiting out lag (`drag.ts`) and the price rule for lost boards (`lost-board.ts`). Do a Trial Mode round first (`--trial`).
 - **First thing to look at:** did the event or its rows change? Record a few rounds and run `npm run compare-rows`.
-- **Get more rounds to a high turn** (past 1,400): they test the [late-round hypotheses](late-round-hypotheses.md), which rest on one game.
+- **Get more rounds to a high turn** (past 1,400): they test the [pile hypotheses](late-round-hypotheses.md), whose late part rests on one game.
+  Start early in the event. On the last evening 31 restarts of about 2.5 minutes used up a round's time (turn 771, 35,946 points).
+- **When time is short:** a restart costs about 30 turns of play, not 13. `--restart-price 26` is the highest price practised with.
+- **To fix first:** after a restart the bot can miss the Fluffy Ranch icon and stay on Home until it reopens the game.
 - **Then the model:** "Why the last training didn't help" and "Next training" below. Before a long run, fix the cause, not only the rows.
 
 ## Goal
@@ -22,8 +25,8 @@ State on 27 December 2026, the last day of the event.
 2. After that: more rounds without any bells, for total score and to save bells for the next event.
 
 **First live 56,000 on 26 December 2026**, by the priced model on Recoil: turn 1,171, 4 bells, about 65 restarts, 6.5 hours of
-play. One round, so not yet a sign of how often it works. It then played on without restarts or bells to **93,322 points, turn 1,968**,
-when BlueStacks crashed and we stopped; it hadn't lost, but easier rows after turn 1,175 helped.
+play. One round, so not yet a sign of how often it works. It then played on without bells, or restarts
+for a better row, to **265,927 points, turn 5,807**. We stopped it there; it hadn't lost, but easier rows after turn 1,175 helped.
 
 ## Models
 

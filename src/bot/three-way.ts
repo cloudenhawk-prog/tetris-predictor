@@ -22,9 +22,9 @@ export type PricedDecision =
   | (Extract<Decision, { kind: "split" }> & { why: string })
   | { kind: "restart"; why: string };
 
-/** What restarts and bells cost now. `bellWorth`: restarts a bell is worth (0: no restarts). */
-export const pricesNow = (o: { restarts: boolean; bells: boolean; bellWorth: number }) => ({
-  restart: o.restarts && o.bellWorth > 0 ? RESTART_PRICE : null,
+/** What restarts and bells cost now. `bellWorth`: restarts a bell is worth (0: no restarts). `restartPrice`: in turns, practised from 6.5 to 26. */
+export const pricesNow = (o: { restarts: boolean; bells: boolean; bellWorth: number; restartPrice?: number }) => ({
+  restart: o.restarts && o.bellWorth > 0 ? (o.restartPrice ?? RESTART_PRICE) : null,
   bell: o.bells ? (o.bellWorth > 0 ? RESTART_PRICE * o.bellWorth : BELL_PRICE) : null,
 });
 

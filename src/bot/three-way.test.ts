@@ -67,6 +67,7 @@ describe("playing with a model that knows the prices", () => {
 
   test("takes its prices from the settings", () => {
     expect(pricesNow({ restarts: true, bells: true, bellWorth: 10 })).toEqual({ restart: 13, bell: 130 });
+    expect(pricesNow({ restarts: true, bells: true, bellWorth: 10, restartPrice: 26 })).toEqual({ restart: 26, bell: 130 });
     expect(pricesNow({ restarts: false, bells: false, bellWorth: 10 })).toEqual({ restart: null, bell: null });
     expect(pricesNow({ restarts: true, bells: true, bellWorth: 0 })).toEqual({ restart: null, bell: 130 });
   });

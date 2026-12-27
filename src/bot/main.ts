@@ -110,6 +110,10 @@ const { values: args } = parseArgs({
     "bell-worth": { type: "string", default: String(BELL_WORTH) },
     /** Restart the game for a new Next Row once, before the first move (to test it). */
     "reload-now": { type: "boolean", default: false },
+    /** Never reopen the game or BlueStacks: stop instead when the board is gone. */
+    "no-reopen": { type: "boolean", default: false },
+    /** What a restart costs, in turns (default: RESTART_PRICE). Higher when time is short: it restarts less. */
+    "restart-price": { type: "string" },
     /** Lookahead rows and compared moves of the search (also adjustable in the panel). */
     depth: { type: "string", default: "3-4" },
     candidates: { type: "string", default: "6-8" },
@@ -121,6 +125,9 @@ const { values: args } = parseArgs({
     popup: { type: "boolean", default: false },
   },
 });
+
+const restartPrice = args["restart-price"] === undefined ? undefined : Number(args["restart-price"]);
+if (restartPrice !== undefined && !(restartPrice > 0)) throw new Error("--restart-price must be a number above 0");
 
 type OnSplit = "ask" | "split" | "rescue" | "play" | "stop";
 const ON_SPLIT: OnSplit = args["no-split"] ? "play" : (args["on-split"] as OnSplit);
@@ -643,7 +650,7 @@ let reviving = false;
 
 /** Restarts this BlueStacks instance, at most three times an hour. False when it can't. */
 async function reviveInstance(reason: string): Promise<boolean> {
-  if (!instance || reviving || instanceRestarts.filter((at) => at > Date.now() - 3_600_000).length >= 3) return false;
+  if (args["no-reopen"] || !instance || reviving || instanceRestarts.filter((at) => at > Date.now() - 3_600_000).length >= 3) return false;
   reviving = true;
   instanceRestarts.push(Date.now());
   log(`PROBLEM: ${reason}`);
@@ -665,6 +672,7 @@ device.revive = () => (args["dry-run"] ? Promise.resolve(false) : reviveInstance
 
 /** Reopens the game until its board shows (six tries: it sometimes crashes while loading). Stops when the round is gone. */
 async function reopenGame(): Promise<void> {
+  if (args["no-reopen"]) stop("The board is gone, and --no-reopen is set. Go back to the board, then: npm run bot -- --resume", await device.screenshot().catch(() => undefined));
   for (let tries = 1; ; tries++) {
     try {
       return await restartGame(device, false, log);
@@ -1104,7 +1112,7 @@ async function play(firstTurn: number, trialMode: boolean | null): Promise<void>
     // the last move's futures went place this board on the settings' ranges.
     // Models trained with prices also know what restarts and bells cost now, and when the next dog comes.
     const conditions = {
-      ...pricesNow({ restarts: plannedRedraws() > 0, bells: bellAllowed(), bellWorth: settings.bellWorth }),
+      ...pricesNow({ restarts: plannedRedraws() > 0, bells: bellAllowed(), bellWorth: settings.bellWorth, restartPrice }),
       nextDog: nextDogTurn(recording?.session.turns ?? [], turn),
     };
     model.conditions = conditions;
