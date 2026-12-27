@@ -17,9 +17,9 @@ A live snapshot: how much we know, what we observed, what we assume. Models lear
 ## Changed since the last training
 
 The playing model (`priced`, 25 December) learned from easier, simpler rows. It hasn't seen: the topped-up boards, the
-stages from turn 400, real combinations of boxes, the balance with earlier rows, or gifts. **It needs a new training.**
+stages from turn 400, real combinations of boxes, the balance with earlier rows, or gifts.
 
-Found after the next training was handed off, so **not in the generator yet**: rows get easier from turn 1,175 and again from
+Found after the training of 26 December (`aware`, which did see the above but isn't better), so **not in the generator yet**: rows get easier from turn 1,175 and again from
 1,370 (below). It matters little for reaching 56,000 (about turn 1,180), more for playing on after it.
 
 ## How much data we have

@@ -7,9 +7,9 @@ The game and the data: [game-findings.md](game-findings.md).
 code, plays, and decides which model plays. Never replace `weights.json`, and leave `weights-candidate-priced.json` as it
 is: it plays on Recoil.
 
-**Status (26 December 2026, evening):** ready to start.
+**Status (27 December 2026):** done, nothing running and no new job. The new model is no better, so `priced` stays. What we make of it: [model.md](model.md).
 
-## Now: train the priced model on the real rows (7 to 9 hours in all)
+## The last job: train the priced model on the real rows (7 to 9 hours in all)
 
 **What's new since the last training** (why: see model.md):
 - Rows follow the real game: real rows, stages by turn, and a balance with the last 6 rows. They are harder from turn 590.
