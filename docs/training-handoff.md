@@ -114,4 +114,10 @@ the results together first.
     danger   -55.9  below it: 1% of boards, 35% of those just before a split
   Saved to src/infrastructure/puzzle/value-network/safety-thresholds.json
   ```
+- `step 5: aware, 0 bells`:
+  ```
+  src/infrastructure/puzzle/value-network/weights-candidate-aware.json: 88 sessions per rule set (seeds 1000-1087), 0 bells, 1 rounds, search 4-20 rounds, told restart price 13, 27.0 min
+    three-way choice   goal 85/88 (97%), total cost 1699 ± 26 turns, best round 55473 ± 361, 0.0 bells, 4.3 restarts on lost boards + 36.4 early, 1.0 rounds, 5.4 hours of play; first bell at turn 1170
+      bad stretches: middle session cost 1650, worst tenth 2014 or more; most restarts on one board: 5 in the middle session, 23 at worst; stack at 9 rows or more in 5.6% of turns
+  ```
 <!-- end of training-computer results -->
